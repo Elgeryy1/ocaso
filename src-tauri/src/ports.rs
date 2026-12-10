@@ -1,0 +1,706 @@
+//! Ports: the programs that run the game on this PC. Ocaso knows three, picked as the best
+//! maintained ones with official, verifiable downloads (see KINDS):
+//!
+//! - LarpCity (github.com/larpcity/larp): the one Ocaso drives fully (graphics, controls, mods,
+//!   saves, co-op). "jugar" and every settings page use the active LarpCity port.
+//! - ReVIctory (github.com/ReTerryDavis/ReVIctory): one victory.exe with its own launcher. Ocaso
+//!   installs it in a folder of its own and starts it with VICTORY_GAME_DIR, so the game folder
+//!   is never touched.
+//! - Darner (github.com/tyr0nsur/Darner): its GitHub only carries darner.exe; the first full
+//!   package comes from elsewhere. Ocaso adds a Darner folder you already have, starts it with its
+//!   own series-s.cmd / series-x.cmd and keeps bin\darner.exe up to date.
+//!
+//! Every download is checked against the SHA-256 GitHub publishes for it. Ocaso never deletes a
+//! port's folder: removing one only takes it off the list; an updated exe keeps the old one as a
+//! .bak beside it.
+
+use crate::util::{decode_text, err, is_larp_root, LauncherConfig, Paths, Res, TITLE_EXE};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// One install, as stored in launcher.json.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Port {
+    pub id: String,
+    /// "larpcity", "revictory" or "darner".
+    pub kind: String,
+    /// The name the player sees ("LarpCity 1.3", "LarpCity pruebas"...).
+    pub name: String,
+    pub root: String,
+    pub added: String,
+    /// The release tag Ocaso installed (ReVIctory, Darner); empty when it came from disk.
+    pub version: String,
+    /// ReVIctory only: the game folder it is started with.
+    pub game_dir: String,
+}
+
+/// A kind of port Ocaso knows.
+#[derive(Clone, Serialize)]
+pub struct PortKind {
+    pub kind: &'static str,
+    pub name: &'static str,
+    pub repo: &'static str,
+    pub about: &'static str,
+    /// Who it suits best, in plain words.
+    pub best_for: &'static str,
+    /// What to know before using it; empty when nothing.
+    pub warn: &'static str,
+    /// "install": Ocaso downloads it whole. "update": Ocaso adds one you have and keeps it updated.
+    pub how: &'static str,
+    /// The release file Ocaso downloads ("" for LarpCity, whose zip is picked by its updater).
+    pub asset: &'static str,
+    /// Ocaso manages its settings (only LarpCity).
+    pub managed: bool,
+}
+
+pub const KINDS: &[PortKind] = &[
+    PortKind {
+        kind: "larpcity",
+        name: "LarpCity",
+        repo: "larpcity/larp",
+        about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.",
+        best_for: "Recomendado para casi todos, sobre todo con gráfica NVIDIA.",
+        warn: "",
+        how: "install",
+        asset: "",
+        managed: true,
+    },
+    PortKind {
+        kind: "revictory",
+        name: "ReVIctory",
+        repo: "ReTerryDavis/ReVIctory",
+        about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.",
+        best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.",
+        warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.",
+        how: "install",
+        asset: "victory.exe",
+        managed: false,
+    },
+    PortKind {
+        kind: "darner",
+        name: "Darner",
+        repo: "tyr0nsur/Darner",
+        about: "Muy activo, con versiones nuevas casi a diario y su propio menú dentro del juego (F1). Ocaso lo abre y lo mantiene al día.",
+        best_for: "Para quien ya lo tiene y quiere probar sus mejoras de rendimiento.",
+        warn: "Su GitHub solo trae la actualización (darner.exe). El paquete completo de la primera vez está en su propia página: descárgalo de allí y luego añade su carpeta aquí.",
+        how: "update",
+        asset: "darner.exe",
+        managed: false,
+    },
+];
+
+pub fn kind_info(kind: &str) -> Option<&'static PortKind> {
+    KINDS.iter().find(|k| k.kind == kind)
+}
+
+/// A port with what Ocaso found on disk.
+#[derive(Clone, Serialize)]
+pub struct PortView {
+    #[serde(flatten)]
+    pub port: Port,
+    pub active: bool,
+    pub ok: bool,
+    pub error: String,
+    /// The version on disk (LarpCity reads BUILD.txt; the others, what Ocaso installed).
+    pub installed: String,
+    pub game_ok: bool,
+    pub managed: bool,
+}
+
+/// The program a port starts, for the ones Ocaso does not manage.
+fn exe_of(p: &Port) -> PathBuf {
+    let root = Path::new(&p.root);
+    match p.kind.as_str() {
+        "darner" => root.join("bin").join("darner.exe"),
+        "revictory" => root.join("victory.exe"),
+        _ => root.join("bin").join("larp.exe"),
+    }
+}
+
+fn darner_game_dir(root: &Path) -> Option<PathBuf> {
+    let raw = fs::read(root.join("game-dir.txt")).ok()?;
+    let line = decode_text(&raw).lines().next().unwrap_or("").trim().trim_matches('"').to_string();
+    (!line.is_empty()).then(|| PathBuf::from(line))
+}
+
+fn game_dir_of(p: &Port) -> Option<PathBuf> {
+    match p.kind.as_str() {
+        "darner" => darner_game_dir(Path::new(&p.root)),
+        "revictory" => (!p.game_dir.is_empty()).then(|| PathBuf::from(&p.game_dir)),
+        _ => Paths::new(&p.root).ok()?.game_dir().ok(),
+    }
+}
+
+pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
+    cfg.ports
+        .iter()
+        .map(|p| {
+            let managed = p.kind == "larpcity";
+            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed };
+            if managed {
+                match Paths::new(&p.root) {
+                    Ok(paths) => {
+                        v.ok = true;
+                        let (line, _) = crate::system::build_info(&paths);
+                        v.installed = crate::system::version_of(&line);
+                    }
+                    Err(e) => v.error = e,
+                }
+            } else if exe_of(p).is_file() {
+                v.ok = true;
+            } else {
+                v.error = format!("no encuentro {} en {}", exe_of(p).file_name().unwrap_or_default().to_string_lossy(), p.root);
+            }
+            if let Some(d) = game_dir_of(p) {
+                v.port.game_dir = d.to_string_lossy().into_owned();
+                v.game_ok = d.join(TITLE_EXE).is_file();
+            }
+            v
+        })
+        .collect()
+}
+
+/// What kind of port lives in `dir` (or in its Larp / Darner / ReVIctory subfolder), and its root.
+pub fn kind_of(dir: &Path) -> Option<(&'static str, PathBuf)> {
+    let is_darner = |d: &Path| d.join("bin").join("darner.exe").is_file() && (d.join("series-s.cmd").is_file() || d.join("series-x.cmd").is_file());
+    let is_victory = |d: &Path| d.join("victory.exe").is_file();
+    if let Some(r) = crate::update::find_larp(dir) {
+        return Some(("larpcity", r));
+    }
+    for d in [dir.to_path_buf(), dir.join("Darner"), dir.join("ReVIctory")] {
+        if is_darner(&d) {
+            return Some(("darner", d));
+        }
+        if is_victory(&d) {
+            return Some(("revictory", d));
+        }
+    }
+    None
+}
+
+fn new_id(cfg: &LauncherConfig, kind: &str) -> String {
+    (1..).map(|n| format!("{kind}-{n}")).find(|id| !cfg.ports.iter().any(|p| &p.id == id)).unwrap()
+}
+
+fn same_path(a: &str, b: &Path) -> bool {
+    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    norm(Path::new(a)) == norm(b)
+}
+
+/// Adds a port folder (LarpCity, Darner or ReVIctory; the folder itself or one that contains it).
+/// If it is already on the list, returns that port instead of adding it twice.
+pub fn add(cfg: &mut LauncherConfig, folder: &str, name: Option<String>) -> Res<Port> {
+    let (kind, root) = kind_of(Path::new(folder.trim().trim_matches('"')))
+        .ok_or_else(|| format!("en {folder} no hay un port que Ocaso conozca (busco bin\\larp.exe, bin\\darner.exe o victory.exe)"))?;
+    add_found(cfg, kind, &root, name, String::new())
+}
+
+fn add_found(cfg: &mut LauncherConfig, kind: &str, root: &Path, name: Option<String>, version: String) -> Res<Port> {
+    if let Some(p) = cfg.ports.iter().find(|p| same_path(&p.root, root)) {
+        return Ok(p.clone());
+    }
+    let label = kind_info(kind).map(|k| k.name).unwrap_or("Port");
+    let version = if kind == "larpcity" {
+        Paths::new(&root.to_string_lossy()).ok().map(|p| crate::system::version_of(&crate::system::build_info(&p).0)).unwrap_or_default()
+    } else {
+        version
+    };
+    let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| {
+        if version.is_empty() { label.to_string() } else { format!("{label} {version}") }
+    });
+    // A new ReVIctory starts with the game folder the active LarpCity already uses.
+    let game_dir = if kind == "revictory" {
+        Paths::new(&cfg.larp_root).ok().and_then(|p| p.game_dir().ok()).filter(|d| d.join(TITLE_EXE).is_file()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let port = Port {
+        id: new_id(cfg, kind),
+        kind: kind.into(),
+        name: name.trim().chars().take(60).collect(),
+        root: root.to_string_lossy().into_owned(),
+        added: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+        version: if kind == "larpcity" { String::new() } else { version },
+        game_dir,
+    };
+    cfg.ports.push(port.clone());
+    if cfg.active_port.is_empty() && kind == "larpcity" {
+        activate(cfg, &port.id)?;
+    }
+    Ok(port)
+}
+
+pub fn activate(cfg: &mut LauncherConfig, id: &str) -> Res<()> {
+    let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
+    if p.kind != "larpcity" {
+        return Err(format!("{} se abre con su propio menú: pulsa «abrir» en su tarjeta", p.name));
+    }
+    if !is_larp_root(Path::new(&p.root)) {
+        return Err(format!("{} ya no está en {}: vuelve a añadirlo desde su carpeta nueva", p.name, p.root));
+    }
+    cfg.active_port = p.id;
+    cfg.larp_root = p.root;
+    Ok(())
+}
+
+/// Takes a port off the list. Its folder stays as it is.
+pub fn remove(cfg: &mut LauncherConfig, id: &str) -> Res<()> {
+    let before = cfg.ports.len();
+    cfg.ports.retain(|p| p.id != id);
+    if cfg.ports.len() == before {
+        return Err("ese port ya no está en la lista".into());
+    }
+    if cfg.active_port == id {
+        cfg.active_port.clear();
+        cfg.larp_root.clear();
+        let next = cfg.ports.iter().find(|p| p.kind == "larpcity" && is_larp_root(Path::new(&p.root))).map(|p| p.id.clone());
+        if let Some(n) = next {
+            activate(cfg, &n)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn rename(cfg: &mut LauncherConfig, id: &str, name: &str) -> Res<()> {
+    let name: String = name.trim().chars().take(60).collect();
+    if name.is_empty() {
+        return Err("el nombre no puede quedar vacío".into());
+    }
+    let p = cfg.ports.iter_mut().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?;
+    p.name = name;
+    Ok(())
+}
+
+/// Keeps the list and `larp_root` in step: an older launcher.json only had `larp_root`, and the
+/// active port may have been removed by hand.
+pub fn normalize(cfg: &mut LauncherConfig) {
+    for p in cfg.ports.iter_mut().filter(|p| p.kind.is_empty()) {
+        p.kind = "larpcity".into();
+    }
+    cfg.ports.retain(|p| kind_info(&p.kind).is_some());
+    if cfg.ports.is_empty() && !cfg.larp_root.is_empty() && is_larp_root(Path::new(&cfg.larp_root)) {
+        let root = cfg.larp_root.clone();
+        let _ = add(cfg, &root, None);
+    }
+    if !cfg.ports.iter().any(|p| p.id == cfg.active_port) {
+        cfg.active_port.clear();
+        if let Some(p) = cfg.ports.iter().find(|p| same_path(&p.root, Path::new(&cfg.larp_root))).map(|p| p.id.clone()) {
+            cfg.active_port = p;
+        } else if let Some(p) = cfg.ports.iter().find(|p| p.kind == "larpcity").map(|p| p.id.clone()) {
+            let _ = activate(cfg, &p);
+        }
+    }
+    if let Some(p) = cfg.ports.iter().find(|p| p.id == cfg.active_port) {
+        cfg.larp_root = p.root.clone();
+    }
+}
+
+// ---------- finding things on disk ----------
+
+/// Folders worth looking in: the user's usual places, then the top of every fixed drive.
+fn search_roots() -> Vec<PathBuf> {
+    let mut v = vec![];
+    if let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
+        for sub in ["Downloads", "Desktop", "Documents", "Games", "Juegos"] {
+            v.push(home.join(sub));
+        }
+        v.push(home);
+    }
+    for letter in b'C'..=b'Z' {
+        let d = PathBuf::from(format!("{}:\\", letter as char));
+        if d.is_dir() {
+            v.push(d);
+        }
+    }
+    v
+}
+
+const SKIP: &[&str] = &["windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information", "appdata", "node_modules", ".git", "cache"];
+
+/// Walks `dir` up to `depth` levels, calling `hit` on every folder; stops a branch when `hit` says so.
+fn walk(dir: &Path, depth: u32, budget: &mut u32, hit: &mut impl FnMut(&Path) -> bool) {
+    if *budget == 0 {
+        return;
+    }
+    *budget -= 1;
+    if hit(dir) || depth == 0 {
+        return;
+    }
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let Ok(ft) = e.file_type() else { continue };
+        if !ft.is_dir() || ft.is_symlink() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if SKIP.contains(&name.as_str()) || name.starts_with('.') {
+            continue;
+        }
+        walk(&e.path(), depth - 1, budget, hit);
+    }
+}
+
+/// A port folder found on disk.
+#[derive(Clone, Serialize)]
+pub struct Found {
+    pub kind: &'static str,
+    pub path: String,
+}
+
+/// Port folders (LarpCity, Darner, ReVIctory) on this PC that are not on the list yet.
+pub fn detect(cfg: &LauncherConfig) -> Vec<Found> {
+    let mut found: Vec<(&'static str, PathBuf)> = vec![];
+    let mut budget = 6000;
+    for r in search_roots() {
+        walk(&r, 3, &mut budget, &mut |d| {
+            let kind = if is_larp_root(d) {
+                Some("larpcity")
+            } else if d.join("bin").join("darner.exe").is_file() && d.join("series-s.cmd").is_file() {
+                Some("darner")
+            } else if d.join("victory.exe").is_file() {
+                Some("revictory")
+            } else {
+                None
+            };
+            match kind {
+                Some(k) => {
+                    found.push((k, d.to_path_buf()));
+                    true
+                }
+                None => false,
+            }
+        });
+    }
+    found.sort();
+    found.dedup();
+    found
+        .into_iter()
+        .filter(|(_, f)| !cfg.ports.iter().any(|p| same_path(&p.root, f)))
+        .map(|(kind, f)| Found { kind, path: f.to_string_lossy().into_owned() })
+        .collect()
+}
+
+/// Folders that hold the game's executable.
+pub fn find_game() -> Vec<String> {
+    let mut found: Vec<PathBuf> = vec![];
+    let mut budget = 6000;
+    for r in search_roots() {
+        walk(&r, 3, &mut budget, &mut |d| {
+            if d.join(TITLE_EXE).is_file() {
+                found.push(d.to_path_buf());
+                true
+            } else {
+                false
+            }
+        });
+    }
+    found.sort();
+    found.dedup();
+    found.into_iter().map(|f| f.to_string_lossy().into_owned()).collect()
+}
+
+/// Writes game-dir.txt the way LarpCity's configure.ps1 does (UTF-8 with BOM), after a backup.
+pub fn set_game_dir(paths: &Paths, dir: &str) -> Res<String> {
+    let dir = PathBuf::from(dir.trim().trim_matches('"'));
+    if !dir.join(TITLE_EXE).is_file() {
+        return Err(format!("en {} no está {TITLE_EXE}: elige la carpeta del juego que lo contiene", dir.display()));
+    }
+    let dir = fs::canonicalize(&dir).map(|d| {
+        let s = d.to_string_lossy().into_owned();
+        PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s).to_string())
+    }).unwrap_or(dir);
+    let file = paths.root.join("game-dir.txt");
+    crate::util::backup_file(paths, &file, "game-dir")?;
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend_from_slice(format!("{}\r\n", dir.display()).as_bytes());
+    fs::write(&file, bytes).map_err(err("escribir game-dir.txt"))?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+// ---------- the catalogue: what each port has published, read live from GitHub ----------
+
+#[derive(Clone, Serialize)]
+pub struct Offer {
+    #[serde(flatten)]
+    pub kind: PortKind,
+    pub latest: String,
+    pub published: String,
+    pub size: u64,
+    pub page: String,
+    /// Why the latest version could not be read (no connection, no release...).
+    pub error: String,
+}
+
+pub fn catalog() -> Vec<Offer> {
+    KINDS
+        .iter()
+        .map(|k| {
+            let mut o = Offer { kind: k.clone(), latest: String::new(), published: String::new(), size: 0, page: format!("https://github.com/{}", k.repo), error: String::new() };
+            if k.kind == "larpcity" {
+                match crate::update::latest_release("") {
+                    Ok(i) => {
+                        o.latest = i.latest;
+                        o.published = i.published;
+                        o.size = i.asset.map(|a| a.size).unwrap_or(0);
+                        o.page = i.url;
+                    }
+                    Err(e) => o.error = e,
+                }
+            } else {
+                match crate::update::github_latest(k.repo) {
+                    Ok(r) => {
+                        o.latest = r.tag_name;
+                        o.published = r.published_at.unwrap_or_default().chars().take(10).collect();
+                        o.size = r.assets.iter().find(|a| a.name.eq_ignore_ascii_case(k.asset)).map(|a| a.size).unwrap_or(0);
+                        o.page = r.html_url;
+                    }
+                    Err(e) => o.error = e,
+                }
+            }
+            o
+        })
+        .collect()
+}
+
+fn release_file(k: &PortKind) -> Res<(String, crate::update::Asset)> {
+    let rel = crate::update::github_latest(k.repo).map_err(|e| format!("{}: {e}", k.name))?;
+    let asset = rel
+        .assets
+        .iter()
+        .find(|a| a.name.eq_ignore_ascii_case(k.asset))
+        .cloned()
+        .ok_or_else(|| format!("la última versión de {} no trae {}", k.name, k.asset))?;
+    Ok((rel.tag_name, asset))
+}
+
+/// Installs ReVIctory in `parent\\ReVIctory`. Returns the folder and the version installed; the
+/// caller adds it to the list with `add_installed`.
+pub fn install_exe(kind: &str, parent: &Path, progress: impl Fn(u64, u64, &str)) -> Res<(PathBuf, String)> {
+    let k = kind_info(kind).ok_or("no conozco ese port")?;
+    if kind != "revictory" {
+        return Err(format!("{} no se instala desde aquí: {}", k.name, if kind == "darner" { k.warn } else { "usa su botón de instalar" }));
+    }
+    crate::util::ensure_no_port_running("instalar un port")?;
+    let folder = parent.join(k.name);
+    let exe = folder.join(k.asset);
+    if exe.exists() {
+        return Err(format!("ya hay un {} en {}: añádelo con «ya lo tengo»", k.name, folder.display()));
+    }
+    let (tag, asset) = release_file(k)?;
+    fs::create_dir_all(&folder).map_err(err("crear la carpeta"))?;
+    crate::update::download_checked(&asset, k.repo, &exe, &progress)?;
+    progress(asset.size, asset.size, "listo");
+    Ok((folder, tag))
+}
+
+pub fn add_installed(cfg: &mut LauncherConfig, kind: &str, folder: &Path, version: String) -> Res<Port> {
+    add_found(cfg, kind, folder, None, version)
+}
+
+/// Brings a ReVIctory or Darner port to its latest release. The old exe stays beside it as
+/// `<name>.<version or date>.bak`, so going back is a rename. Returns the new version (None when
+/// it was already the latest) and a line for the player; the caller stores the version.
+pub fn update_exe(p: &Port, progress: impl Fn(u64, u64, &str)) -> Res<(Option<String>, String)> {
+    let p = p.clone();
+    let k = kind_info(&p.kind).ok_or("no conozco ese port")?;
+    if k.asset.is_empty() {
+        return Err("LarpCity se actualiza desde «actualizar LarpCity»".into());
+    }
+    crate::util::ensure_no_port_running("actualizar un port")?;
+    let exe = exe_of(&p);
+    if !exe.is_file() {
+        return Err(format!("no encuentro {}", exe.display()));
+    }
+    let (tag, asset) = release_file(k)?;
+    if tag == p.version {
+        return Ok((None, format!("{} ya está en la última versión ({tag}).", p.name)));
+    }
+    let new = exe.with_extension("new");
+    crate::update::download_checked(&asset, k.repo, &new, &progress)?;
+    let old_label = if p.version.is_empty() { chrono::Local::now().format("%Y%m%d-%H%M").to_string() } else { p.version.clone() };
+    let bak = exe.with_file_name(format!("{}.{old_label}.bak", exe.file_name().unwrap_or_default().to_string_lossy()));
+    fs::rename(&exe, &bak).map_err(err("apartar la versión anterior"))?;
+    if let Err(e) = fs::rename(&new, &exe) {
+        let _ = fs::rename(&bak, &exe);
+        return Err(format!("no se pudo poner la versión nueva: {e}"));
+    }
+    progress(asset.size, asset.size, "listo");
+    let line = format!("{} actualizado a {tag}. La versión anterior queda como {}.", p.name, bak.file_name().unwrap_or_default().to_string_lossy());
+    Ok((Some(tag), line))
+}
+
+/// Starts a port Ocaso does not manage, with its own launcher: ReVIctory's victory.exe (told where
+/// the game is) or Darner's series-s.cmd / series-x.cmd.
+pub fn open_port(cfg: &LauncherConfig, id: &str) -> Res<String> {
+    let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
+    crate::util::ensure_no_port_running("abrir otro port")?;
+    let root = PathBuf::from(&p.root);
+    match p.kind.as_str() {
+        "revictory" => {
+            let game = PathBuf::from(&p.game_dir);
+            if p.game_dir.is_empty() || !game.join(TITLE_EXE).is_file() {
+                return Err("dile a ReVIctory dónde está el juego: pulsa «carpeta del juego» en su tarjeta".into());
+            }
+            std::process::Command::new(exe_of(&p))
+                .current_dir(&root)
+                .env("VICTORY_GAME_DIR", &game)
+                .spawn()
+                .map_err(err("abrir victory.exe"))?;
+            Ok("ReVIctory abierto con su propio menú.".into())
+        }
+        "darner" => {
+            if darner_game_dir(&root).is_none() {
+                return Err("Darner aún no sabe dónde está el juego: pulsa «elegir el juego» en su tarjeta".into());
+            }
+            let script = if cfg.console == "x" { "series-x.cmd" } else { "series-s.cmd" };
+            if !root.join(script).is_file() {
+                return Err(format!("no encuentro {script} en {}", root.display()));
+            }
+            start_script(&root, script)?;
+            Ok(format!("Darner abierto con {script} (Xbox Series {}).", cfg.console.to_uppercase()))
+        }
+        _ => Err("LarpCity se juega desde «jugar»".into()),
+    }
+}
+
+/// Runs a port's own .cmd in its own console window, as a double-click would.
+fn start_script(root: &Path, script: &str) -> Res<()> {
+    let mut c = crate::util::hidden_command("cmd");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.raw_arg(format!("/c start \"Darner\" \"{script}\""));
+    }
+    c.current_dir(root).spawn().map_err(err(&format!("abrir {script}")))?;
+    Ok(())
+}
+
+/// Where the game is, for a port Ocaso does not manage. ReVIctory keeps it in Ocaso's list;
+/// Darner runs its own configure.cmd, which asks for the folder and writes its game-dir.txt.
+pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) -> Res<String> {
+    let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
+    match p.kind.as_str() {
+        "revictory" => {
+            let dir = PathBuf::from(dir.unwrap_or_default().trim().trim_matches('"'));
+            if !dir.join(TITLE_EXE).is_file() {
+                return Err(format!("en {} no está {TITLE_EXE}: elige la carpeta del juego", dir.display()));
+            }
+            let d = dir.to_string_lossy().into_owned();
+            if let Some(q) = cfg.ports.iter_mut().find(|q| q.id == id) {
+                q.game_dir = d.clone();
+            }
+            Ok(format!("ReVIctory usará el juego de {d}."))
+        }
+        "darner" => {
+            let root = PathBuf::from(&p.root);
+            if !root.join("configure.cmd").is_file() {
+                return Err("no encuentro configure.cmd en la carpeta de Darner".into());
+            }
+            start_script(&root, "configure.cmd")?;
+            Ok("Se abre el configurador de Darner: elige ahí la carpeta del juego.".into())
+        }
+        _ => Err("la carpeta del juego de LarpCity se cambia en ayuda o en ajustes".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fake_larp(dir: &Path) {
+        fs::create_dir_all(dir.join("bin")).unwrap();
+        fs::write(dir.join("bin").join("larp.exe"), b"MZ").unwrap();
+        fs::create_dir_all(dir.join("data")).unwrap();
+    }
+
+    #[test]
+    fn add_activate_remove_keep_root_in_step() {
+        let base = std::env::temp_dir().join(format!("ocaso-ports-{}", std::process::id()));
+        let a = base.join("a").join("Larp");
+        let b = base.join("b");
+        fake_larp(&a);
+        fake_larp(&b);
+        let mut cfg = LauncherConfig::default();
+        let pa = add(&mut cfg, &base.join("a").to_string_lossy(), None).unwrap();
+        assert_eq!(cfg.active_port, pa.id, "the first port becomes the active one");
+        assert_eq!(cfg.larp_root, a.to_string_lossy());
+        let again = add(&mut cfg, &a.to_string_lossy(), None).unwrap();
+        assert_eq!(again.id, pa.id, "no duplicates");
+        let pb = add(&mut cfg, &b.to_string_lossy(), Some("pruebas".into())).unwrap();
+        assert_eq!(cfg.ports.len(), 2);
+        activate(&mut cfg, &pb.id).unwrap();
+        assert_eq!(cfg.larp_root, b.to_string_lossy());
+        remove(&mut cfg, &pb.id).unwrap();
+        assert_eq!(cfg.active_port, pa.id, "removing the active one falls back to another");
+        assert!(b.join("bin").join("larp.exe").is_file(), "the folder is never deleted");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn other_ports_are_listed_but_never_active() {
+        let base = std::env::temp_dir().join(format!("ocaso-ports-kinds-{}", std::process::id()));
+        let larp = base.join("Larp");
+        let darner = base.join("Darner");
+        let victory = base.join("ReVIctory");
+        fake_larp(&larp);
+        fs::create_dir_all(darner.join("bin")).unwrap();
+        fs::write(darner.join("bin").join("darner.exe"), b"MZ").unwrap();
+        fs::write(darner.join("series-s.cmd"), b"").unwrap();
+        fs::create_dir_all(&victory).unwrap();
+        fs::write(victory.join("victory.exe"), b"MZ").unwrap();
+        let mut cfg = LauncherConfig::default();
+        let d = add(&mut cfg, &darner.to_string_lossy(), None).unwrap();
+        assert_eq!(d.kind, "darner");
+        assert!(cfg.active_port.is_empty(), "only LarpCity can be the active port");
+        assert!(activate(&mut cfg, &d.id).is_err());
+        let v = add(&mut cfg, &base.to_string_lossy(), None).unwrap();
+        assert_eq!(v.kind, "larpcity", "a folder holding a Larp folder is LarpCity first");
+        let r = add(&mut cfg, &victory.to_string_lossy(), None).unwrap();
+        assert_eq!(r.kind, "revictory");
+        assert_eq!(cfg.active_port, v.id);
+        remove(&mut cfg, &v.id).unwrap();
+        assert!(cfg.active_port.is_empty() && cfg.larp_root.is_empty(), "no LarpCity left: nothing active");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    #[ignore = "reads GitHub"]
+    fn catalog_reads_github() {
+        for o in catalog() {
+            println!("{}: {} {} {} bytes {}", o.kind.name, o.latest, o.published, o.size, o.error);
+            assert!(o.error.is_empty(), "{}: {}", o.kind.name, o.error);
+            assert!(!o.latest.is_empty());
+        }
+    }
+
+    #[test]
+    #[ignore = "downloads from GitHub"]
+    fn download_is_checked() {
+        let k = kind_info("darner").unwrap();
+        let (_, asset) = release_file(k).unwrap();
+        let dir = std::env::temp_dir().join(format!("ocaso-dl-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("darner.exe");
+        crate::update::download_checked(&asset, k.repo, &dest, &|_, _, _| {}).unwrap();
+        assert_eq!(fs::metadata(&dest).unwrap().len(), asset.size);
+        let mut bad = asset.clone();
+        bad.digest = Some(format!("sha256:{}", "0".repeat(64)));
+        let e = crate::update::download_checked(&bad, k.repo, &dir.join("otro.exe"), &|_, _, _| {}).unwrap_err();
+        assert!(e.contains("no coincide"), "{e}");
+        assert!(!dir.join("otro.exe").exists() && !dir.join("otro.part").exists(), "a bad download leaves nothing behind");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_config_becomes_one_port() {
+        let base = std::env::temp_dir().join(format!("ocaso-ports-old-{}", std::process::id()));
+        fake_larp(&base);
+        let mut cfg = LauncherConfig { larp_root: base.to_string_lossy().into_owned(), ..Default::default() };
+        normalize(&mut cfg);
+        assert_eq!(cfg.ports.len(), 1);
+        assert_eq!(cfg.active_port, cfg.ports[0].id);
+        let _ = fs::remove_dir_all(&base);
+    }
+}

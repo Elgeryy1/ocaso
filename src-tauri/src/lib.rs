@@ -1,0 +1,1128 @@
+mod bench;
+mod cache_share;
+mod console;
+mod coop;
+mod ini;
+mod launch;
+mod mods;
+mod perf;
+mod ports;
+mod saves;
+mod system;
+mod update;
+mod util;
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::{Emitter, Manager, State};
+use util::{LauncherConfig, Paths, Profile, Res};
+
+struct AppState {
+    app_dir: PathBuf,
+    cfg: Mutex<LauncherConfig>,
+    session: Mutex<Option<SessionStart>>,
+    /// The connection test's stand-in host (coop-bot --serve-echo), while it runs.
+    echo: Mutex<Option<std::process::Child>>,
+    bench: bench::Shared,
+    /// Where the co-op mod's files live (see coop_files_dir): outside the install folder, so an
+    /// update of Ocaso never takes them away.
+    coop_dir: PathBuf,
+}
+
+fn stop_echo(state: &AppState) {
+    if let Some(mut c) = state.echo.lock().unwrap().take() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct SessionStart {
+    profile: String,
+    console: String,
+    started: String,
+    started_ts: i64,
+    mods: Vec<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct SessionRecord {
+    profile: String,
+    console: String,
+    started: String,
+    minutes: f64,
+    exit_code: Option<i32>,
+    avg_fps: f64,
+    low_fps: f64,
+    peak_vram: Option<u32>,
+    warnings: usize,
+    errors: usize,
+}
+
+fn paths(state: &State<AppState>) -> Res<Paths> {
+    let root = state.cfg.lock().unwrap().larp_root.clone();
+    if root.is_empty() {
+        return Err("elige la carpeta de LarpCity (la que tiene bin\\larp.exe)".into());
+    }
+    Paths::new(&root)
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| format!("tarea interrumpida: {e}"))?
+}
+
+// ---------- state & config ----------
+
+#[derive(Serialize)]
+struct Overview {
+    config: LauncherConfig,
+    root_ok: bool,
+    root_error: String,
+    build_line: String,
+    version: String,
+    game_dir: String,
+    running_pid: Option<u32>,
+    session: Option<SessionStart>,
+    sandbox_ready: bool,
+    coop_ready: bool,
+    lan_ip: String,
+    console_mode: bool,
+    main_settings: bool,
+    last_session: Option<SessionRecord>,
+}
+
+#[tauri::command]
+async fn overview(state: State<'_, AppState>) -> Res<Overview> {
+    let config = state.cfg.lock().unwrap().clone();
+    let session = state.session.lock().unwrap().clone();
+    let app_dir = state.app_dir.clone();
+    blocking(move || {
+        let mut o = Overview {
+            config: config.clone(),
+            root_ok: false,
+            root_error: String::new(),
+            build_line: String::new(),
+            version: String::new(),
+            game_dir: String::new(),
+            running_pid: util::larp_running(),
+            session,
+            sandbox_ready: false,
+            coop_ready: false,
+            lan_ip: coop::lan_ip().unwrap_or_default(),
+            console_mode: console::is_console(),
+            main_settings: false,
+            last_session: read_sessions(&app_dir).into_iter().last(),
+        };
+        match Paths::new(&config.larp_root) {
+            Ok(p) => {
+                o.root_ok = true;
+                let (line, _) = system::build_info(&p);
+                o.version = system::version_of(&line);
+                o.build_line = line;
+                o.game_dir = p.game_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+                o.sandbox_ready = p.title_dir(Profile::Sandbox).is_dir();
+                o.coop_ready = p.title_dir(Profile::Coop).is_dir();
+                o.main_settings = p.settings_ini(Profile::Main).is_file();
+            }
+            Err(e) => o.root_error = e,
+        }
+        Ok(o)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct ConfigPatch {
+    larp_root: Option<String>,
+    console: Option<String>,
+    hdr: Option<bool>,
+    intro: Option<bool>,
+    backup_before_launch: Option<bool>,
+    keep_auto_backups: Option<u32>,
+    shortcut_offered: Option<bool>,
+    input: Option<String>,
+    prompts: Option<String>,
+    mode: Option<String>,
+    onboarded: Option<bool>,
+}
+
+#[tauri::command]
+fn set_config(state: State<AppState>, patch: ConfigPatch) -> Res<LauncherConfig> {
+    let mut cfg = state.cfg.lock().unwrap();
+    if let Some(r) = patch.larp_root {
+        Paths::new(&r)?;
+        let port = ports::add(&mut cfg, &r, None)?;
+        ports::activate(&mut cfg, &port.id)?;
+    }
+    if let Some(m) = patch.mode {
+        if m != "facil" && m != "experto" {
+            return Err("el modo es facil o experto".into());
+        }
+        cfg.mode = m;
+    }
+    if let Some(v) = patch.onboarded { cfg.onboarded = v; }
+    if let Some(c) = patch.console {
+        if c != "x" && c != "s" {
+            return Err("la consola es x o s".into());
+        }
+        cfg.console = c;
+    }
+    if let Some(v) = patch.hdr { cfg.hdr = v; }
+    if let Some(v) = patch.intro { cfg.intro = v; }
+    if let Some(v) = patch.backup_before_launch { cfg.backup_before_launch = v; }
+    if let Some(v) = patch.keep_auto_backups { cfg.keep_auto_backups = v.clamp(1, 100); }
+    if let Some(v) = patch.shortcut_offered { cfg.shortcut_offered = v; }
+    if let Some(v) = patch.input {
+        if !["auto", "mnk", "pad"].contains(&v.as_str()) {
+            return Err("el modo de control es auto, mnk o pad".into());
+        }
+        cfg.input = v;
+    }
+    if let Some(v) = patch.prompts {
+        if !["auto", "xbox", "playstation", "keys"].contains(&v.as_str()) {
+            return Err("los iconos son auto, xbox, playstation o keys".into());
+        }
+        cfg.prompts = v;
+    }
+    util::save_config(&state.app_dir, &cfg)?;
+    Ok(cfg.clone())
+}
+
+// ---------- launch ----------
+
+#[tauri::command]
+fn launch_plan(state: State<AppState>, profile: String) -> Res<launch::LaunchPlan> {
+    let p = paths(&state)?;
+    let cfg = state.cfg.lock().unwrap().clone();
+    let req = launch::LaunchRequest { profile: Profile::parse(&profile)?, series_s: cfg.console == "s", intro: cfg.intro, hdr: cfg.hdr, input: cfg.input.clone(), prompts: cfg.prompts.clone() };
+    launch::plan(&p, &req)
+}
+
+#[derive(Serialize)]
+struct LaunchResult {
+    pid: u32,
+    backup: Option<String>,
+    mods: Vec<String>,
+}
+
+#[tauri::command]
+async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String) -> Res<LaunchResult> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    let cfg = state.cfg.lock().unwrap().clone();
+    if prof == Profile::Sandbox && !p.title_dir(Profile::Sandbox).is_dir() {
+        return Err("prepara primero el perfil sandbox".into());
+    }
+    if prof == Profile::Coop {
+        if !p.title_dir(Profile::Coop).is_dir() {
+            return Err("prepara primero el perfil co-op".into());
+        }
+        coop::check(&cfg.coop)?;
+    }
+    let res_dir = state.coop_dir.clone();
+    stop_echo(&state); // the test host would hold the game's port
+    let req = launch::LaunchRequest { profile: prof, series_s: cfg.console == "s", intro: cfg.intro, hdr: cfg.hdr, input: cfg.input.clone(), prompts: cfg.prompts.clone() };
+    let plan = launch::plan(&p, &req)?;
+    let (backup, loaded) = {
+        let p2 = Paths::new(&cfg.larp_root)?;
+        let keep = cfg.keep_auto_backups;
+        let do_backup = cfg.backup_before_launch;
+        let co = cfg.coop.clone();
+        blocking(move || {
+            util::ensure_no_port_running("jugar")?;
+            let mut b = if do_backup { saves::backup(&p2, prof, "antes-de-jugar", true, keep)?.map(|b| b.name) } else { None };
+            if prof == Profile::Coop && co.role == "join" {
+                // The host's story comes over before the game starts; a failure leaves our own saves.
+                match coop::fetch_host_save(&p2, &res_dir, &co, keep) {
+                    Ok(t) => b = Some(b.map(|x| format!("{x}; {t}")).unwrap_or(t)),
+                    Err(e) => return Err(e),
+                }
+            }
+            let mut m = mods::sync(&p2, prof)?;
+            if prof == Profile::Coop {
+                let placed = coop::place(&p2, &res_dir, &co)?;
+                mods::record_placed(&p2, &placed)?;
+                m.push("co-op online (larp-gta6-coop)".into());
+            }
+            Ok((b, m))
+        })
+        .await?
+    };
+    let mut child = launch::spawn(&p, &plan)?;
+    let pid = child.id();
+    let now = chrono::Local::now();
+    let start = SessionStart {
+        profile: profile.clone(),
+        console: cfg.console.clone(),
+        started: now.format("%d/%m/%Y %H:%M").to_string(),
+        started_ts: now.timestamp(),
+        mods: loaded.clone(),
+    };
+    *state.session.lock().unwrap() = Some(start.clone());
+    let _ = app.emit("game-started", &start);
+    let app2 = app.clone();
+    let root = cfg.larp_root.clone();
+    std::thread::spawn(move || {
+        let code = child.wait().ok().and_then(|s| s.code());
+        if let Ok(p) = Paths::new(&root) {
+            launch::finish_logs(&p);
+            let rep = perf::report(&p);
+            let rec = SessionRecord {
+                profile: start.profile.clone(),
+                console: start.console.clone(),
+                started: start.started.clone(),
+                minutes: ((chrono::Local::now().timestamp() - start.started_ts) as f64 / 60.0 * 10.0).round() / 10.0,
+                exit_code: code,
+                avg_fps: (rep.summary.avg_fps * 10.0).round() / 10.0,
+                low_fps: (rep.summary.low_fps * 10.0).round() / 10.0,
+                peak_vram: rep.summary.peak_vram,
+                warnings: rep.warnings.len(),
+                errors: rep.errors.len(),
+            };
+            let st = app2.state::<AppState>();
+            append_session(&st.app_dir, &rec);
+            *st.session.lock().unwrap() = None;
+            let _ = app2.emit("game-exited", &rec);
+            if console::is_console() {
+                // Back to the console screen, with the pad, once the game is gone.
+                if let Some(w) = app2.get_webview_window("main") {
+                    let _ = w.set_fullscreen(true);
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+        }
+    });
+    Ok(LaunchResult { pid, backup, mods: loaded })
+}
+
+fn sessions_path(app_dir: &PathBuf) -> PathBuf {
+    app_dir.join("sessions.json")
+}
+fn read_sessions(app_dir: &PathBuf) -> Vec<SessionRecord> {
+    std::fs::read_to_string(sessions_path(app_dir)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+fn append_session(app_dir: &PathBuf, rec: &SessionRecord) {
+    let mut v = read_sessions(app_dir);
+    v.push(rec.clone());
+    if v.len() > 50 {
+        v.drain(0..v.len() - 50);
+    }
+    let _ = std::fs::create_dir_all(app_dir);
+    let _ = std::fs::write(sessions_path(app_dir), serde_json::to_string_pretty(&v).unwrap());
+}
+
+#[tauri::command]
+fn sessions(state: State<AppState>) -> Vec<SessionRecord> {
+    read_sessions(&state.app_dir)
+}
+
+// ---------- settings ----------
+
+#[tauri::command]
+async fn get_settings(state: State<'_, AppState>, profile: String) -> Res<Vec<ini::IniOption>> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    blocking(move || ini::read_settings(&p, prof)).await
+}
+
+#[tauri::command]
+async fn set_settings(state: State<'_, AppState>, profile: String, changes: HashMap<String, String>) -> Res<usize> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    blocking(move || ini::write_settings(&p, prof, changes)).await
+}
+
+#[tauri::command]
+fn get_options(state: State<AppState>) -> Res<ini::LaunchOptions> {
+    Ok(ini::read_options(&paths(&state)?))
+}
+
+#[tauri::command]
+fn set_options(state: State<AppState>, frame_rate: String, stream_budget: String) -> Res<()> {
+    ini::write_options(&paths(&state)?, &frame_rate, &stream_budget)
+}
+
+#[tauri::command]
+fn get_controls(state: State<AppState>) -> Res<Vec<(String, String)>> {
+    ini::read_controls(&paths(&state)?)
+}
+
+#[tauri::command]
+fn set_controls(state: State<AppState>, changes: HashMap<String, String>) -> Res<()> {
+    ini::write_controls(&paths(&state)?, changes)
+}
+
+// ---------- saves ----------
+
+#[tauri::command]
+async fn list_slots(state: State<'_, AppState>, profile: String) -> Res<Vec<saves::Slot>> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    blocking(move || Ok(saves::list_slots(&p, prof))).await
+}
+
+#[tauri::command]
+async fn list_backups(state: State<'_, AppState>, profile: String) -> Res<Vec<saves::Backup>> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    blocking(move || Ok(saves::list_backups(&p, prof))).await
+}
+
+#[tauri::command]
+async fn backup_now(state: State<'_, AppState>, profile: String, label: String) -> Res<Option<saves::Backup>> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    let keep = state.cfg.lock().unwrap().keep_auto_backups;
+    blocking(move || saves::backup(&p, prof, &label, false, keep)).await
+}
+
+#[tauri::command]
+async fn restore_backup(state: State<'_, AppState>, profile: String, file: String) -> Res<String> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    let keep = state.cfg.lock().unwrap().keep_auto_backups;
+    blocking(move || saves::restore(&p, prof, &file, keep)).await
+}
+
+#[tauri::command]
+async fn inspect_import(path: String) -> Res<saves::ImportPreview> {
+    blocking(move || saves::inspect_import(&path)).await
+}
+
+#[tauri::command]
+async fn import_saves(state: State<'_, AppState>, profile: String, path: String) -> Res<String> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    let keep = state.cfg.lock().unwrap().keep_auto_backups;
+    blocking(move || saves::import_saves(&p, prof, &path, keep)).await
+}
+
+#[tauri::command]
+async fn delete_backup(state: State<'_, AppState>, profile: String, file: String) -> Res<()> {
+    let p = paths(&state)?;
+    let prof = Profile::parse(&profile)?;
+    blocking(move || saves::delete_backup(&p, prof, &file)).await
+}
+
+#[tauri::command]
+fn bench_start(app: tauri::AppHandle, state: State<AppState>, label: String, seconds: u32) -> Res<()> {
+    if util::larp_running().is_none() {
+        return Err("abre antes el juego y ponte donde quieras medir".into());
+    }
+    {
+        let mut st = state.bench.lock().unwrap();
+        if st.running {
+            return Err("ya hay un benchmark en marcha".into());
+        }
+        *st = bench::BenchStatus { running: true, elapsed: 0, total: seconds.clamp(20, 600), label: label.clone(), last: None, error: None };
+    }
+    let cfg = state.cfg.lock().unwrap().clone();
+    let session = state.session.lock().unwrap().clone();
+    let req = bench::Request {
+        paths: Paths::new(&cfg.larp_root)?,
+        app_dir: state.app_dir.clone(),
+        presentmon: app.path().resource_dir().map(|d| d.join("presentmon").join("PresentMon.exe")).unwrap_or_default(),
+        label: label.trim().chars().take(60).collect(),
+        seconds: seconds.clamp(20, 600),
+        console: if console::is_console() { "consola".into() } else { "normal".into() },
+        profile: session.map(|s| s.profile.to_string()).unwrap_or_default(),
+    };
+    let shared = state.bench.clone();
+    std::thread::spawn(move || bench::run(req, shared));
+    Ok(())
+}
+
+#[tauri::command]
+fn bench_status(state: State<AppState>) -> bench::BenchStatus {
+    state.bench.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn bench_list(state: State<'_, AppState>) -> Res<Vec<bench::BenchResult>> {
+    let d = state.app_dir.clone();
+    blocking(move || Ok(bench::list(&d))).await
+}
+
+#[tauri::command]
+fn bench_delete(state: State<AppState>, file: String) -> Res<()> {
+    bench::delete(&state.app_dir, &file)
+}
+
+#[tauri::command]
+async fn power(action: String) -> Res<()> {
+    blocking(move || console::power(&action)).await
+}
+
+fn console_resources(app: &tauri::AppHandle) -> std::path::PathBuf {
+    app.path().resource_dir().map(|d| d.join("console")).unwrap_or_default()
+}
+
+#[tauri::command]
+fn console_setup_status(app: tauri::AppHandle) -> console::ConsoleSetup {
+    console::setup_status(&console_resources(&app))
+}
+
+#[tauri::command]
+fn console_setup(app: tauri::AppHandle, state: State<AppState>, action: String, performance: Option<String>) -> Res<()> {
+    if console::is_console() {
+        return Err("esto se hace desde tu cuenta normal de Windows".into());
+    }
+    let res = console_resources(&app);
+    let src = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).ok_or("no encuentro la carpeta del launcher")?;
+    let src_s = src.to_string_lossy().into_owned();
+    let conf = util::config_path(&state.app_dir).to_string_lossy().into_owned();
+    match action.as_str() {
+        "install" => {
+            let cfg = state.cfg.lock().unwrap().clone();
+            let p = Paths::new(&cfg.larp_root)?;
+            let game = p.game_dir().map(|g| g.to_string_lossy().into_owned()).unwrap_or_default();
+            console::run_elevated(&res.join("instalar-modo-consola.ps1"), &[("LarpRoot", cfg.larp_root.clone()), ("SourceDir", src_s), ("SourceConfig", conf), ("GameDir", game)])
+        }
+        "reboot" => {
+            if util::larp_running().is_some() {
+                return Err("cierra antes el juego".into());
+            }
+            if !console::setup_status(&res).installed {
+                return Err("primero instala el modo consola".into());
+            }
+            let perf = performance.filter(|p| ["turbo", "equilibrado", "silencioso"].contains(&p.as_str())).unwrap_or_default();
+            console::run_elevated(&res.join("reiniciar-en-modo-consola.ps1"), &[("SourceDir", src_s), ("SourceConfig", conf), ("Performance", perf)])
+        }
+        "remove" => console::run_elevated(&res.join("quitar-modo-consola.ps1"), &[]),
+        _ => Err("acción desconocida".into()),
+    }
+}
+
+#[tauri::command]
+async fn ghelper_status() -> Res<console::GHelper> {
+    blocking(|| Ok(console::ghelper_status())).await
+}
+
+#[tauri::command]
+fn quit_console(app: tauri::AppHandle) {
+    // Exit code 0 tells the console supervisor to sign out instead of restarting the launcher.
+    app.exit(0);
+}
+
+#[tauri::command]
+async fn cache_export(app: tauri::AppHandle, state: State<'_, AppState>, dest: String) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || cache_share::export(&p, std::path::Path::new(&dest), |pr| { let _ = app.emit("cache-progress", pr); })).await
+}
+
+#[tauri::command]
+async fn cache_inspect(state: State<'_, AppState>, folder: String) -> Res<cache_share::ImportPreview> {
+    let p = paths(&state)?;
+    blocking(move || cache_share::inspect(&p, std::path::Path::new(&folder))).await
+}
+
+#[tauri::command]
+async fn cache_import(app: tauri::AppHandle, state: State<'_, AppState>, folder: String) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || cache_share::import(&p, std::path::Path::new(&folder), |pr| { let _ = app.emit("cache-progress", pr); })).await
+}
+
+#[tauri::command]
+async fn init_coop(state: State<'_, AppState>, copy_saves: bool) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || saves::init_profile(&p, Profile::Coop, copy_saves)).await
+}
+
+#[tauri::command]
+fn set_coop(state: State<AppState>, coop: coop::CoopConfig) -> Res<LauncherConfig> {
+    let mut c = coop;
+    c.name = c.name.trim().to_string();
+    c.host = c.host.trim().to_string();
+    if c.role != "host" && c.role != "join" {
+        return Err("el papel es anfitrión o unirse".into());
+    }
+    let mut cfg = state.cfg.lock().unwrap();
+    cfg.coop = c;
+    util::save_config(&state.app_dir, &cfg)?;
+    Ok(cfg.clone())
+}
+
+#[tauri::command]
+fn coop_new_code(state: State<AppState>) -> Res<LauncherConfig> {
+    let mut cfg = state.cfg.lock().unwrap();
+    cfg.coop.token = coop::new_token();
+    util::save_config(&state.app_dir, &cfg)?;
+    Ok(cfg.clone())
+}
+
+#[tauri::command]
+fn coop_join_invite(state: State<AppState>, invite: String) -> Res<LauncherConfig> {
+    let (host, token) = coop::parse_invite(&invite)?;
+    let mut cfg = state.cfg.lock().unwrap();
+    cfg.coop.role = "join".into();
+    cfg.coop.host = host;
+    cfg.coop.token = token;
+    util::save_config(&state.app_dir, &cfg)?;
+    Ok(cfg.clone())
+}
+
+#[tauri::command]
+fn coop_echo(state: State<AppState>, on: bool) -> Res<bool> {
+    stop_echo(&state);
+    if on {
+        let res = state.coop_dir.clone();
+        let c = state.cfg.lock().unwrap().coop.clone();
+        let child = coop::start_echo(&res, &c)?;
+        *state.echo.lock().unwrap() = Some(child);
+    }
+    Ok(on)
+}
+
+#[tauri::command]
+fn coop_echo_running(state: State<AppState>) -> bool {
+    let mut g = state.echo.lock().unwrap();
+    match g.as_mut().map(|c| c.try_wait()) {
+        Some(Ok(None)) => true,
+        _ => { *g = None; false }
+    }
+}
+
+#[tauri::command]
+async fn coop_ping(state: State<'_, AppState>) -> Res<coop::PingResult> {
+    let res = state.coop_dir.clone();
+    let c = state.cfg.lock().unwrap().coop.clone();
+    blocking(move || coop::ping(&res, &c)).await
+}
+
+#[tauri::command]
+async fn coop_status(state: State<'_, AppState>) -> Res<Option<coop::CoopStatus>> {
+    let p = paths(&state)?;
+    blocking(move || Ok(coop::status(&p))).await
+}
+
+#[tauri::command]
+async fn init_sandbox(state: State<'_, AppState>, copy_saves: bool) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || saves::init_sandbox(&p, copy_saves)).await
+}
+
+// ---------- mods ----------
+
+#[tauri::command]
+async fn mods_state(state: State<'_, AppState>) -> Res<mods::ModsState> {
+    let p = paths(&state)?;
+    blocking(move || Ok(mods::state(&p))).await
+}
+
+#[tauri::command]
+async fn mods_add(state: State<'_, AppState>, sources: Vec<String>, name: Option<String>) -> Res<mods::ModInfo> {
+    let p = paths(&state)?;
+    blocking(move || mods::add(&p, sources, name)).await
+}
+
+#[tauri::command]
+async fn mods_remove(state: State<'_, AppState>, id: String) -> Res<()> {
+    let p = paths(&state)?;
+    blocking(move || mods::remove(&p, &id)).await
+}
+
+#[tauri::command]
+fn mods_toggle(state: State<AppState>, id: String, profile: String, on: bool) -> Res<()> {
+    mods::set_enabled(&paths(&state)?, &id, Profile::parse(&profile)?, on)
+}
+
+// ---------- system / performance / diagnostics ----------
+
+#[tauri::command]
+async fn hardware() -> Res<system::Hardware> {
+    blocking(|| Ok(system::hardware())).await
+}
+
+#[tauri::command]
+async fn heavy_processes() -> Res<Vec<system::HeavyProcess>> {
+    blocking(|| Ok(system::heavy_processes(10))).await
+}
+
+#[tauri::command]
+fn end_process(pid: u32) -> Res<()> {
+    system::end_process(pid)
+}
+
+#[tauri::command]
+async fn perf_report(state: State<'_, AppState>) -> Res<perf::LogReport> {
+    let p = paths(&state)?;
+    blocking(move || Ok(perf::report(&p))).await
+}
+
+#[tauri::command]
+async fn diagnose(state: State<'_, AppState>, deep: bool) -> Res<Vec<system::Check>> {
+    let p = paths(&state)?;
+    blocking(move || Ok(system::diagnose(&p, deep))).await
+}
+
+#[tauri::command]
+async fn pipeline_count(state: State<'_, AppState>) -> Res<u64> {
+    let p = paths(&state)?;
+    blocking(move || Ok(system::pipeline_count(&p))).await
+}
+
+#[tauri::command]
+async fn zip_logs(state: State<'_, AppState>) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || system::zip_logs(&p)).await
+}
+
+#[tauri::command]
+fn nv_profile(state: State<AppState>) -> Res<()> {
+    system::nv_profile(&paths(&state)?)
+}
+
+#[tauri::command]
+fn create_shortcut(state: State<AppState>) -> Res<String> {
+    let r = system::create_shortcut()?;
+    let mut cfg = state.cfg.lock().unwrap();
+    cfg.shortcut_offered = true;
+    let _ = util::save_config(&state.app_dir, &cfg);
+    Ok(r)
+}
+
+#[tauri::command]
+fn open_folder(state: State<AppState>, which: String) -> Res<()> {
+    if console::is_console() {
+        // No explorer in the console account: opening one would start a desktop shell.
+        return Err("en modo consola no se abren carpetas; hazlo desde tu cuenta normal".into());
+    }
+    let p = paths(&state)?;
+    let target = match which.as_str() {
+        "root" => p.root.clone(),
+        "logs" => p.logs(),
+        "saves-main" => p.saves_dir(Profile::Main),
+        "saves-sandbox" => p.saves_dir(Profile::Sandbox),
+        "saves-coop" => p.saves_dir(Profile::Coop),
+        "backups" => p.backups(),
+        "mods" => p.root.join("mods"),
+        "mod-library" => p.enhanced().join("mods"),
+        "game" => p.game_dir()?,
+        _ => return Err("carpeta desconocida".into()),
+    };
+    std::fs::create_dir_all(&target).ok();
+    util::hidden_command("explorer.exe").arg(&target).spawn().map_err(util::err("abrir el explorador"))?;
+    Ok(())
+}
+
+// ---------- updater ----------
+
+#[tauri::command]
+async fn update_check(state: State<'_, AppState>) -> Res<update::UpdateInfo> {
+    let p = paths(&state)?;
+    blocking(move || update::check(&p)).await
+}
+
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<String> {
+    let p = paths(&state)?;
+    let app2 = app.clone();
+    let new_root = blocking(move || {
+        let info = update::check(&p)?;
+        if !info.newer {
+            return Err("ya tienes la última versión estable".into());
+        }
+        update::install(&p, &info, |done, total, stage| {
+            let _ = app2.emit("update-progress", (done, total, stage.to_string()));
+        })
+    })
+    .await?;
+    let new = new_root.to_string_lossy().into_owned();
+    let mut cfg = state.cfg.lock().unwrap();
+    let port = ports::add(&mut cfg, &new, None)?;
+    ports::activate(&mut cfg, &port.id)?;
+    util::save_config(&state.app_dir, &cfg)?;
+    Ok(new)
+}
+
+// ---------- ports ----------
+
+#[derive(Serialize)]
+struct PortsState {
+    ports: Vec<ports::PortView>,
+    kinds: Vec<ports::PortKind>,
+    active: String,
+}
+
+fn ports_state(cfg: &LauncherConfig) -> PortsState {
+    PortsState { ports: ports::view(cfg), kinds: ports::KINDS.to_vec(), active: cfg.active_port.clone() }
+}
+
+#[tauri::command]
+async fn ports_list(state: State<'_, AppState>) -> Res<PortsState> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || Ok(ports_state(&cfg))).await
+}
+
+/// Changes the list under the lock, saves it and answers with the new state.
+fn ports_change(state: &State<AppState>, f: impl FnOnce(&mut LauncherConfig) -> Res<()>) -> Res<PortsState> {
+    if util::larp_running().is_some() {
+        return Err("cierra el juego antes de cambiar de port".into());
+    }
+    let mut cfg = state.cfg.lock().unwrap();
+    let mut next = cfg.clone();
+    f(&mut next)?;
+    util::save_config(&state.app_dir, &next)?;
+    *cfg = next;
+    Ok(ports_state(&cfg))
+}
+
+#[tauri::command]
+fn ports_add(state: State<AppState>, folder: String, name: Option<String>) -> Res<PortsState> {
+    ports_change(&state, |c| ports::add(c, &folder, name).map(|_| ()))
+}
+
+#[tauri::command]
+fn ports_activate(state: State<AppState>, id: String) -> Res<PortsState> {
+    ports_change(&state, |c| ports::activate(c, &id))
+}
+
+#[tauri::command]
+fn ports_remove(state: State<AppState>, id: String) -> Res<PortsState> {
+    ports_change(&state, |c| ports::remove(c, &id))
+}
+
+#[tauri::command]
+fn ports_rename(state: State<AppState>, id: String, name: String) -> Res<PortsState> {
+    ports_change(&state, |c| ports::rename(c, &id, &name))
+}
+
+#[tauri::command]
+async fn ports_detect(state: State<'_, AppState>) -> Res<Vec<ports::Found>> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || Ok(ports::detect(&cfg))).await
+}
+
+#[tauri::command]
+async fn ports_latest() -> Res<update::UpdateInfo> {
+    blocking(|| update::latest_release("")).await
+}
+
+/// Installs a port into `parent` and adds it to the list. LarpCity becomes the active port.
+#[tauri::command]
+async fn ports_install(app: tauri::AppHandle, state: State<'_, AppState>, kind: String, parent: String) -> Res<PortsState> {
+    let app2 = app.clone();
+    let progress = move |done: u64, total: u64, stage: &str| {
+        let _ = app2.emit("port-progress", (done, total, stage.to_string()));
+    };
+    if kind == "larpcity" {
+        let root = blocking(move || update::install_fresh(std::path::Path::new(&parent), progress)).await?;
+        let r = root.to_string_lossy().into_owned();
+        return ports_change(&state, |c| {
+            let p = ports::add(c, &r, None)?;
+            ports::activate(c, &p.id)
+        });
+    }
+    let k2 = kind.clone();
+    let (folder, tag) = blocking(move || ports::install_exe(&k2, std::path::Path::new(&parent), progress)).await?;
+    ports_change(&state, |c| ports::add_installed(c, &kind, &folder, tag).map(|_| ()))
+}
+
+/// What each port has published, read live from GitHub.
+#[tauri::command]
+async fn ports_catalog() -> Res<Vec<ports::Offer>> {
+    blocking(|| Ok(ports::catalog())).await
+}
+
+/// Brings ReVIctory or Darner to its latest release (the old exe stays as a .bak).
+#[tauri::command]
+async fn ports_update(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> Res<String> {
+    let port = state.cfg.lock().unwrap().ports.iter().find(|p| p.id == id).cloned().ok_or("ese port ya no está en la lista")?;
+    let app2 = app.clone();
+    let (tag, line) = blocking(move || {
+        ports::update_exe(&port, move |done, total, stage| {
+            let _ = app2.emit("port-progress", (done, total, stage.to_string()));
+        })
+    })
+    .await?;
+    if let Some(tag) = tag {
+        let mut cfg = state.cfg.lock().unwrap();
+        let mut next = cfg.clone();
+        if let Some(q) = next.ports.iter_mut().find(|q| q.id == id) {
+            q.version = tag;
+        }
+        util::save_config(&state.app_dir, &next)?;
+        *cfg = next;
+    }
+    Ok(line)
+}
+
+/// Opens a port Ocaso does not manage with its own launcher.
+#[tauri::command]
+async fn ports_open(state: State<'_, AppState>, id: String) -> Res<String> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || ports::open_port(&cfg, &id)).await
+}
+
+/// The game folder of ReVIctory (stored) or Darner (its own configure.cmd).
+#[tauri::command]
+fn ports_game_dir(state: State<AppState>, id: String, dir: Option<String>) -> Res<String> {
+    let mut cfg = state.cfg.lock().unwrap();
+    let mut next = cfg.clone();
+    let line = ports::port_game_dir(&mut next, &id, dir)?;
+    util::save_config(&state.app_dir, &next)?;
+    *cfg = next;
+    Ok(line)
+}
+
+#[tauri::command]
+async fn game_find() -> Res<Vec<String>> {
+    blocking(|| Ok(ports::find_game())).await
+}
+
+#[tauri::command]
+async fn game_set_dir(state: State<'_, AppState>, dir: String) -> Res<String> {
+    let p = paths(&state)?;
+    blocking(move || ports::set_game_dir(&p, &dir)).await
+}
+
+// ---------- co-op mod files ----------
+
+#[derive(Serialize)]
+struct CoopModState {
+    installed: bool,
+    bot: bool,
+    folder: String,
+}
+
+#[tauri::command]
+fn coop_mod_state(state: State<AppState>) -> CoopModState {
+    CoopModState {
+        installed: state.coop_dir.join(coop::DLL).is_file(),
+        bot: state.coop_dir.join("coop-bot.exe").is_file(),
+        folder: state.coop_dir.to_string_lossy().into_owned(),
+    }
+}
+
+/// Copies coop_mod.dll and coop-bot.exe, picked by the player, into the co-op mod folder.
+#[tauri::command]
+fn coop_mod_import(state: State<AppState>, files: Vec<String>) -> Res<CoopModState> {
+    let mut copied = 0;
+    for f in &files {
+        let src = PathBuf::from(f);
+        let name = src.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let target = match name.as_str() {
+            "coop_mod.dll" => coop::DLL,
+            "coop-bot.exe" => "coop-bot.exe",
+            _ => continue,
+        };
+        let head = std::fs::read(&src).map_err(util::err("leer el archivo"))?;
+        if !head.starts_with(b"MZ") {
+            return Err(format!("{} no es un programa de Windows", src.display()));
+        }
+        std::fs::create_dir_all(&state.coop_dir).map_err(util::err("crear la carpeta del mod co-op"))?;
+        std::fs::write(state.coop_dir.join(target), head).map_err(util::err("guardar el mod co-op"))?;
+        copied += 1;
+    }
+    if copied == 0 {
+        return Err("elige coop_mod.dll y coop-bot.exe".into());
+    }
+    Ok(coop_mod_state(state))
+}
+
+#[tauri::command]
+async fn init_coop_from(state: State<'_, AppState>, from: String) -> Res<String> {
+    let p = paths(&state)?;
+    let from = match from.as_str() {
+        "none" => None,
+        f => Some(Profile::parse(f)?),
+    };
+    blocking(move || saves::init_profile_from(&p, Profile::Coop, from)).await
+}
+
+/// Where the co-op mod's files are kept: %LOCALAPPDATA%\es.ocaso.launcher\extras\coop. The
+/// first time, files from an install made before the rename (or bundled with a local build) are
+/// copied there.
+fn coop_files_dir(app: &tauri::App) -> PathBuf {
+    let dir = app.path().app_local_data_dir().unwrap_or_else(|_| PathBuf::from(".")).join("extras").join("coop");
+    if dir.join(coop::DLL).is_file() {
+        return dir;
+    }
+    let mut sources = vec![];
+    if let Ok(r) = app.path().resource_dir() {
+        sources.push(r.join("coop"));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        sources.push(local.join(LEGACY_NAME).join("coop"));
+    }
+    if let Some(src) = sources.into_iter().find(|s| s.join(coop::DLL).is_file()) {
+        let _ = std::fs::create_dir_all(&dir);
+        for f in [coop::DLL, "coop-bot.exe", "ORIGEN.txt"] {
+            if src.join(f).is_file() {
+                let _ = std::fs::copy(src.join(f), dir.join(f));
+            }
+        }
+    }
+    dir
+}
+
+/// The launcher's name before it became Ocaso: its folders are read once to bring settings over.
+const LEGACY_NAME: &str = "GTA VI Enhanced";
+const LEGACY_IDENTIFIER: &str = "com.local.gta6enhanced";
+
+/// Copies launcher.json and sessions.json from the pre-rename config folder the first time Ocaso
+/// starts. Returns true when it did.
+fn migrate_legacy_config(app_dir: &std::path::Path) -> bool {
+    if app_dir.join("launcher.json").is_file() {
+        return false;
+    }
+    let Some(old) = app_dir.parent().map(|p| p.join(LEGACY_IDENTIFIER)) else { return false };
+    if !old.join("launcher.json").is_file() {
+        return false;
+    }
+    let _ = std::fs::create_dir_all(app_dir);
+    for f in ["launcher.json", "sessions.json"] {
+        if old.join(f).is_file() {
+            let _ = std::fs::copy(old.join(f), app_dir.join(f));
+        }
+    }
+    true
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            let app_dir = app.path().app_config_dir().unwrap_or_else(|_| PathBuf::from("."));
+            let migrated = migrate_legacy_config(&app_dir);
+            let mut cfg = util::load_config(&app_dir);
+            if migrated {
+                // They already set everything up with the old launcher: no first-run assistant.
+                cfg.onboarded = true;
+            }
+            let coop_dir = coop_files_dir(app);
+            if console::is_console() {
+                if !util::is_larp_root(std::path::Path::new(&cfg.larp_root)) {
+                    if let Some(m) = console::machine_config() {
+                        cfg.larp_root = m.larp_root;
+                    }
+                }
+                cfg.shortcut_offered = true;
+                console::start_heartbeat();
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_decorations(false);
+                    let _ = w.set_fullscreen(true);
+                    let _ = w.set_focus();
+                }
+            }
+            let _ = util::save_config(&app_dir, &cfg);
+            app.manage(AppState { app_dir, cfg: Mutex::new(cfg), session: Mutex::new(None), echo: Mutex::new(None), bench: Default::default(), coop_dir });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            overview, set_config, launch_plan, play, sessions, get_settings, set_settings, get_options, set_options,
+            get_controls, set_controls, list_slots, list_backups, backup_now, restore_backup, delete_backup, inspect_import, import_saves,
+            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, hardware, heavy_processes, end_process,
+            perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
+            update_check, update_install,
+            ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir,
+            game_find, game_set_dir, coop_mod_state, coop_mod_import, init_coop_from
+        ])
+        .build(tauri::generate_context!())
+        .expect("error al arrancar Ocaso")
+        .run(|app, ev| {
+            if let tauri::RunEvent::Exit = ev {
+                stop_echo(&app.state::<AppState>());
+            }
+        });
+}
+
+#[cfg(test)]
+mod real_install_tests {
+    //! Read-only checks against the real Larp folder (set OCASO_ROOT). Nothing is written.
+    use super::*;
+    fn root() -> Option<Paths> {
+        std::env::var("OCASO_ROOT").ok().and_then(|r| Paths::new(&r).ok())
+    }
+    #[test]
+    fn reads_everything() {
+        let Some(p) = root() else { return };
+        let opts = ini::read_settings(&p, Profile::Main).unwrap();
+        println!("settings: {} options", opts.len());
+        for k in ["upscaler", "frame_generation", "frame_generator", "reflex", "texture_detail", "gamma", "rt_directional_shadows", "pipeline_cache_dir"] {
+            let o = opts.iter().find(|o| o.key == k).unwrap();
+            println!("  {k} = {} | {:?} | range {:?} | {} | {:?} | {}", o.value, o.values, o.range, o.section, o.env, o.title);
+        }
+        let r = perf::report(&p);
+        println!("log: build {} | gpu {} | heap {:?} | caps {:?}", r.build, r.gpu, r.shader_heap_mib, r.capabilities.iter().map(|c| (&c.name, c.available, &c.detail)).collect::<Vec<_>>());
+        println!("log: {} samples, avg {:.1} median {:.1} low {:.1} peak vram {:?}/{:?}, {} warn {} err, pacing {}", r.summary.samples, r.summary.avg_fps, r.summary.median_fps, r.summary.low_fps, r.summary.peak_vram, r.summary.vram_budget, r.warnings.len(), r.errors.len(), r.pacing.len());
+        for s in saves::list_slots(&p, Profile::Main) {
+            println!("slot {} {} {:?} {} {} {}", s.id, s.kind, s.name, s.version, s.size, s.modified);
+        }
+        println!("controls: {:?}", ini::read_controls(&p).unwrap().len());
+        println!("options: {:?}", { let o = ini::read_options(&p); (o.frame_rate, o.stream_budget) });
+        let req = launch::LaunchRequest { profile: Profile::Sandbox, series_s: true, intro: false, hdr: false, input: "mnk".into(), prompts: "keys".into() };
+        let plan = launch::plan(&p, &req).unwrap();
+        println!("plan: {} {:?}\n env {:?}", plan.larp_exe, plan.args, plan.env);
+        let hw = system::hardware();
+        println!("hw: {} {}c {}MB free {}MB commit {}/{} gpus {:?} rtx {:?} os {}", hw.cpu, hw.cores, hw.ram_mb, hw.ram_free_mb, hw.commit_used_mb, hw.commit_limit_mb, hw.gpus.iter().map(|g| (&g.name, g.vram_mb, &g.driver)).collect::<Vec<_>>(), hw.rtx_gen, hw.os);
+        for c in system::diagnose(&p, false) {
+            println!("diag [{}] {}: {}", c.status, c.title, c.detail);
+        }
+        let ms = mods::state(&p);
+        println!("mods: {} in library, other {:?}", ms.library.len(), ms.other_locations.iter().map(|o| &o.path).collect::<Vec<_>>());
+        println!("version: {:?}", system::version_of(&system::build_info(&p).0));
+    }
+}
+
+#[cfg(test)]
+mod setup_tasks {
+    //! One-off setup run by hand against the real Larp folder (OCASO_ROOT), with the launcher's own code:
+    //! cargo test --release -- --ignored --nocapture setup_tasks
+    use super::*;
+    use crate::util::Profile;
+
+    #[test]
+    #[ignore]
+    fn install_mod_in_sandbox() {
+        let p = Paths::new(&std::env::var("OCASO_ROOT").unwrap()).unwrap();
+        let src = std::env::var("OCASO_MOD").unwrap();
+        if !p.title_dir(Profile::Sandbox).join("settings.ini").is_file() {
+            println!("sandbox: {}", saves::init_sandbox(&p, true).unwrap());
+        }
+        let info = mods::add(&p, vec![src], Some("Kerosene 0.10.0-alpha (compilado del código)".into())).unwrap();
+        println!("added {} with {} files, loadable {:?}", info.id, info.files.len(), info.loadable);
+        mods::set_enabled(&p, &info.id, Profile::Sandbox, true).unwrap();
+        mods::set_enabled(&p, &info.id, Profile::Main, false).unwrap();
+
+        // Round trip: place for sandbox, let the "mod" write a file, then switch to historia.
+        let placed = mods::sync(&p, Profile::Sandbox).unwrap();
+        let folder = p.root.join("mods");
+        assert!(folder.join("ViceHook.dll").is_file() && folder.join("Kerosene.asi").is_file());
+        std::fs::write(folder.join("Kerosene").join("bookmarks-prueba.ini"), "x=1\n").unwrap();
+        println!("sandbox placed: {placed:?}");
+        mods::sync(&p, Profile::Main).unwrap();
+        assert!(!folder.join("ViceHook.dll").exists() && !folder.join("Kerosene").exists(), "historia must be clean");
+        let lib = p.root.join("enhanced").join("mods").join(&info.id);
+        assert!(lib.join("Kerosene").join("bookmarks-prueba.ini").is_file(), "the mod's own file went back to the library");
+        std::fs::remove_file(lib.join("Kerosene").join("bookmarks-prueba.ini")).unwrap();
+        let st = mods::state(&p);
+        for e in &st.library { println!("library: {} main={} sandbox={}", e.info.name, e.main, e.sandbox); }
+    }
+}
+
+#[cfg(test)]
+mod import_real {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn import_into_sandbox() {
+        let p = Paths::new(&std::env::var("OCASO_ROOT").unwrap()).unwrap();
+        let dir = std::env::var("OCASO_TEST_DIR").unwrap();
+        let zip = std::env::var("OCASO_ZIP").unwrap_or(format!("{dir}\\prueba-saves.zip"));
+        let pv = saves::inspect_import(&zip).unwrap();
+        println!("prefix={} files={} partidas={:?} profile={}", pv.prefix, pv.files, pv.partidas, pv.has_profile);
+        let before = saves::import_saves(&p, Profile::Sandbox, &zip, 10).unwrap();
+        for s in saves::list_slots(&p, Profile::Sandbox) { println!("  sandbox: {} {} {} {}", s.id, s.version, s.kind, s.name); }
+        println!("backup before: {before}");
+        println!("sandbox slots now: {}", saves::list_slots(&p, Profile::Sandbox).len());
+        println!("main slots: {}", saves::list_slots(&p, Profile::Main).len());
+    }
+}

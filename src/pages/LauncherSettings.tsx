@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, errText, Overview } from "../api";
+import { Button, Field, Notice, PageHead, Readout, Segmented, Select, Toggle } from "../ui";
+import { ConsoleSetupSection } from "./ConsoleSetup";
+import { SelfUpdate } from "../selfupdate";
+
+export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; refresh: () => void; su: SelfUpdate; onWizard: () => void }) {
+  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const cfg = ov.config;
+
+  async function pickRoot() {
+    const dir = await open({ directory: true, title: "Carpeta Larp (la que tiene bin\\larp.exe)" });
+    if (!dir || Array.isArray(dir)) return;
+    try { await api.setConfig({ larp_root: dir }); setMsg({ tone: "ok", text: "Carpeta de LarpCity guardada." }); refresh(); }
+    catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+  }
+
+  async function set(patch: Parameters<typeof api.setConfig>[0]) {
+    try { await api.setConfig(patch); refresh(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+  }
+
+  async function shortcut() {
+    setBusy(true);
+    try { const p = await api.createShortcut(); setMsg({ tone: "ok", text: `Acceso directo creado: ${p}` }); }
+    catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="page">
+      <PageHead title="ajustes" line="Cómo se ve Ocaso, sus actualizaciones y cómo se protegen tus partidas." />
+      {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+      {!ov.root_ok && ov.root_error ? <Notice tone="error">{ov.root_error}</Notice> : null}
+
+      <section className="group" aria-labelledby="ls-mode">
+        <h2 id="ls-mode">modo</h2>
+        <Segmented name="modo" labelledBy="ls-mode" value={cfg.mode} onChange={(v) => set({ mode: v as "facil" | "experto" })}
+          options={[{ value: "facil", label: "fácil" }, { value: "experto", label: "experto" }]} />
+        <p className="group__line">{cfg.mode === "facil" ? "Solo lo necesario para jugar. El modo experto enseña todas las opciones: gráficos una a una, controles, mods, partidas, rendimiento y diagnóstico." : "Todas las opciones a la vista. El modo fácil deja solo jugar, co-op, ports, ayuda y ajustes."}</p>
+        <div className="row"><Button kind="quiet" onClick={onWizard}>volver a hacer el asistente</Button></div>
+      </section>
+
+      <section className="group" aria-labelledby="ls-ocaso">
+        <h2 id="ls-ocaso">Ocaso {su.version}</h2>
+        <p className="group__line">Ocaso busca versiones nuevas en su página de GitHub al abrirse y te avisa arriba. Las descarga firmadas: si el archivo no es el original, no se instala.</p>
+        <div className="row">
+          <Button onClick={su.checkNow} busy={su.checking}>buscar actualización</Button>
+          {su.update ? <Button kind="primary" onClick={su.install} busy={su.installing} disabled={!!ov.running_pid}>instalar {su.update.version}</Button> : null}
+        </div>
+        {!su.checking && !su.update && su.version && !su.error ? <p className="muted">Tienes la última versión que conozco.</p> : null}
+        {su.error ? <Notice tone="warn">No se pudo comprobar: {su.error}</Notice> : null}
+      </section>
+
+      <section className="group" aria-labelledby="ls-root">
+        <h2 id="ls-root">LarpCity en uso</h2>
+        <dl className="readouts readouts--wide">
+          <Readout label="carpeta" value={cfg.larp_root || "sin elegir"} />
+          <Readout label="versión" value={ov.build_line || "desconocida"} />
+          <Readout label="juego" value={ov.game_dir || "sin configurar"} />
+        </dl>
+        <div className="row">
+          <a className="btn btn--secondary" href="#ports"><span>cambiar en ports</span></a>
+          {cfg.mode === "experto" ? <Button kind="quiet" onClick={pickRoot}>elegir carpeta a mano</Button> : null}
+          {ov.root_ok ? <Button kind="quiet" onClick={() => api.openFolder("root")}>abrir</Button> : null}
+          {ov.root_ok ? <Button kind="quiet" onClick={() => api.openFolder("game")}>abrir carpeta del juego</Button> : null}
+        </div>
+      </section>
+
+      <section className="group" aria-labelledby="ls-safe">
+        <h2 id="ls-safe">copias de seguridad</h2>
+        <div className="stack">
+          <Toggle id="ls-backup" label="copiar las partidas del perfil antes de cada partida" checked={cfg.backup_before_launch} onChange={(v) => set({ backup_before_launch: v })} />
+          <Field label="Copias automáticas que se guardan por perfil" htmlFor="ls-keep" hint="Las manuales no se borran nunca solas.">
+            <Select id="ls-keep" value={String(cfg.keep_auto_backups)} options={["5", "10", "20", "30"]} labels={(v) => `${v} copias`}
+              onChange={(v) => set({ keep_auto_backups: parseInt(v) })} />
+          </Field>
+          <p className="group__line">Antes de cambiar settings.ini, options.ini o controls.ini, Ocaso guarda el archivo anterior en enhanced\backups\config. La caché de shaders y pipelines no se toca nunca.</p>
+          <div className="row"><Button kind="quiet" onClick={() => api.openFolder("backups")} disabled={!ov.root_ok}>abrir copias</Button></div>
+        </div>
+      </section>
+
+      {ov.console_mode ? null : <ConsoleSetupSection running={!!ov.running_pid} />}
+
+      <section className="group" aria-labelledby="ls-shortcut">
+        <h2 id="ls-shortcut">escritorio</h2>
+        <p className="group__line">Crea «Ocaso» en tu escritorio.</p>
+        <div className="row"><Button onClick={shortcut} busy={busy}>crear acceso directo</Button></div>
+      </section>
+    </div>
+  );
+}

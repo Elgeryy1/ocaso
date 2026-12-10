@@ -1,0 +1,141 @@
+diff --git a/tools/coop-src/crates/coop-mod/src/engine.rs b/tools/coop-src/crates/coop-mod/src/engine.rs
+index d79351e..dece4cc 100644
+--- a/tools/coop-src/crates/coop-mod/src/engine.rs
++++ b/tools/coop-src/crates/coop-mod/src/engine.rs
+@@ -613,6 +613,6 @@ impl EngineRuntime {
+                     sh.push_event(format!(
+-                        "ELECTED PRIMARY SCRIPT THREAD id={} — live in-world co-op v4 ACTIVE! Press F5 for Menu.",
++                        "ELECTED PRIMARY SCRIPT THREAD id={} — live in-world co-op v4 ACTIVE! Press Insert for Menu.",
+                         self.chosen_thread
+                     ));
+-                    overlay::set_toast("Co-op Ready! Press F5 to open Co-op Menu");
++                    overlay::set_toast("Co-op Ready! Press Insert to open Co-op Menu");
+                 }
+@@ -1676,2 +1676,9 @@ impl EngineRuntime {
+         }
++        // LARP_COOP_STORY_PUPPET=0: never borrow the story's own Jason/Lucia for Player 2. In
++        // chapters where the story keeps that protagonist away (injured, in another place) its
++        // scripts hide the borrowed ped, so Player 2 is only visible in cars. A ped of their
++        // model is never touched by the story.
++        if !story_puppet_enabled() {
++            return PuppetBody::Model(model);
++        }
+         if let Some((h, f)) = self.p2_perschar_unavail {
+@@ -2836 +2843,12 @@ fn dist3(a: [f32; 3], b: [f32; 3]) -> f32 {
+ }
++
++/// Whether Player 2 may be the story's own Jason/Lucia (default) or always a ped of their model.
++fn story_puppet_enabled() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| {
++        !matches!(
++            std::env::var("LARP_COOP_STORY_PUPPET").as_deref().map(str::trim),
++            Ok("0") | Ok("off") | Ok("false") | Ok("no")
++        )
++    })
++}
+diff --git a/tools/coop-src/crates/coop-mod/src/lib.rs b/tools/coop-src/crates/coop-mod/src/lib.rs
+index 1c4b0ce..5d0a55e 100644
+--- a/tools/coop-src/crates/coop-mod/src/lib.rs
++++ b/tools/coop-src/crates/coop-mod/src/lib.rs
+@@ -198,3 +198,3 @@ fn start_transport(cfg: &CoopConfig, log: &mut Logger) -> Option<ActiveTransport
+                     log.error(&format!("Host '{}' resolved to no addresses", cfg.host));
+-                    overlay::set_toast("Invalid host IP! Paste invite in F5 menu.");
++                    overlay::set_toast("Invalid host IP! Paste invite in Insert menu.");
+                     None
+@@ -204,3 +204,3 @@ fn start_transport(cfg: &CoopConfig, log: &mut Logger) -> Option<ActiveTransport
+                 log.error(&format!("Failed to resolve '{}': {}", cfg.host, e));
+-                overlay::set_toast("Set host IP via F5 -> Paste Invite!");
++                overlay::set_toast("Set host IP via Insert -> Paste Invite!");
+                 None
+@@ -338,3 +338,3 @@ fn run_worker() {
+     ));
+-    log.info("Hotkeys: [F5] Co-op Menu | [F6] Send $1,000 | [F7] Personal Car | [F8] Log Snapshot | [F9] Network Debug Panel");
++    log.info("Hotkeys: [Insert] Co-op Menu | [PgUp] Send $1,000 | [PgDn] Personal Car | [End] Log Snapshot | [Home] Network Debug Panel");
+ 
+@@ -989,3 +989,3 @@ fn run_worker() {
+         // 8. Quick hotkeys F6 / F7 / F8 (still work even with menu closed!)
+-        if win32::is_key_pressed_edge(win32::VK_F6, &mut f6_down) {
++        if win32::is_key_pressed_edge(win32::VK_PRIOR, &mut f6_down) {
+             if let Ok(mut sh) = SHARED.lock() {
+@@ -994,3 +994,3 @@ fn run_worker() {
+         }
+-        if win32::is_key_pressed_edge(win32::VK_F7, &mut f7_down) {
++        if win32::is_key_pressed_edge(win32::VK_NEXT, &mut f7_down) {
+             if let Ok(mut sh) = SHARED.lock() {
+@@ -1004,3 +1004,3 @@ fn run_worker() {
+         }
+-        if win32::is_key_pressed_edge(win32::VK_F8, &mut f8_down) {
++        if win32::is_key_pressed_edge(win32::VK_END, &mut f8_down) {
+             log.info("--- [F8 STATUS SNAPSHOT] ---");
+diff --git a/tools/coop-src/crates/coop-mod/src/overlay.rs b/tools/coop-src/crates/coop-mod/src/overlay.rs
+index 8cfe880..e176ad2 100644
+--- a/tools/coop-src/crates/coop-mod/src/overlay.rs
++++ b/tools/coop-src/crates/coop-mod/src/overlay.rs
+@@ -325,3 +325,3 @@ impl Default for MenuSnapshot {
+             wardrobe_items: Vec::new(),
+-            toast: "Press F5 anytime to open Co-op Menu".to_string(),
++            toast: "Press Insert anytime to open Co-op Menu".to_string(),
+             toast_until: None,
+@@ -784,3 +784,3 @@ impl MenuUiState {
+                         MenuRow {
+-                            label: "Network Debug Panel  [F9]".into(),
++                            label: "Network Debug Panel  [Inicio]".into(),
+                             value: if s.show_debug_panel { "< On >" } else { "< Off >" }.into(),
+@@ -1187,3 +1187,3 @@ unsafe fn paint_debug_panel(hdc: *mut c_void, y_off: i32) {
+         mem_dc,
+-        &format!("game {:.0} fps   [F9]", n.game_fps),
++        &format!("game {:.0} fps   [Inicio]", n.game_fps),
+         200,
+@@ -1493,3 +1493,3 @@ unsafe fn paint_hud_badge(hdc: *mut c_void, y_off: i32) {
+         mem_dc,
+-        "[F5]",
++        "[Ins]",
+         HUD_W - 48,
+@@ -1571,4 +1571,4 @@ unsafe fn paint_menu(hdc: *mut c_void) {
+         .as_ref()
+-        .map(|(_, _, _, _, s)| format!("{}  [F5]", s.local_player_name))
+-        .unwrap_or_else(|| "v4.2  [F5]".to_string());
++        .map(|(_, _, _, _, s)| format!("{}  [Ins]", s.local_player_name))
++        .unwrap_or_else(|| "v4.2  [Ins]".to_string());
+     SelectObject(mem_dc, font_sub);
+@@ -1728,3 +1728,3 @@ unsafe fn paint_menu(hdc: *mut c_void) {
+         } else {
+-            "F6 Send $1k | F7 Car | F8 Log | F9 Debug Panel"
++            "PgUp Send $1k | PgDn Car | End Log | Home Debug Panel"
+         };
+@@ -1752,3 +1752,3 @@ unsafe fn paint_menu(hdc: *mut c_void) {
+             mem_dc,
+-            "UP/DN Move | LT/RT Value | ENTER Select | BKSP Back | F5 Hide",
++            "UP/DN Move | LT/RT Value | ENTER Select | BKSP Back | Insert Hide",
+             12,
+@@ -1893,4 +1893,4 @@ fn run_overlay_loop() {
+         let mut dirty = false;
+-        let f5 = win32::is_key_pressed_edge(win32::VK_F5, &mut f5_down);
+-        let f9 = win32::is_key_pressed_edge(win32::VK_F9, &mut f9_down);
++        let f5 = win32::is_key_pressed_edge(win32::VK_INSERT, &mut f5_down);
++        let f9 = win32::is_key_pressed_edge(win32::VK_HOME, &mut f9_down);
+ 
+diff --git a/tools/coop-src/crates/coop-mod/src/win32.rs b/tools/coop-src/crates/coop-mod/src/win32.rs
+index e5e3d02..dcfd46e 100644
+--- a/tools/coop-src/crates/coop-mod/src/win32.rs
++++ b/tools/coop-src/crates/coop-mod/src/win32.rs
+@@ -24,2 +24,9 @@ pub const VK_NUMPAD6: i32 = 0x66;
+ pub const VK_NUMPAD8: i32 = 0x68;
++// Ocaso build: larp owns F2 and F5-F10 and Kerosene F1/F3/F4/F11/F12,
++// so the co-op keys live on the Insert/Home/End/PageUp/PageDown block.
++pub const VK_INSERT: i32 = 0x2D;
++pub const VK_HOME: i32 = 0x24;
++pub const VK_END: i32 = 0x23;
++pub const VK_PRIOR: i32 = 0x21;
++pub const VK_NEXT: i32 = 0x22;
+ pub const VK_F5: i32 = 0x74;
+diff --git a/tools/coop-src/crates/coop-proto/src/config.rs b/tools/coop-src/crates/coop-proto/src/config.rs
+index 7cd195e..3e8025d 100644
+--- a/tools/coop-src/crates/coop-proto/src/config.rs
++++ b/tools/coop-src/crates/coop-proto/src/config.rs
+@@ -187,3 +187,3 @@ impl CoopConfig {
+             "; larp 2-Player Free-Roam Co-op configuration\r\n\
+-             ; Press F5 in-game to open the Co-op Menu (Connect / Disconnect / Characters / Clothes / Cars / Cash).\r\n\
++             ; Press Insert in-game to open the Co-op Menu (Connect / Disconnect / Characters / Clothes / Cars / Cash).\r\n\
+              \r\n\

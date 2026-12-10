@@ -1,0 +1,21 @@
+Modo co-op de Ocaso
+===================
+coop_mod.dll y coop-bot.exe compilados desde el código fuente de
+github.com/marcuslennander-svg/larp-gta6-coop, commit 34ff2a8 (v4.2.0),
+con Rust y MSVC en este equipo. No se ha usado ningún binario del repositorio.
+
+Cambios sobre el código original:
+
+1. Opción LARP_COOP_STORY_PUPPET=0 (el launcher la pone): el otro jugador es
+   un personaje con su modelo, nunca el Jason o la Lucía de la historia. En
+   capítulos en que la historia aparta a un protagonista, lo escondía y el
+   otro jugador solo se veía dentro del coche.
+
+2. Las teclas del mod, que chocaban con las de larp (F5 a F9). Ahora:
+  Insert   menú co-op
+  RePág    enviar 1.000 $ al otro jugador
+  AvPág    coche personal (guardar / pedir)
+  Fin      volcar el estado al registro
+  Inicio   panel de red
+
+El repositorio no indica licencia. Es un mod experimental de un tercero.

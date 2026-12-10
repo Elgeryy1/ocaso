@@ -1,0 +1,133 @@
+// Development preview only: lets the UI render in a plain browser (vite dev) for design checks.
+// The values are what the backend returned for this PC's real install on 2026-12-09.
+// The production build never loads this file (see api.ts).
+
+const slots = [
+  { id: "SARC0015", kind: "partida", name: "(Autoguardado) Moses", version: "v270", size: 382416, modified: "09/12/2026 19:42", modified_ts: 1765305720 },
+  { id: "Player", kind: "perfil", name: "Player", version: "v78", size: 2012, modified: "09/12/2026 19:40", modified_ts: 1765305600 },
+  { id: "SARC0005", kind: "partida", name: "The End of the Road", version: "v4", size: 614464, modified: "30/11/2026 20:30", modified_ts: 1764531000 },
+  { id: "SARC0004", kind: "partida", name: "Плавник помощи", version: "v4", size: 353280, modified: "29/11/2026 11:48", modified_ts: 1764413280 },
+];
+const samples = Array.from({ length: 58 }, (_, i) => ({
+  t: `2026-12-09T18:${String(35 + Math.floor(i / 12)).padStart(2, "0")}:${String((i * 5) % 60).padStart(2, "0")}.000Z`,
+  fps: i < 3 ? 2 + i : 24 + ((i * 7) % 9), ms: 33, gpu_ms: 0, gpu_busy: 80 + ((i * 3) % 9), draws: 6000,
+  vram_used: 5000 + ((i * 37) % 1080), vram_budget: 7123, shared_used: 900,
+}));
+const settings = [
+  { section: "picture", key: "upscaler", value: "default", title: "Upscaler", about: "", values: ["default", "off", "dlss", "fsr", "dittosr"], range: null, takes_effect: "Takes effect at once", env: "LARP_UPSCALER" },
+  { section: "picture", key: "upscaler_mode", value: "default", title: "Upscaler mode", about: "", values: ["default", "native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "upscaler_sharpening", value: "default", title: "Upscaler sharpening", about: "", values: ["default", "off", "0.1", "0.2", "0.3", "0.5", "1"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "frame_generation", value: "2x", title: "Frame generation", about: "", values: ["default", "off", "2x", "3x", "4x", "5x", "6x"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "frame_generator", value: "dlss", title: "Frame generator", about: "", values: ["default", "dlss", "fsr", "mvfg", "ditto"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "reflex", value: "default", title: "NVIDIA Reflex", about: "", values: ["default", "off", "on", "boost"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "texture_detail", value: "default", title: "Texture detail", about: "", values: ["default", "full", "1 level down", "2 levels down"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "resolution", value: "default", title: "Resolution", about: "", values: ["default", "2560x1440", "1920x1080"], range: null, takes_effect: "Takes effect at the next start", env: null },
+  { section: "picture", key: "exposure", value: "default", title: "Exposure", about: "", values: ["default", "-0.5", "0.0", "+0.5"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "gamma", value: "default", title: "Gamma", about: "", values: ["default"], range: [0, 30], takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "motion_blur", value: "default", title: "Motion blur", about: "", values: ["default", "off", "on"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "first_person", value: "default", title: "First-person view", about: "", values: ["default", "off", "on"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "hud_scale", value: "default", title: "HUD scale", about: "", values: ["default", "75%", "100%", "125%"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "picture", key: "hud_placement", value: "default", title: "HUD placement", about: "", values: ["default", "centered", "screen edges"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "untested", key: "rt_directional_shadows", value: "default", title: "Ray-traced sun shadows", about: "", values: ["default", "low", "medium", "high", "ultra"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "untested", key: "rt_local_shadows", value: "default", title: "Ray-traced local shadows", about: "", values: ["default", "low", "medium", "high", "ultra"], range: null, takes_effect: "Takes effect at once", env: null },
+  { section: "untested", key: "bvh_quality", value: "default", title: "BVH quality", about: "", values: ["default", "low", "medium", "high", "ultra"], range: null, takes_effect: "Takes effect at once", env: null },
+];
+const controls: [string, string][] = [
+  ["move_up", "W"], ["move_down", "S"], ["move_left", "A"], ["move_right", "D"], ["sprint", "SPACE"], ["crouch", "SHIFT"], ["reload", "CTRL"],
+  ["jump", "R"], ["enter_vehicle", "F"], ["interact", "E"], ["weapon_wheel", "TAB"], ["cover", "Q, MOUSE3"], ["look_behind", "C"], ["focus", "CAPSLOCK"],
+  ["handbrake", "SPACE"], ["horn", "E"], ["radio_wheel", "Q"], ["headlights", "H"], ["menu", "ESC"], ["view", "V"], ["dpad_up", "UP, T"], ["lmb_melee", "1"],
+];
+const overview = {
+  config: { larp_root: "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", console: "s", hdr: false, intro: false, backup_before_launch: true, keep_auto_backups: 10, shortcut_offered: false, input: "auto", prompts: "auto", coop: { role: "host", name: "Jugador", host: "", port: 27960, token: "3f9a1c07b2e4d865", upnp: true }, ports: [] as unknown[], active_port: "larpcity-1", mode: (new URLSearchParams(location.search).get("modo") ?? "facil"), onboarded: !new URLSearchParams(location.search).has("asistente") },
+  root_ok: true, root_error: "", build_line: "LarpCity v1.3.0 - Windows NVIDIA (FULL)", version: "v1.3.0", game_dir: "D:\\Juegos\\juego-xbox",
+  running_pid: null, session: null, sandbox_ready: false, coop_ready: false, lan_ip: "192.168.1.40", console_mode: new URLSearchParams(location.search).has("consola"), main_settings: true, last_session: null,
+};
+const hardware = {
+  cpu: "AMD Ryzen AI 9 HX 370 w/ Radeon 890M", cores: 24, ram_mb: 31864, ram_free_mb: 12294, commit_limit_mb: 64632, commit_used_mb: 31927,
+  os: "Windows 11 (26340)", host: "", nvidia: true, rtx_gen: 50, gpus: [{ name: "NVIDIA GeForce RTX 5070 Laptop GPU", vram_mb: 8151, vram_used_mb: 0, driver: "621.24", temp_c: 39.7 }],
+};
+const report = {
+  found: true, build: "", console: "Xbox Series S", gpu: "", shader_heap_mib: 1024, settings_line: "",
+  capabilities: [
+    { name: "dittosr", available: false, detail: "" }, { name: "fg-dlss", available: true, detail: "at most 5 generated to each frame of the title (6x)" },
+    { name: "fg-fsr", available: true, detail: "at most 1 generated to each frame of the title (2x)" }, { name: "fg-mvfg", available: true, detail: "(6x)" },
+    { name: "fg-dittosr", available: false, detail: "" },
+  ],
+  samples, pacing: samples.map(() => ({ frames: 300, median: 16.6, p95: 17.3, p99: 18, longest: 20 })),
+  warnings: ["2026-12-09T18:30:39Z WARN larp_gpu::pipeline::make: pipelines: Windows commit headroom fell below 4 GiB"], errors: [],
+  last_lines: ["title: ending (suspended)"], exit_line: "title: ending (suspended)", modified: "2026-12-09 19:44",
+  summary: { samples: 55, avg_fps: 29.5, median_fps: 26.3, low_fps: 21.2, max_fps: 32, avg_gpu_ms: 0, avg_gpu_busy: 84, peak_vram: 6080, vram_budget: 7123 },
+};
+
+const port = (id: string, name: string, root: string, active: boolean, kind = "larpcity", version = "") => ({
+  id, kind, name, root, added: "2026-12-09 19:00", active, ok: true, error: "", version, installed: kind === "larpcity" ? "v1.3.0" : version, game_dir: "D:\\Juegos\\juego-xbox", game_ok: true, managed: kind === "larpcity",
+});
+const KINDS = [
+  { kind: "larpcity", name: "LarpCity", repo: "larpcity/larp", about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.", best_for: "Recomendado para casi todos, sobre todo con gráfica NVIDIA.", warn: "", how: "install", asset: "", managed: true },
+  { kind: "revictory", name: "ReVIctory", repo: "ReTerryDavis/ReVIctory", about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.", warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "victory.exe", managed: false },
+  { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Muy activo, con versiones nuevas casi a diario y su propio menú dentro del juego (F1). Ocaso lo abre y lo mantiene al día.", best_for: "Para quien ya lo tiene y quiere probar sus mejoras de rendimiento.", warn: "Su GitHub solo trae la actualización (darner.exe). El paquete completo de la primera vez está en su propia página: descárgalo de allí y luego añade su carpeta aquí.", how: "update", asset: "darner.exe", managed: false },
+];
+const portsState = {
+  ports: [port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true), port("darner-1", "Darner", "D:\\Darner", false, "darner", "v2026.12.09.02")],
+  kinds: KINDS,
+  active: "larpcity-1",
+};
+const catalog = [
+  { ...KINDS[0], latest: "v1.3.0", published: "2026-12-09", size: 132928911, page: "https://github.com/larpcity/larp/releases/tag/v1.3.0", error: "" },
+  { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://github.com/ReTerryDavis/ReVIctory/releases/tag/v0.10.0", error: "" },
+  { ...KINDS[2], latest: "v2026.12.10.05", published: "2026-12-10", size: 40531968, page: "https://github.com/tyr0nsur/Darner/releases/tag/v2026.12.10.05", error: "" },
+];
+
+const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
+  overview: () => overview,
+  set_config: (a) => { Object.assign(overview.config, a.patch as object); return overview.config; },
+  set_settings: () => 7,
+  ports_list: () => portsState,
+  ports_activate: (a) => { portsState.ports.forEach((p) => (p.active = p.id === a.id)); portsState.active = String(a.id); return portsState; },
+  ports_detect: () => [],
+  ports_catalog: () => catalog,
+  ports_update: () => "Darner actualizado a v2026.12.10.05. La versión anterior queda como darner.exe.v2026.12.09.02.bak.",
+  ports_open: () => "Darner abierto con series-s.cmd (Xbox Series S).",
+  ports_game_dir: () => "Se abre el configurador de Darner: elige ahí la carpeta del juego.",
+  ports_latest: () => ({ current: "", latest: "v1.3.0", newer: true, title: "LarpCity v1.3.0", notes: "", published: "2026-12-01", url: "", asset: { name: "larp-v1.3.0-windows-FULL.zip", browser_download_url: "", size: 1650000000 }, sums: null }),
+  game_find: () => ["D:\\Juegos\\juego-xbox"],
+  game_set_dir: (a) => a.dir,
+  coop_mod_state: () => ({ installed: true, bot: true, folder: "" }),
+  init_coop_from: () => { overview.coop_ready = true; return "partidas copiadas desde sandbox"; },
+  zip_logs: () => "C:\\Users\\jugador\\Desktop\\ocaso-informe.zip",
+  get_settings: () => settings,
+  get_options: () => ({ frame_rate: "60", stream_budget: "default" }),
+  get_controls: () => controls,
+  list_slots: (a) => (a.profile === "main" ? slots : []),
+  list_backups: () => [],
+  mods_state: () => ({ library: [], other_locations: [], mods_folder: "" }),
+  pipeline_count: () => 83488,
+  set_coop: (a) => { (overview.config as unknown as Record<string, unknown>).coop = a.coop; return overview.config; },
+  coop_new_code: () => overview.config,
+  coop_status: () => null,
+  console_setup_status: () => ({ installed: true, user: "Consola", installed_at: "2026-12-10 13:30:00", autologon_pending: false, available: true }),
+  ghelper_status: () => ({ installed: true, running: true, performance: "turbo", gpu: "estándar" }),
+  bench_status: () => ({ running: false, elapsed: 0, total: 90, label: "", last: null, error: null }),
+  bench_list: () => [
+    { file: "b.json", label: "modo consola", mode: "consola", created: "10/12/2026 14:10", seconds: 90, frames_source: "PresentMon", frames_note: "", frames: 5300, avg_fps: 58.9, low1_fps: 44.1, low01_fps: 31.2, ft_p50: 16.7, ft_p95: 19.8, ft_p99: 22.7, ft_max: 41.0, ram_used_avg_mb: 14100, ram_used_max_mb: 14600, game_ram_max_mb: 9100, vram_avg_mb: 6900, vram_max_mb: 7350, gpu_util_avg: 93, gpu_temp_avg: 74, gpu_temp_max: 78, gpu_power_avg: 92, cpu_temp_avg: 82, cpu_temp_max: 88, console: "consola", profile: "main" },
+    { file: "a.json", label: "sesión normal", mode: "normal", created: "10/12/2026 13:40", seconds: 90, frames_source: "PresentMon", frames_note: "", frames: 5100, avg_fps: 56.2, low1_fps: 39.5, low01_fps: 27.0, ft_p50: 17.1, ft_p95: 21.0, ft_p99: 25.3, ft_max: 52.0, ram_used_avg_mb: 17800, ram_used_max_mb: 18400, game_ram_max_mb: 9050, vram_avg_mb: 7100, vram_max_mb: 7600, gpu_util_avg: 91, gpu_temp_avg: 75, gpu_temp_max: 79, gpu_power_avg: 90, cpu_temp_avg: 84, cpu_temp_max: 90, console: "normal", profile: "main" },
+  ],
+  coop_echo: (a) => a.on,
+  coop_echo_running: () => false,
+  coop_ping: () => ({ ok: true, received: 5, sent: 5, avg_ms: 3.4, max_ms: 6.1, host_name: "EchoHost", detail: "Hay conexión: podéis jugar en esta red." }),
+  init_coop: () => { overview.coop_ready = true; return ""; },
+  hardware: () => hardware,
+  heavy_processes: () => [{ pid: 4120, name: "chrome.exe", mb: 1480, closable: true }, { pid: 980, name: "MsMpEng.exe", mb: 410, closable: false }],
+  perf_report: () => report,
+  sessions: () => [],
+  diagnose: () => [
+    { id: "larp", title: "LarpCity", status: "ok", detail: "LarpCity v1.3.0 - Windows NVIDIA (FULL). larp.exe coincide con el SHA-256 de BUILD.txt.", action: null },
+    { id: "cache", title: "Caché de shaders y pipelines", status: "ok", detail: "cache\\pipelines, shaders y dstorage están en su sitio. Ocaso nunca borra ni mueve la caché.", action: "count_pipelines" },
+    { id: "heap", title: "Memoria de shaders de NVIDIA", status: "warn", detail: "1024 MiB. LarpCity recomienda 2048 MiB para evitar el cierre 0x887A0005 (Device Lost).", action: "nv_profile" },
+  ],
+};
+
+export function previewInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const h = handlers[cmd];
+  return new Promise((res, rej) => window.setTimeout(() => (h ? res(h(args ?? {}) as T) : rej(`vista previa: ${cmd} no disponible`)), 120));
+}

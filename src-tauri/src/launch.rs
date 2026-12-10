@@ -1,0 +1,136 @@
+//! Starts larp.exe the way bin\launch.ps1 does (same switches, same environment, same logs),
+//! with two additions: the sandbox profile's own data folder and its own mods.
+//!
+//! The cache folder is the same `<root>\cache` for both profiles: the shader and pipeline
+//! cache is keyed by the translator and the game's exe, never by the data folder, so the
+//! sandbox reuses every compiled pipeline and nothing is rebuilt or invalidated.
+
+use crate::ini::read_options;
+use crate::util::{err, hidden_command, larp_running, Paths, Profile, Res, TITLE_EXE};
+use serde::Serialize;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
+
+#[derive(Clone, Serialize)]
+pub struct LaunchPlan {
+    pub larp_exe: String,
+    pub title: String,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub data_dir: String,
+    pub cache_dir: String,
+    pub log: String,
+}
+
+pub struct LaunchRequest {
+    pub profile: Profile,
+    pub series_s: bool,
+    pub intro: bool,
+    pub hdr: bool,
+    /// "auto", "mnk" or "pad" (LARP_CONTROLS; auto leaves LarpCity's default).
+    pub input: String,
+    /// "auto", "xbox", "playstation" or "keys" (LARP_PROMPTS).
+    pub prompts: String,
+}
+
+pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
+    let game_dir = paths.game_dir()?;
+    let title = game_dir.join(TITLE_EXE);
+    if !title.is_file() {
+        return Err(format!("no está el juego en {}: vuelve a ejecutar configure.cmd", title.display()));
+    }
+    let opts = read_options(paths);
+    if !["30", "40", "60"].contains(&opts.frame_rate.as_str()) {
+        return Err(format!("options.ini: frame_rate es 30, 40 o 60, no {}", opts.frame_rate));
+    }
+    let bin = paths.root.join("bin");
+    let data_dir = paths.data_dir(req.profile);
+    let cache_dir = paths.cache();
+    let mut env = vec![
+        ("LARP_CACHE_DIR".to_string(), cache_dir.to_string_lossy().into_owned()),
+        ("LARP_DATA_DIR".to_string(), data_dir.to_string_lossy().into_owned()),
+        ("LARP_FRAME_RATE".to_string(), opts.frame_rate.clone()),
+        ("LARP_DLSS_PATH".to_string(), bin.join("dlss").to_string_lossy().into_owned()),
+        ("LARP_FSR_PATH".to_string(), bin.join("fsr").to_string_lossy().into_owned()),
+        ("LARP_DS_TRIGGERS".to_string(), "1".to_string()),
+        ("LARP_PROMPTS".to_string(), if ["xbox", "playstation", "keys"].contains(&req.prompts.as_str()) { req.prompts.clone() } else { "auto".to_string() }),
+        ("LARP_TRAINER".to_string(), "1".to_string()),
+    ];
+    if req.hdr {
+        env.push(("LARP_HDR".to_string(), "1".to_string()));
+    }
+    if req.input == "mnk" || req.input == "pad" {
+        env.push(("LARP_CONTROLS".to_string(), req.input.clone()));
+    }
+    // The co-op mod stays asleep unless LARP_MOD_PROFILE names the profile: it is what wakes its
+    // network worker (port, status file, coop-mod.log). Only the co-op profile gets it.
+    if matches!(req.profile, crate::util::Profile::Coop) {
+        env.push(("LARP_MOD_PROFILE".to_string(), "coop".to_string()));
+        // Player 2 is a ped of their model, never the story's own Jason/Lucia: in chapters where
+        // the story keeps a protagonist away its scripts hide that ped and Player 2 vanishes on foot.
+        env.push(("LARP_COOP_STORY_PUPPET".to_string(), "0".to_string()));
+    }
+    let mut args = vec!["run".to_string(), title.to_string_lossy().into_owned(), "--execute".to_string()];
+    if req.series_s {
+        args.push("--console".into());
+        args.push("series-s".into());
+    }
+    if opts.stream_budget != "default" {
+        args.push("--stream-budget".into());
+        args.push(opts.stream_budget.clone());
+    }
+    args.push("--".into());
+    if !req.intro {
+        args.push("-skipToIIS".into());
+    }
+    Ok(LaunchPlan {
+        larp_exe: paths.larp_exe().to_string_lossy().into_owned(),
+        title: title.to_string_lossy().into_owned(),
+        args,
+        env,
+        data_dir: data_dir.to_string_lossy().into_owned(),
+        cache_dir: cache_dir.to_string_lossy().into_owned(),
+        log: paths.logs().join("play.log").to_string_lossy().into_owned(),
+    })
+}
+
+/// Spawns larp.exe; returns the child so the caller can wait on it in a thread.
+pub fn spawn(paths: &Paths, plan: &LaunchPlan) -> Res<std::process::Child> {
+    if let Some(pid) = larp_running() {
+        return Err(format!("LarpCity ya está en marcha (proceso {pid})"));
+    }
+    if !paths.cache().is_dir() {
+        // Never create or rebuild it here: a missing cache means a wrong folder, not a cache to make.
+        return Err(format!("no encuentro la caché en {}: comprueba la carpeta de LarpCity", paths.cache().display()));
+    }
+    fs::create_dir_all(paths.logs()).map_err(err("crear logs"))?;
+    fs::create_dir_all(&plan.data_dir).map_err(err("crear la carpeta de datos"))?;
+    let log = PathBuf::from(&plan.log);
+    let out = File::create(&log).map_err(err("crear logs\\play.log"))?;
+    let errf = File::create(log.with_extension("log.err")).map_err(err("crear logs\\play.log.err"))?;
+    let mut cmd = hidden_command(&plan.larp_exe);
+    for (k, _) in std::env::vars_os() {
+        let ks = k.to_string_lossy();
+        if ks.starts_with("LARP_") || ks.starts_with("DARNER_") {
+            cmd.env_remove(&k);
+        }
+    }
+    for (k, v) in &plan.env {
+        cmd.env(k, v);
+    }
+    cmd.args(&plan.args).current_dir(&paths.root).stdout(out).stderr(errf);
+    cmd.spawn().map_err(err("arrancar larp.exe"))
+}
+
+/// What launch.ps1 does after the game ends: stderr goes after stdout in play.log.
+pub fn finish_logs(paths: &Paths) {
+    let log = paths.logs().join("play.log");
+    let errp = log.with_extension("log.err");
+    if let Ok(e) = fs::read(&errp) {
+        if let Ok(mut f) = OpenOptions::new().append(true).open(&log) {
+            let _ = f.write_all(&e);
+            let _ = fs::remove_file(&errp);
+        }
+    }
+}
