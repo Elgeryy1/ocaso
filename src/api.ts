@@ -58,6 +58,8 @@ export interface PortView extends Port { active: boolean; ok: boolean; error: st
 export interface PortKind { kind: string; name: string; repo: string; about: string; best_for: string; warn: string; how: "install" | "update"; asset: string; managed: boolean }
 export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string }
 export interface FoundPort { kind: string; path: string }
+export interface XboxStatus { signed_in: boolean; gamertag: string }
+export interface XboxCode { user_code: string; verification_uri: string; expires_in: number }
 export interface SavePlace { id: string; label: string; title_dir: string; exists: boolean; stories: number; writable: boolean }
 export interface FoundSave { id: string; name: string; label: string; story: boolean; kind: string; location: string; title: string; saved: number; ok: boolean; problems: string[] }
 export interface SaveScan { source: string; saves: FoundSave[]; warnings: string[] }
@@ -198,6 +200,11 @@ export const api = {
   transferMoveAll: (from: string, to: string) => invoke<string>("transfer_move_all", { from, to }),
   transferRestore: (place: string, file: string) => invoke<string>("transfer_restore", { place, file }),
   transferPs5: (path: string) => invoke<string>("transfer_ps5", { path }),
+  inappSite: (site: "garlicsaves" | "microsoft") => invoke<void>("inapp_site", { site }),
+  xboxStatus: () => invoke<XboxStatus>("xbox_status"),
+  xboxLogin: () => invoke<XboxCode>("xbox_login"),
+  xboxLogout: () => invoke<void>("xbox_logout"),
+  xboxDownload: () => invoke<string>("xbox_download"),
   portsLatest: () => invoke<UpdateInfo>("ports_latest"),
   portsInstall: (kind: string, parent: string) => invoke<PortsState>("ports_install", { kind, parent }),
   gameFind: () => invoke<string[]>("game_find"),

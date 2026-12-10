@@ -404,6 +404,7 @@ kbd { display: inline-flex; align-items: center; min-height: 26px; padding: 0 va
 .invite code { font-size: var(--t-md); color: var(--ink); white-space: nowrap; overflow-x: auto; user-select: all; }
 .choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-md); }
 .choice--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.xcode { display: block; margin: var(--s-sm) 0; font-family: var(--font-mono, monospace); font-size: 2rem; letter-spacing: 0.12em; color: var(--ink, inherit); }
 @media (max-width: 1100px) { .choice--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .choice .card { text-align: left; }
 

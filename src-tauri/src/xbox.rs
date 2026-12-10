@@ -1,0 +1,427 @@
+//! The game's Xbox cloud saves, downloaded by Ocaso itself.
+//!
+//! The way it works was documented by xbox-cloud-save-downloader (github.com/ardax12, MIT):
+//! 1. Microsoft sign-in with a device code: the player opens microsoft.com/link, types the code
+//!    and signs in there. Ocaso never sees the password.
+//! 2. That Microsoft token becomes Xbox Live tokens (device, user, XSTS). These requests carry a
+//!    proof-of-possession signature made with a P-256 key kept on this PC.
+//! 3. Title Hub gives the game's storage id (SCID) and package name; Connected Storage lists the
+//!    save containers and each one's parts, which are downloaded with GET only. Nothing is ever
+//!    written to the cloud.
+//!
+//! The result is a folder per container holding "Save Game Data" and "Save Game Header", which
+//! transfer.rs already reads like any other source.
+
+use crate::util::{err, Res};
+use base64::Engine;
+use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+const CLIENT_ID: &str = "0000000048183522";
+const SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
+const CONNECT_URL: &str = "https://login.live.com/oauth20_connect.srf";
+const TOKEN_URL: &str = "https://login.live.com/oauth20_token.srf";
+const DEVICE_URL: &str = "https://device.auth.xboxlive.com/device/authenticate";
+const USER_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
+const XSTS_URL: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
+const STORAGE: &str = "https://titlestorage.xboxlive.com/connectedstorage";
+/// 0x7952987A, the game's title id, in decimal as Title Hub writes it.
+const TITLE_ID: &str = "2035488890";
+const FALLBACK_SCID: &str = "00000000-0000-0000-0000-00007952987a";
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct Session {
+    /// The P-256 key the Xbox tokens are bound to, hex.
+    key: String,
+    refresh_token: String,
+    gamertag: String,
+}
+
+fn session_path(dir: &Path) -> PathBuf {
+    dir.join("xbox").join("sesion.json")
+}
+
+fn load(dir: &Path) -> Option<Session> {
+    serde_json::from_str(&std::fs::read_to_string(session_path(dir)).ok()?).ok()
+}
+
+fn save(dir: &Path, s: &Session) -> Res<()> {
+    let p = session_path(dir);
+    std::fs::create_dir_all(p.parent().unwrap()).map_err(err("guardar la sesión de Xbox"))?;
+    let tmp = p.with_extension("tmp");
+    std::fs::write(&tmp, serde_json::to_vec(s).unwrap()).map_err(err("guardar la sesión de Xbox"))?;
+    std::fs::rename(&tmp, &p).map_err(err("guardar la sesión de Xbox"))
+}
+
+#[derive(Serialize, Clone)]
+pub struct XboxStatus {
+    pub signed_in: bool,
+    pub gamertag: String,
+}
+
+pub fn status(dir: &Path) -> XboxStatus {
+    match load(dir) {
+        Some(s) => XboxStatus { signed_in: true, gamertag: s.gamertag },
+        None => XboxStatus { signed_in: false, gamertag: String::new() },
+    }
+}
+
+pub fn logout(dir: &Path) -> Res<()> {
+    LOGIN.fetch_add(1, Ordering::SeqCst);
+    let p = session_path(dir);
+    if p.exists() {
+        std::fs::remove_file(p).map_err(err("cerrar la sesión de Xbox"))?;
+    }
+    Ok(())
+}
+
+fn http() -> Res<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .user_agent(concat!("Ocaso/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(err("preparar la conexión"))
+}
+
+// ---------- Microsoft sign-in ----------
+
+#[derive(Serialize, Clone)]
+pub struct DeviceCode {
+    pub user_code: String,
+    pub verification_uri: String,
+    pub expires_in: u64,
+}
+
+/// Each sign-in attempt; starting another or signing out stops the one waiting.
+static LOGIN: AtomicU64 = AtomicU64::new(0);
+
+/// Starts the device-code sign-in. `done` is called from a background thread with the gamertag,
+/// or the reason it failed.
+pub fn login_start(dir: &Path, done: impl Fn(Result<String, String>) + Send + 'static) -> Res<DeviceCode> {
+    let c = http()?;
+    let r: Value = c
+        .post(CONNECT_URL)
+        .form(&[("client_id", CLIENT_ID), ("scope", SCOPE), ("response_type", "device_code")])
+        .send()
+        .map_err(err("conectar con Microsoft"))?
+        .json()
+        .map_err(err("leer la respuesta de Microsoft"))?;
+    let device_code = r["device_code"].as_str().ok_or_else(|| format!("Microsoft no dio un código: {}", r["error_description"].as_str().unwrap_or("")))?.to_string();
+    let code = DeviceCode {
+        user_code: r["user_code"].as_str().unwrap_or_default().to_string(),
+        verification_uri: r["verification_uri"].as_str().unwrap_or("https://www.microsoft.com/link").to_string(),
+        expires_in: r["expires_in"].as_u64().unwrap_or(900),
+    };
+    let mut interval = r["interval"].as_u64().unwrap_or(5).max(1);
+    let me = LOGIN.fetch_add(1, Ordering::SeqCst) + 1;
+    let dir = dir.to_path_buf();
+    let expires = code.expires_in;
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(expires);
+        let res = (|| -> Res<String> {
+            loop {
+                std::thread::sleep(Duration::from_secs(interval));
+                if LOGIN.load(Ordering::SeqCst) != me {
+                    return Err(String::new());
+                }
+                if Instant::now() > deadline {
+                    return Err("el código caducó: vuelve a empezar".into());
+                }
+                let resp = c
+                    .post(TOKEN_URL)
+                    .form(&[("client_id", CLIENT_ID), ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", device_code.as_str())])
+                    .send()
+                    .map_err(err("conectar con Microsoft"))?;
+                let ok = resp.status().is_success();
+                let v: Value = resp.json().unwrap_or(Value::Null);
+                if ok {
+                    let refresh = v["refresh_token"].as_str().ok_or("Microsoft no dio una sesión que se pueda guardar")?.to_string();
+                    let access = v["access_token"].as_str().ok_or("Microsoft no dio un acceso")?.to_string();
+                    let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+                    let x = xsts(&c, &key, &access)?;
+                    let s = Session { key: hex(&key.to_bytes()), refresh_token: refresh, gamertag: x.gamertag.clone() };
+                    save(&dir, &s)?;
+                    return Ok(x.gamertag);
+                }
+                match v["error"].as_str().unwrap_or("") {
+                    "authorization_pending" => continue,
+                    "slow_down" => interval += 5,
+                    "expired_token" => return Err("el código caducó: vuelve a empezar".into()),
+                    "access_denied" | "declined" => return Err("has rechazado el permiso en la página de Microsoft".into()),
+                    e => return Err(format!("Microsoft no aceptó el inicio de sesión ({e})")),
+                }
+            }
+        })();
+        if !matches!(&res, Err(e) if e.is_empty()) {
+            done(res);
+        }
+    });
+    Ok(code)
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
+}
+
+// ---------- Xbox Live tokens ----------
+
+fn b64url(b: &[u8]) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+/// Windows FILETIME now: 100 ns ticks since 1601.
+fn filetime() -> u64 {
+    let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    (unix + 11_644_473_600) * 10_000_000
+}
+
+/// The proof-of-possession "Signature" header.
+pub fn sign(key: &SigningKey, method: &str, url: &str, auth: &str, body: &[u8], ts: u64) -> String {
+    let u: reqwest::Url = url.parse().expect("url");
+    let mut path = u.path().to_string();
+    if let Some(q) = u.query() {
+        path = format!("{path}?{q}");
+    }
+    let mut payload = vec![];
+    payload.extend_from_slice(&1u32.to_be_bytes());
+    payload.push(0);
+    payload.extend_from_slice(&ts.to_be_bytes());
+    payload.push(0);
+    for part in [method.as_bytes(), path.as_bytes(), auth.as_bytes(), body] {
+        payload.extend_from_slice(part);
+        payload.push(0);
+    }
+    let sig: Signature = key.sign(&payload);
+    let mut out = vec![];
+    out.extend_from_slice(&1u32.to_be_bytes());
+    out.extend_from_slice(&ts.to_be_bytes());
+    out.extend_from_slice(&sig.to_bytes());
+    base64::engine::general_purpose::STANDARD.encode(out)
+}
+
+fn proof_key(key: &SigningKey) -> Value {
+    let p = key.verifying_key().to_encoded_point(false);
+    json!({ "crv": "P-256", "alg": "ES256", "use": "sig", "kty": "EC", "x": b64url(p.x().unwrap()), "y": b64url(p.y().unwrap()) })
+}
+
+fn xbl_post(c: &reqwest::blocking::Client, key: &SigningKey, url: &str, body: Value) -> Res<Value> {
+    let bytes = serde_json::to_vec(&body).unwrap();
+    let resp = c
+        .post(url)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .header("x-xbl-contract-version", "1")
+        .header("Signature", sign(key, "POST", url, "", &bytes, filetime()))
+        .body(bytes)
+        .send()
+        .map_err(err("conectar con Xbox"))?;
+    let status = resp.status();
+    let xerr = resp.headers().get("x-err").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+    let v: Value = resp.json().unwrap_or(Value::Null);
+    if !status.is_success() {
+        let code = v["XErr"].as_u64().map(|n| n.to_string()).or(xerr).unwrap_or_default();
+        return Err(match code.as_str() {
+            "2148916233" => "esa cuenta de Microsoft no tiene perfil de Xbox".into(),
+            "2148916235" => "Xbox no está disponible para esa cuenta".into(),
+            "2148916236" | "2148916237" => "la cuenta necesita verificar la edad en xbox.com".into(),
+            "2148916238" => "es una cuenta infantil: necesita el permiso de un adulto en Family Safety".into(),
+            _ => format!("Xbox respondió {status}{}", if code.is_empty() { String::new() } else { format!(" ({code})") }),
+        });
+    }
+    Ok(v)
+}
+
+struct Xsts {
+    auth: String,
+    xuid: String,
+    gamertag: String,
+}
+
+fn xsts(c: &reqwest::blocking::Client, key: &SigningKey, msa_access: &str) -> Res<Xsts> {
+    let rnd = || {
+        let mut b = [0u8; 16];
+        p256::elliptic_curve::rand_core::RngCore::fill_bytes(&mut p256::elliptic_curve::rand_core::OsRng, &mut b);
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        let h = hex(&b);
+        format!("{{{}-{}-{}-{}-{}}}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+    };
+    let device = xbl_post(c, key, DEVICE_URL, json!({
+        "RelyingParty": "http://auth.xboxlive.com", "TokenType": "JWT",
+        "Properties": { "AuthMethod": "ProofOfPossession", "Id": rnd(), "DeviceType": "Win32", "SerialNumber": rnd(), "Version": "0.0.0", "ProofKey": proof_key(key) }
+    }))?;
+    let user = xbl_post(c, key, USER_URL, json!({
+        "RelyingParty": "http://auth.xboxlive.com", "TokenType": "JWT",
+        "Properties": { "AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": format!("t={msa_access}") }
+    }))?;
+    let x = xbl_post(c, key, XSTS_URL, json!({
+        "RelyingParty": "http://xboxlive.com", "TokenType": "JWT",
+        "Properties": { "SandboxId": "RETAIL", "UserTokens": [user["Token"]], "DeviceToken": device["Token"] }
+    }))?;
+    let claims = &x["DisplayClaims"]["xui"][0];
+    let uhs = claims["uhs"].as_str().ok_or("Xbox no dio el usuario")?;
+    Ok(Xsts {
+        auth: format!("XBL3.0 x={uhs};{}", x["Token"].as_str().ok_or("Xbox no dio un acceso")?),
+        xuid: claims["xid"].as_str().unwrap_or_default().to_string(),
+        gamertag: claims["gtg"].as_str().or(claims["mgt"].as_str()).unwrap_or_default().to_string(),
+    })
+}
+
+/// A fresh XSTS from the saved session (the Microsoft refresh token is renewed and kept).
+fn signed_in(c: &reqwest::blocking::Client, dir: &Path) -> Res<Xsts> {
+    let mut s = load(dir).ok_or("inicia sesión con tu cuenta de Xbox")?;
+    let key = SigningKey::from_slice(&unhex(&s.key).ok_or("sesión de Xbox dañada: vuelve a iniciar sesión")?).map_err(|_| "sesión de Xbox dañada: vuelve a iniciar sesión".to_string())?;
+    let resp = c
+        .post(TOKEN_URL)
+        .form(&[("client_id", CLIENT_ID), ("grant_type", "refresh_token"), ("refresh_token", s.refresh_token.as_str()), ("scope", SCOPE)])
+        .send()
+        .map_err(err("conectar con Microsoft"))?;
+    let ok = resp.status().is_success();
+    let v: Value = resp.json().unwrap_or(Value::Null);
+    if !ok {
+        let _ = logout(dir);
+        return Err("la sesión de Xbox ha caducado: vuelve a iniciar sesión".into());
+    }
+    if let Some(r) = v["refresh_token"].as_str() {
+        s.refresh_token = r.to_string();
+    }
+    let x = xsts(c, &key, v["access_token"].as_str().ok_or("Microsoft no dio un acceso")?)?;
+    if !x.gamertag.is_empty() {
+        s.gamertag = x.gamertag.clone();
+    }
+    save(dir, &s)?;
+    Ok(x)
+}
+
+// ---------- the cloud saves ----------
+
+fn get(c: &reqwest::blocking::Client, x: &Xsts, url: &str, contract: &str, pfn: Option<&str>) -> Res<reqwest::blocking::Response> {
+    let mut rq = c.get(url).header("Authorization", &x.auth).header("x-xbl-contract-version", contract).header("Accept", "application/json, */*").header("Accept-Language", "es-ES");
+    if let Some(p) = pfn {
+        rq = rq.header("x-xbl-pfn", p);
+    }
+    for attempt in 0..4 {
+        let r = rq.try_clone().unwrap().send().map_err(err("conectar con Xbox"))?;
+        if r.status().as_u16() == 429 && attempt < 3 {
+            std::thread::sleep(Duration::from_secs(2 << attempt));
+            continue;
+        }
+        return Ok(r);
+    }
+    unreachable!()
+}
+
+fn enc(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b",._-".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+fn safe_name(s: &str) -> String {
+    let n: String = s.chars().map(|c| if c.is_alphanumeric() || " ._-~()".contains(c) { c } else { '_' }).collect();
+    let n = n.trim().trim_matches('.').to_string();
+    if n.is_empty() { "parte".into() } else { n }
+}
+
+/// Downloads every save container of the game into `out\<container>\<part>`. Returns how many.
+pub fn download(dir: &Path, out: &Path, progress: impl Fn(u64, u64, &str)) -> Res<usize> {
+    let c = http()?;
+    progress(0, 0, "entrando en Xbox");
+    let x = signed_in(&c, dir)?;
+    progress(0, 0, "buscando el juego en tu Xbox");
+    let hub: Value = get(&c, &x, &format!("https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/scid,detail", x.xuid), "2", None)?.json().unwrap_or(Value::Null);
+    let title = hub["titles"].as_array().and_then(|t| t.iter().find(|t| t["titleId"].as_str() == Some(TITLE_ID)));
+    let scid = title.and_then(|t| t["serviceConfigId"].as_str()).unwrap_or(FALLBACK_SCID).to_string();
+    let pfn = title.and_then(|t| t["pfn"].as_str()).map(|s| s.to_string());
+    let base = format!("{STORAGE}/users/xuid({})/scids/{scid}", x.xuid);
+    let list = get(&c, &x, &base, "107", pfn.as_deref())?;
+    let status = list.status().as_u16();
+    let v: Value = list.json().unwrap_or(Value::Null);
+    if status == 404 {
+        return Err(if title.is_none() { "esa cuenta no ha jugado al juego en Xbox".into() } else { "tu Xbox no tiene partidas del juego en la nube. En la consola, guarda, cierra el juego y espera un par de minutos".into() });
+    }
+    if status != 200 {
+        return Err(format!("Xbox no dejó ver tus partidas (HTTP {status}{})", v["description"].as_str().map(|d| format!(": {d}")).unwrap_or_default()));
+    }
+    let blobs: Vec<String> = v["blobs"].as_array().into_iter().flatten().filter_map(|b| b["fileName"].as_str().map(|s| s.to_string())).collect();
+    if blobs.is_empty() {
+        return Err("tu Xbox no tiene partidas del juego en la nube".into());
+    }
+    std::fs::create_dir_all(out).map_err(err("crear la carpeta de la descarga"))?;
+    let total = blobs.len() as u64;
+    let mut n = 0;
+    for (i, name) in blobs.iter().enumerate() {
+        progress(i as u64, total, "bajando partidas");
+        let atoms: Value = get(&c, &x, &format!("{base}/{}", enc(name)), "107", pfn.as_deref())?.json().map_err(err("leer la lista de partes"))?;
+        let Some(map) = atoms["atoms"].as_object() else { continue };
+        let folder = out.join(safe_name(name.trim_end_matches(",savedgame")));
+        std::fs::create_dir_all(&folder).map_err(err("crear la carpeta de la partida"))?;
+        for (part, id) in map {
+            let Some(id) = id.as_str() else { continue };
+            let r = get(&c, &x, &format!("{base}/{}", enc(id)), "107", pfn.as_deref())?;
+            if !r.status().is_success() {
+                return Err(format!("no se pudo bajar «{name}» (HTTP {})", r.status()));
+            }
+            let bytes = r.bytes().map_err(err("bajar una partida"))?;
+            let f = folder.join(safe_name(part));
+            std::fs::write(f.with_extension("part"), &bytes).map_err(err("guardar una partida"))?;
+            std::fs::rename(f.with_extension("part"), &f).map_err(err("guardar una partida"))?;
+        }
+        n += 1;
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    progress(total, total, "bajando partidas");
+    Ok(n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use p256::ecdsa::{signature::Verifier, VerifyingKey};
+
+    #[test]
+    fn signature_header_verifies() {
+        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let ts = 133_000_000_000_000_000u64;
+        let h = base64::engine::general_purpose::STANDARD.decode(sign(&key, "POST", "https://user.auth.xboxlive.com/user/authenticate?a=1", "", b"{}", ts)).unwrap();
+        assert_eq!(h.len(), 4 + 8 + 64);
+        assert_eq!(&h[..4], &1u32.to_be_bytes());
+        assert_eq!(&h[4..12], &ts.to_be_bytes());
+        let mut payload = vec![0, 0, 0, 1, 0];
+        payload.extend_from_slice(&ts.to_be_bytes());
+        payload.push(0);
+        payload.extend_from_slice(b"POST\0/user/authenticate?a=1\0\0{}\0");
+        let sig = Signature::from_slice(&h[12..]).unwrap();
+        VerifyingKey::from(&key).verify(&payload, &sig).unwrap();
+        let jwk = proof_key(&key);
+        assert_eq!(jwk["x"].as_str().unwrap().len(), 43);
+    }
+
+    #[test]
+    fn names_are_safe() {
+        assert_eq!(enc("SARC0000,savedgame"), "SARC0000,savedgame");
+        assert_eq!(enc("a b/{c}"), "a%20b%2F%7Bc%7D");
+        assert_eq!(safe_name("Save Game Data"), "Save Game Data");
+        assert_eq!(safe_name("../x"), "_x");
+    }
+
+    #[test]
+    #[ignore = "real Microsoft sign-in: prints a code, waits up to 15 minutes"]
+    fn real_login_and_download() {
+        let dir = std::env::temp_dir().join("ocaso-xbox-test");
+        if load(&dir).is_none() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let code = login_start(&dir, move |r| tx.send(r).unwrap()).unwrap();
+            println!("CODIGO {} en {}", code.user_code, code.verification_uri);
+            println!("{:?}", rx.recv().unwrap());
+        }
+        let out = dir.join("descarga");
+        println!("{:?}", download(&dir, &out, |d, t, s| println!("{s} {d}/{t}")));
+    }
+}

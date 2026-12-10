@@ -98,8 +98,10 @@ impl Discord {
                     let mut activity = current.clone().unwrap_or(Value::Null);
                     if !cfg.allow_join {
                         if let Some(o) = activity.as_object_mut() {
-                            o.remove("secrets");
-                            o.remove("party");
+                            if o.remove("secrets").is_some() {
+                                o.remove("party");
+                                o.insert("buttons".into(), download_button());
+                            }
                         }
                     }
                     let cmd = json!({ "cmd": "SET_ACTIVITY", "args": { "pid": std::process::id(), "activity": activity }, "nonce": nonce.to_string() });
@@ -212,14 +214,17 @@ fn connect(app_id: &str, join: bool, nonce: &mut u64) -> Result<File, String> {
     Ok(f)
 }
 
-pub const REPO_URL: &str = "https://github.com/Elgeryy1/ocaso";
+pub const REPO_URL: &str = "https://github.com/Elgeryy1/ocaso/releases/latest";
 const ICON: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/src-tauri/icons/128x128.png";
 
 /// What the player is doing, as Discord shows it. `coop` = (invite, players now) when hosting.
 pub fn activity(port: &str, what: &str, started: i64, coop: Option<(&str, u32)>) -> Value {
     let mut a = json!({
-        "details": format!("Jugando en {port}"),
-        "state": what,
+        // Discord's own line ("Jugando a …") shows the details instead of the app's name; the card
+        // still says Ocaso above it: GTA 6, through Ocaso.
+        "details": "GTA 6",
+        "state": format!("{what} en {port}"),
+        "status_display_type": 2,
         "timestamps": { "start": started },
         "assets": { "large_image": ICON, "large_text": "Ocaso" },
     });
@@ -230,9 +235,14 @@ pub fn activity(port: &str, what: &str, started: i64, coop: Option<(&str, u32)>)
             a["party"] = json!({ "id": id, "size": [n.clamp(1, 2), 2] });
             a["secrets"] = json!({ "join": invite.trim() });
         }
-        _ => a["buttons"] = json!([{ "label": "Descargar Ocaso", "url": REPO_URL }]),
+        _ => a["buttons"] = download_button(),
     }
     a
+}
+
+/// Discord shows buttons to others only, and never together with a join secret.
+fn download_button() -> Value {
+    json!([{ "label": "Descargar Ocaso", "url": REPO_URL }])
 }
 
 #[cfg(test)]

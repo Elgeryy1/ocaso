@@ -430,7 +430,16 @@ fn unzip_to_temp(zip_path: &Path) -> Res<PathBuf> {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = std::env::temp_dir().join(format!("ocaso-partida-{}-{}-{n}", crate::util::stamp(), std::process::id()));
-    fs::create_dir_all(&tmp).map_err(err("crear una carpeta temporal"))?;
+    if let Err(e) = unzip_into(zip_path, &tmp) {
+        let _ = fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    Ok(tmp)
+}
+
+/// Unpacks a zip into `dest`, only paths that stay inside it, at most MAX_ZIP bytes.
+fn unzip_into(zip_path: &Path, tmp: &Path) -> Res<()> {
+    fs::create_dir_all(tmp).map_err(err("crear una carpeta"))?;
     let f = fs::File::open(zip_path).map_err(err("abrir el zip"))?;
     let mut z = zip::ZipArchive::new(f).map_err(err("leer el zip"))?;
     let mut total = 0u64;
@@ -444,8 +453,7 @@ fn unzip_to_temp(zip_path: &Path) -> Res<PathBuf> {
         }
         total += e.size();
         if total > MAX_ZIP {
-            let _ = fs::remove_dir_all(&tmp);
-            return Err("el zip es demasiado grande para ser una copia de partidas".into());
+            return Err("el zip es demasiado grande".into());
         }
         if let Some(p) = out.parent() {
             fs::create_dir_all(p).map_err(err("descomprimir"))?;
@@ -453,7 +461,7 @@ fn unzip_to_temp(zip_path: &Path) -> Res<PathBuf> {
         let mut w = fs::File::create(&out).map_err(err("descomprimir"))?;
         std::io::copy(&mut e, &mut w).map_err(err("descomprimir"))?;
     }
-    Ok(tmp)
+    Ok(())
 }
 
 /// One save found in a source, as the player sees it.

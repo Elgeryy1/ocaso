@@ -14,6 +14,7 @@ mod saves;
 mod system;
 mod update;
 mod util;
+mod xbox;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -1111,6 +1112,114 @@ fn presence_while_running(app: &tauri::AppHandle, port: String, what: &str) {
     });
 }
 
+// ---------- other tools, inside Ocaso ----------
+
+/// Opens a page in a window of Ocaso (no IPC: remote pages get no capabilities). Downloads made
+/// there go to Downloads\Ocaso and are announced with "inapp-download".
+fn open_inapp(app: &tauri::AppHandle, label: &str, title: &str, url: &str) -> Res<()> {
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let dl = app.path().download_dir().unwrap_or_else(|_| std::env::temp_dir()).join("Ocaso");
+    let app2 = app.clone();
+    let parsed: tauri::Url = url.parse().map_err(|_| "dirección no válida".to_string())?;
+    let w = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::External(parsed))
+        .title(format!("{title} (en Ocaso)"))
+        .inner_size(1200.0, 820.0)
+        .on_download(move |_w, ev| {
+            match ev {
+                tauri::webview::DownloadEvent::Requested { url, destination } => {
+                    let _ = std::fs::create_dir_all(&dl);
+                    let name = destination
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .filter(|n| !n.is_empty())
+                        .or_else(|| url.path_segments().and_then(|s| s.last().map(|x| x.to_string())).filter(|n| !n.is_empty()))
+                        .unwrap_or_else(|| "descarga".into());
+                    *destination = dl.join(name);
+                }
+                tauri::webview::DownloadEvent::Finished { path, success, .. } => {
+                    if success {
+                        if let Some(p) = path {
+                            let _ = app2.emit("inapp-download", p.to_string_lossy().into_owned());
+                        }
+                    }
+                }
+                _ => {}
+            }
+            true
+        })
+        .build()
+        .map_err(|e| format!("abrir la ventana: {e}"))?;
+    let app3 = app.clone();
+    let label3 = label.to_string();
+    w.on_window_event(move |e| {
+        if let tauri::WindowEvent::Destroyed = e {
+            let _ = app3.emit("inapp-closed", label3.clone());
+        }
+    });
+    Ok(())
+}
+
+/// Xbox: the cloud saves, downloaded by Ocaso (see xbox.rs).
+#[tauri::command]
+fn xbox_status(state: State<AppState>) -> xbox::XboxStatus {
+    xbox::status(&state.local_dir)
+}
+
+/// Starts the Microsoft sign-in; "xbox-login" says how it ended ({ ok, gamertag | error }).
+#[tauri::command]
+async fn xbox_login(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<xbox::DeviceCode> {
+    let dir = state.local_dir.clone();
+    blocking(move || {
+        xbox::login_start(&dir, move |r| {
+            let _ = app.emit("xbox-login", match r {
+                Ok(g) => serde_json::json!({ "ok": true, "gamertag": g }),
+                Err(e) => serde_json::json!({ "ok": false, "error": e }),
+            });
+            if let Some(w) = app.get_webview_window("microsoft") {
+                let _ = w.close();
+            }
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.set_focus();
+            }
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+fn xbox_logout(state: State<AppState>) -> Res<()> {
+    xbox::logout(&state.local_dir)
+}
+
+/// Downloads the game's cloud saves and answers with the folder, for transfer_scan.
+#[tauri::command]
+async fn xbox_download(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<String> {
+    let dir = state.local_dir.clone();
+    blocking(move || {
+        let out = dir.join("nube-xbox").join(util::stamp());
+        xbox::download(&dir, &out, |d, t, s| {
+            let _ = app.emit("transfer-progress", (d, t, s.to_string()));
+        })?;
+        Ok(out.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+/// Websites a step needs, only these, shown in a window of Ocaso.
+#[tauri::command]
+async fn inapp_site(app: tauri::AppHandle, site: String) -> Res<()> {
+    let (title, url) = match site.as_str() {
+        "garlicsaves" => ("garlicsaves.com", "https://garlicsaves.com/decrypt"),
+        "microsoft" => ("Iniciar sesión en Microsoft", "https://www.microsoft.com/link"),
+        _ => return Err("página desconocida".into()),
+    };
+    open_inapp(&app, &site, title, url)
+}
+
 // ---------- co-op mod files ----------
 
 #[derive(Serialize)]
@@ -1271,7 +1380,7 @@ pub fn run() {
             init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
-            ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set,
+            ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, inapp_site,
             game_find, game_set_dir, coop_mod_state, coop_mod_import, init_coop_from
         ])
         .build(tauri::generate_context!())

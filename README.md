@@ -64,8 +64,8 @@ Puedes tener varios a la vez. Quitar uno de la lista nunca borra su carpeta, y a
 
 | Desde | Qué necesitas | Qué hace Ocaso |
 |---|---|---|
-| **Xbox Series** | [Save Garage](https://github.com/NotHGM/save-garage), que baja la partida de la nube con tu sesión de la app de Xbox. Usa «Download saves», nunca «Send to Xbox». | Encuentra la descarga solo y te deja elegir ranuras. |
-| **PS5** *(en pruebas)* | Tu partida **descifrada** (`PPSA38500_saves_dec.zip`), de Garlic Save Manager o de [garlicsaves.com](https://garlicsaves.com). | La convierte con [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory), que descarga y comprueba, y la trae. |
+| **Xbox Series** | Nada que instalar. Inicias sesión con tu cuenta de Xbox en la página de Microsoft, que se abre dentro de Ocaso y solo pide un código. | Baja tu partida de la nube él mismo, solo leyendo: en tu Xbox no cambia nada. |
+| **PS5** *(en pruebas)* | Tu partida **descifrada** (`PPSA38500_saves_dec.zip`): garlicsaves.com se abre dentro de Ocaso, o Garlic Save Manager si tu PS5 tiene jailbreak. | La convierte con [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory), que descarga y comprueba, y la trae. |
 | **Otro port de este PC** | Nada: LarpCity, Darner, ReVIctory, VIctory y Mandy se encuentran solos. | Partidas sueltas, o «pasarlo todo» con perfil y ajustes guardados. |
 | **Una carpeta o un zip** | Cualquier copia: otro PC, un «EXPORT SAVE», una descarga de la nube. | La lee esté como esté guardada. |
 
@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "qué cambia
 
 ## Gracias a
 
-[LarpCity](https://github.com/larpcity/larp), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
+[LarpCity](https://github.com/larpcity/larp), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
 
 ## Licencia
 

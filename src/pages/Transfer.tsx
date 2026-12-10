@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, errText, FoundSave, Overview, SaveScan, TransferState } from "../api";
+import { api, errText, FoundSave, Overview, SaveScan, TransferState, XboxCode, XboxStatus } from "../api";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
 
 // "Traer mi partida": from an Xbox (Save Garage downloads the cloud save), a PS5 (gta6-ps5-to-victory
@@ -28,15 +27,36 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
   const [msg, setMsg] = useState<Msg>(null);
   const [stage, setStage] = useState<string | null>(null);
   const [moveFrom, setMoveFrom] = useState("");
+  const [xb, setXb] = useState<XboxStatus | null>(null);
+  const [xcode, setXcode] = useState<XboxCode | null>(null);
 
   const load = () => api.transferState().then((s) => {
     setSt(s);
     setTarget((t) => t || s.places.find((p) => p.writable && p.id.startsWith(`larp:${ov.config.active_port}:main`))?.id || s.places.find((p) => p.writable)?.id || "");
   }).catch((e) => setMsg({ tone: "error", text: errText(e) }));
+  // The latest handlers, for listeners registered once.
+  const fromRef = useRef<From | null>(null);
+  fromRef.current = from;
+  const handlers = useRef({ ps5From: (_: string) => {} });
   useEffect(() => {
     load();
-    const un = listen<[number, number, string]>("transfer-progress", (e) => setStage(e.payload[2])).catch(() => () => undefined);
-    return () => { un.then((f) => f()); };
+    api.xboxStatus().then(setXb).catch(() => undefined);
+    const mb = (n: number) => (n / 1048576).toFixed(0);
+    const un = listen<[number, number, string]>("transfer-progress", (e) => {
+      const [d, t, what] = e.payload;
+      setStage(t > 0 ? `${what}: ${mb(d)} de ${mb(t)} MB` : what);
+    }).catch(() => () => undefined);
+    // The Microsoft sign-in finished (or failed) in its window.
+    const un2 = listen<{ ok: boolean; gamertag?: string; error?: string }>("xbox-login", (e) => {
+      setXcode(null);
+      if (e.payload.ok) {
+        setXb({ signed_in: true, gamertag: e.payload.gamertag ?? "" });
+        setMsg({ tone: "ok", text: `Sesión iniciada${e.payload.gamertag ? ` como ${e.payload.gamertag}` : ""}. Ya puedes bajar tu partida.` });
+      } else setMsg({ tone: "error", text: e.payload.error ?? "No se pudo iniciar sesión." });
+    }).catch(() => () => undefined);
+    // A decrypted PS5 save downloaded in the garlicsaves.com window goes straight to the converter.
+    const un3 = listen<string>("inapp-download", (e) => { if (fromRef.current === "ps5" && e.payload.toLowerCase().endsWith(".zip")) handlers.current.ps5From(e.payload); }).catch(() => () => undefined);
+    return () => { un.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); };
   }, []);
   useEffect(() => { if (target) api.transferPlaceSaves(target).then(setCurrent).catch(() => setCurrent([])); }, [target, busy]);
 
@@ -69,7 +89,24 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
   };
   const ps5 = async () => {
     const f = await open({ multiple: false, directory: false, title: "Tu partida de PS5 descifrada (PPSA38500_saves_dec.zip)", filters: [{ name: "Zip", extensions: ["zip"] }] });
-    if (typeof f !== "string") return;
+    if (typeof f === "string") await ps5From(f);
+  };
+  const xboxLogin = () => run("xlogin", async () => {
+    const c = await api.xboxLogin();
+    setXcode(c);
+    await api.inappSite("microsoft");
+  });
+  const xboxDownload = () => run("xdown", async () => {
+    const dir = await api.xboxDownload();
+    const s = await api.transferScan(dir);
+    setSource(dir);
+    setScan(s);
+    const next: Record<string, string> = {};
+    s.saves.filter((c) => c.ok && c.story).forEach((c) => { next[c.id] = c.name; });
+    setPicks(next);
+    setMsg({ tone: "ok", text: `Bajadas de tu Xbox: ${s.saves.filter((c) => c.story).length} partidas. Elige cuáles traer.` });
+  });
+  const ps5From = async (f: string) => {
     await run("ps5", async () => {
       const zip = await api.transferPs5(f);
       const s = await api.transferScan(zip);
@@ -81,6 +118,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
       setMsg({ tone: "ok", text: `Convertida: ${s.saves.filter((c) => c.story).length} partidas de PS5 listas para traer.` });
     });
   };
+  handlers.current = { ps5From };
 
   const chosen = Object.entries(picks).filter(([, to]) => to);
   const dup = useMemo(() => { const t = chosen.map(([, to]) => to); return t.length !== new Set(t).size; }, [picks]);
@@ -124,13 +162,26 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
           <h2 id="xbox-h">desde la Xbox</h2>
           <ol className="steps">
             <li><span>En la Xbox, <strong>guarda, cierra el juego</strong> y espera un par de minutos encendida, para que la partida suba a la nube.</span></li>
-            <li><span>Instala <strong>Save Garage</strong>, un programa libre que descarga tu partida de la nube con la app de Xbox de este PC. Ocaso no ve tu cuenta.<span className="row" style={{ marginTop: 8 }}><Button onClick={() => openUrl("https://github.com/NotHGM/save-garage/releases/latest")}>descargar Save Garage</Button></span></span></li>
-            <li><span>En Save Garage elige <strong>Xbox Series X|S</strong>, inicia sesión en la app de Xbox con tu cuenta y pulsa <strong>Download saves</strong>. No uses «Send to Xbox»: eso cambia tu partida de la consola.</span></li>
-            <li><span>Vuelve aquí y pulsa buscar.
+            <li><span>
+              {xb?.signed_in ? (
+                <>Sesión iniciada{xb.gamertag ? <> como <strong>{xb.gamertag}</strong></> : null}. <Button kind="quiet" onClick={() => api.xboxLogout().then(() => setXb({ signed_in: false, gamertag: "" }))}>cerrar sesión</Button></>
+              ) : xcode ? (
+                <>
+                  En la ventana de Microsoft escribe este código y entra con tu cuenta de Xbox. Ocaso no ve tu contraseña.
+                  <span className="xcode" aria-label="Código para Microsoft">{xcode.user_code}</span>
+                  <span className="row"><Button onClick={() => api.inappSite("microsoft")}>abrir otra vez la ventana</Button><Button kind="quiet" onClick={() => { setXcode(null); api.xboxLogout(); }}>cancelar</Button></span>
+                </>
+              ) : (
+                <>Inicia sesión con tu cuenta de Xbox. Se abre la página de Microsoft dentro de Ocaso y solo te pide un código.
+                  <span className="row" style={{ marginTop: 8 }}><Button kind="primary" onClick={xboxLogin} busy={busy === "xlogin"}>iniciar sesión</Button></span>
+                </>
+              )}
+            </span></li>
+            <li><span>Baja tu partida de la nube. Solo se lee: en tu Xbox no cambia nada.
               <span className="row" style={{ marginTop: 8 }}>
-                <Button kind="primary" onClick={() => run("find", async () => { await load(); const d = (await api.transferState()).xbox_downloads; if (d[0]) await read(d[0]); else setMsg({ tone: "warn", text: "Aún no encuentro ninguna descarga de Save Garage. Si la guardaste en otro sitio, elige su carpeta." }); })} busy={busy === "find" || busy === "scan"}>buscar mi descarga</Button>
-                <Button kind="quiet" onClick={pickFolder}>elegir su carpeta</Button>
+                <Button kind={xb?.signed_in ? "primary" : "secondary"} onClick={xboxDownload} busy={busy === "xdown"} disabled={!xb?.signed_in || (busy !== null && busy !== "xdown")}>bajar mi partida</Button>
               </span>
+              {busy === "xdown" && stage ? <span className="muted">{stage}…</span> : null}
             </span></li>
           </ol>
         </section>
@@ -139,16 +190,17 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
       {from === "ps5" ? (
         <section className="group" aria-labelledby="ps5-h">
           <h2 id="ps5-h">desde la PS5</h2>
-          <Notice tone="info">En pruebas. La conversión la hace gta6-ps5-to-victory, que dice haberla probado con partidas reales. Ocaso lo descarga de su GitHub y comprueba el archivo.</Notice>
+          <Notice tone="info">En pruebas. La conversión la hace gta6-ps5-to-victory, un programa libre que Ocaso descarga y comprueba la primera vez.</Notice>
           <ol className="steps">
             <li><span>Consigue tu partida <strong>descifrada</strong>, el archivo <code>PPSA38500_saves_dec.zip</code>:
               <ul className="plain" style={{ marginTop: 6 }}>
-                <li>Con una PS5 con jailbreak: Garlic Save Manager, pestaña BROWSE, Grand Theft Auto VI, ⋮, <strong>Export All Decrypted</strong>.</li>
-                <li>Sin jailbreak: descífrala en garlicsaves.com, como explica la guía del conversor.</li>
+                <li><strong>PS5 sin jailbreak:</strong> pasa tu partida cifrada al PC, abre garlicsaves.com aquí, súbela y pulsa Decrypt. Al descargarla, Ocaso la convierte sola.
+                  <span className="row" style={{ marginTop: 8 }}><Button onClick={() => run("garlic", () => api.inappSite("garlicsaves"))} busy={busy === "garlic"}>abrir garlicsaves.com</Button></span>
+                </li>
+                <li><strong>PS5 con jailbreak:</strong> Garlic Save Manager, pestaña BROWSE, Grand Theft Auto VI, ⋮, <strong>Export All Decrypted</strong>.</li>
               </ul>
-              <span className="row" style={{ marginTop: 8 }}><Button kind="quiet" onClick={() => openUrl("https://github.com/Noamb15/gta6-ps5-to-victory#get-your-decrypted-ps5-save")}>ver la guía</Button></span>
             </span></li>
-            <li><span>Elígela aquí. «Export All Saves» no vale: sale cifrada y no se puede leer.
+            <li><span>Si ya la tienes, elígela. «Export All Saves» no vale: sale cifrada y no se puede leer.
               <span className="row" style={{ marginTop: 8 }}><Button kind="primary" onClick={ps5} busy={busy === "ps5"} disabled={busy !== null}>elegir mi partida de PS5</Button></span>
               {busy === "ps5" && stage ? <span className="muted">{stage}…</span> : null}
             </span></li>
