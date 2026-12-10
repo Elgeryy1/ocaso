@@ -32,7 +32,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 
 ## Qué hace
 
-| | |
+| Qué | Cómo |
 |---|---|
 | 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
 | 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
