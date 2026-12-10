@@ -9,7 +9,7 @@ import { Button, Notice } from "../ui";
 
 const gb = (mb: number) => Math.round(mb / 1024);
 
-export function LarpSetup({ id, activate, onChange }: { id: string | null; activate: boolean; onChange?: (s: LarpSetupState) => void }) {
+export function LarpSetup({ id, activate, onChange, playButton = false }: { id: string | null; activate: boolean; onChange?: (s: LarpSetupState) => void; playButton?: boolean }) {
   const [s, setS] = useState<LarpSetupState | null>(null);
   const [choice, setChoice] = useState("");
   const [changing, setChanging] = useState(false);
@@ -120,6 +120,13 @@ export function LarpSetup({ id, activate, onChange }: { id: string | null; activ
               <p className="muted">Windows te pedirá permiso de administrador. Solo cambia un ajuste del driver de NVIDIA para larp.exe; no toca nada más.</p>
             </>
           )}
+        </section>
+      ) : null}
+
+      {s.ready && s.heap.ok && !changing ? (
+        <section className="stack" aria-label="Todo listo">
+          <Notice tone="ok"><strong>Todo listo: no tienes que hacer nada más.</strong> {playButton ? "Ya puedes jugar." : ""}</Notice>
+          {playButton ? <div className="row"><Button kind="primary" onClick={() => { window.location.hash = "jugar"; }}>ir a jugar</Button></div> : null}
         </section>
       ) : null}
 

@@ -110,7 +110,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
       {setupId ? (
         <section className="card card--sun stack" aria-labelledby="setup-h">
           <h2 id="setup-h">configurar {st?.ports.find((p) => p.id === setupId)?.name ?? "LarpCity"}</h2>
-          <LarpSetup id={setupId} activate onChange={(s) => { if (s.ready) { load(); refresh(); } }} />
+          <LarpSetup id={setupId} activate playButton onChange={(s) => { if (s.ready) { load(); refresh(); } }} />
           <div className="row"><Button onClick={() => setSetupId(null)}>cerrar</Button></div>
         </section>
       ) : null}
