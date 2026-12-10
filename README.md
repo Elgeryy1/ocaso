@@ -11,7 +11,7 @@ LarpCity ejecuta en Windows la versión de Xbox Series de un juego. Ocaso lo man
 - **Varios ports, descargables desde la app.** Ocaso conoce los tres mejores proyectos para jugar en PC y lee su última versión en GitHub al momento:
   - [LarpCity](https://github.com/larpcity/larp): el más usado. Ocaso lo instala y lo controla del todo (gráficos, controles, mods, partidas, co-op).
   - [ReVIctory](https://github.com/ReTerryDavis/ReVIctory): Ocaso lo instala en su propia carpeta y lo abre con tu juego; se ajusta desde su propio menú. Pensado sobre todo para AMD.
-  - [Darner](https://github.com/tyr0nsur/Darner): si ya lo tienes, Ocaso lo añade, lo abre y lo mantiene al día (su GitHub solo publica la actualización, no el paquete de la primera vez).
+  - [Darner](https://github.com/tyr0nsur/Darner): un solo `darner.exe`. Ocaso lo instala en su propia carpeta, lo abre con tu juego y lo mantiene al día.
 
   Toda descarga se comprueba con el SHA-256 que publica GitHub. Puedes tener varios a la vez y quitar uno de la lista nunca borra su carpeta; al actualizar, la versión anterior se guarda como `.bak`.
 - **Co-op guiado.** Dos caminos, «monto la partida» y «me uno», con pasos que se marcan solos. La partida del co-op puede salir de tu historia o de tu sandbox.

@@ -6,9 +6,10 @@
 //! - ReVIctory (github.com/ReTerryDavis/ReVIctory): one victory.exe with its own launcher. Ocaso
 //!   installs it in a folder of its own and starts it with VICTORY_GAME_DIR, so the game folder
 //!   is never touched.
-//! - Darner (github.com/tyr0nsur/Darner): its GitHub only carries darner.exe; the first full
-//!   package comes from elsewhere. Ocaso adds a Darner folder you already have, starts it with its
-//!   own series-s.cmd / series-x.cmd and keeps bin\darner.exe up to date.
+//! - Darner (github.com/tyr0nsur/Darner): one darner.exe. Started with no arguments it looks for
+//!   the game beside itself or in DARNER_GAME_DIR (apps/darner/src/bare_start.rs), so Ocaso keeps
+//!   it in a folder of its own and starts it with DARNER_GAME_DIR. An older full package
+//!   (bin/darner.exe with series-s.cmd) is started with its own .cmd, as its docs ask.
 //!
 //! Every download is checked against the SHA-256 GitHub publishes for it. Ocaso never deletes a
 //! port's folder: removing one only takes it off the list; an updated exe keeps the old one as a
@@ -47,7 +48,7 @@ pub struct PortKind {
     pub best_for: &'static str,
     /// What to know before using it; empty when nothing.
     pub warn: &'static str,
-    /// "install": Ocaso downloads it whole. "update": Ocaso adds one you have and keeps it updated.
+    /// "install": Ocaso downloads it whole.
     pub how: &'static str,
     /// The release file Ocaso downloads ("" for LarpCity, whose zip is picked by its updater).
     pub asset: &'static str,
@@ -82,10 +83,10 @@ pub const KINDS: &[PortKind] = &[
         kind: "darner",
         name: "Darner",
         repo: "tyr0nsur/Darner",
-        about: "Muy activo, con versiones nuevas casi a diario y su propio menú dentro del juego (F1). Ocaso lo abre y lo mantiene al día.",
-        best_for: "Para quien ya lo tiene y quiere probar sus mejoras de rendimiento.",
-        warn: "Su GitHub solo trae la actualización (darner.exe). El paquete completo de la primera vez está en su propia página: descárgalo de allí y luego añade su carpeta aquí.",
-        how: "update",
+        about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.",
+        best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.",
+        warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.",
+        how: "install",
         asset: "darner.exe",
         managed: false,
     },
@@ -107,16 +108,24 @@ pub struct PortView {
     pub installed: String,
     pub game_ok: bool,
     pub managed: bool,
+    /// An older Darner package started with its own series-s.cmd / series-x.cmd and configure.cmd.
+    pub scripted: bool,
 }
 
 /// The program a port starts, for the ones Ocaso does not manage.
 fn exe_of(p: &Port) -> PathBuf {
     let root = Path::new(&p.root);
     match p.kind.as_str() {
-        "darner" => root.join("bin").join("darner.exe"),
+        "darner" if is_darner_package(root) => root.join("bin").join("darner.exe"),
+        "darner" => root.join("darner.exe"),
         "revictory" => root.join("victory.exe"),
         _ => root.join("bin").join("larp.exe"),
     }
+}
+
+/// Darner's older full package: bin/darner.exe with its own launch scripts.
+fn is_darner_package(root: &Path) -> bool {
+    root.join("bin").join("darner.exe").is_file() && (root.join("series-s.cmd").is_file() || root.join("series-x.cmd").is_file())
 }
 
 fn darner_game_dir(root: &Path) -> Option<PathBuf> {
@@ -127,8 +136,8 @@ fn darner_game_dir(root: &Path) -> Option<PathBuf> {
 
 fn game_dir_of(p: &Port) -> Option<PathBuf> {
     match p.kind.as_str() {
-        "darner" => darner_game_dir(Path::new(&p.root)),
-        "revictory" => (!p.game_dir.is_empty()).then(|| PathBuf::from(&p.game_dir)),
+        "darner" if is_darner_package(Path::new(&p.root)) => darner_game_dir(Path::new(&p.root)),
+        "darner" | "revictory" => (!p.game_dir.is_empty()).then(|| PathBuf::from(&p.game_dir)),
         _ => Paths::new(&p.root).ok()?.game_dir().ok(),
     }
 }
@@ -138,7 +147,8 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
         .iter()
         .map(|p| {
             let managed = p.kind == "larpcity";
-            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed };
+            let scripted = p.kind == "darner" && is_darner_package(Path::new(&p.root));
+            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted };
             if managed {
                 match Paths::new(&p.root) {
                     Ok(paths) => {
@@ -164,7 +174,7 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
 
 /// What kind of port lives in `dir` (or in its Larp / Darner / ReVIctory subfolder), and its root.
 pub fn kind_of(dir: &Path) -> Option<(&'static str, PathBuf)> {
-    let is_darner = |d: &Path| d.join("bin").join("darner.exe").is_file() && (d.join("series-s.cmd").is_file() || d.join("series-x.cmd").is_file());
+    let is_darner = |d: &Path| is_darner_package(d) || d.join("darner.exe").is_file();
     let is_victory = |d: &Path| d.join("victory.exe").is_file();
     if let Some(r) = crate::update::find_larp(dir) {
         return Some(("larpcity", r));
@@ -210,8 +220,8 @@ fn add_found(cfg: &mut LauncherConfig, kind: &str, root: &Path, name: Option<Str
     let name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| {
         if version.is_empty() { label.to_string() } else { format!("{label} {version}") }
     });
-    // A new ReVIctory starts with the game folder the active LarpCity already uses.
-    let game_dir = if kind == "revictory" {
+    // A new ReVIctory or Darner starts with the game folder the active LarpCity already uses.
+    let game_dir = if kind == "revictory" || (kind == "darner" && !is_darner_package(root)) {
         Paths::new(&cfg.larp_root).ok().and_then(|p| p.game_dir().ok()).filter(|d| d.join(TITLE_EXE).is_file()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     } else {
         String::new()
@@ -357,7 +367,7 @@ pub fn detect(cfg: &LauncherConfig) -> Vec<Found> {
         walk(&r, 3, &mut budget, &mut |d| {
             let kind = if is_larp_root(d) {
                 Some("larpcity")
-            } else if d.join("bin").join("darner.exe").is_file() && d.join("series-s.cmd").is_file() {
+            } else if is_darner_package(d) || d.join("darner.exe").is_file() {
                 Some("darner")
             } else if d.join("victory.exe").is_file() {
                 Some("revictory")
@@ -475,12 +485,12 @@ fn release_file(k: &PortKind) -> Res<(String, crate::update::Asset)> {
     Ok((rel.tag_name, asset))
 }
 
-/// Installs ReVIctory in `parent\\ReVIctory`. Returns the folder and the version installed; the
+/// Installs ReVIctory or Darner in a folder of its own inside `parent`. Returns the folder and the version installed; the
 /// caller adds it to the list with `add_installed`.
 pub fn install_exe(kind: &str, parent: &Path, progress: impl Fn(u64, u64, &str)) -> Res<(PathBuf, String)> {
     let k = kind_info(kind).ok_or("no conozco ese port")?;
-    if kind != "revictory" {
-        return Err(format!("{} no se instala desde aquí: {}", k.name, if kind == "darner" { k.warn } else { "usa su botón de instalar" }));
+    if k.asset.is_empty() {
+        return Err(format!("{} se instala con su propio botón", k.name));
     }
     crate::util::ensure_no_port_running("instalar un port")?;
     let folder = parent.join(k.name);
@@ -538,19 +548,7 @@ pub fn open_port(cfg: &LauncherConfig, id: &str) -> Res<String> {
     crate::util::ensure_no_port_running("abrir otro port")?;
     let root = PathBuf::from(&p.root);
     match p.kind.as_str() {
-        "revictory" => {
-            let game = PathBuf::from(&p.game_dir);
-            if p.game_dir.is_empty() || !game.join(TITLE_EXE).is_file() {
-                return Err("dile a ReVIctory dónde está el juego: pulsa «carpeta del juego» en su tarjeta".into());
-            }
-            std::process::Command::new(exe_of(&p))
-                .current_dir(&root)
-                .env("VICTORY_GAME_DIR", &game)
-                .spawn()
-                .map_err(err("abrir victory.exe"))?;
-            Ok("ReVIctory abierto con su propio menú.".into())
-        }
-        "darner" => {
+        "darner" if is_darner_package(&root) => {
             if darner_game_dir(&root).is_none() {
                 return Err("Darner aún no sabe dónde está el juego: pulsa «elegir el juego» en su tarjeta".into());
             }
@@ -560,6 +558,20 @@ pub fn open_port(cfg: &LauncherConfig, id: &str) -> Res<String> {
             }
             start_script(&root, script)?;
             Ok(format!("Darner abierto con {script} (Xbox Series {}).", cfg.console.to_uppercase()))
+        }
+        "revictory" | "darner" => {
+            let game = PathBuf::from(&p.game_dir);
+            if p.game_dir.is_empty() || !game.join(TITLE_EXE).is_file() {
+                return Err(format!("dile a {} dónde está el juego: pulsa «carpeta del juego» en su tarjeta", p.name));
+            }
+            // Darner started bare opens a console of its own, which stays open to show any error.
+            let var = if p.kind == "darner" { "DARNER_GAME_DIR" } else { "VICTORY_GAME_DIR" };
+            std::process::Command::new(exe_of(&p)).current_dir(&root).env(var, &game).spawn().map_err(err("abrir el port"))?;
+            Ok(if p.kind == "darner" {
+                "Darner abierto. La primera vez prepara los gráficos y puede ofrecerte descargar DLSS o FSR en su ventana: contesta Y.".into()
+            } else {
+                "ReVIctory abierto con su propio menú.".into()
+            })
         }
         _ => Err("LarpCity se juega desde «jugar»".into()),
     }
@@ -582,7 +594,7 @@ fn start_script(root: &Path, script: &str) -> Res<()> {
 pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) -> Res<String> {
     let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
     match p.kind.as_str() {
-        "revictory" => {
+        "revictory" | "darner" if !is_darner_package(Path::new(&p.root)) => {
             let dir = PathBuf::from(dir.unwrap_or_default().trim().trim_matches('"'));
             if !dir.join(TITLE_EXE).is_file() {
                 return Err(format!("en {} no está {TITLE_EXE}: elige la carpeta del juego", dir.display()));
@@ -591,7 +603,7 @@ pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) ->
             if let Some(q) = cfg.ports.iter_mut().find(|q| q.id == id) {
                 q.game_dir = d.clone();
             }
-            Ok(format!("ReVIctory usará el juego de {d}."))
+            Ok(format!("{} usará el juego de {d}.", p.name))
         }
         "darner" => {
             let root = PathBuf::from(&p.root);
@@ -645,9 +657,8 @@ mod tests {
         let darner = base.join("Darner");
         let victory = base.join("ReVIctory");
         fake_larp(&larp);
-        fs::create_dir_all(darner.join("bin")).unwrap();
-        fs::write(darner.join("bin").join("darner.exe"), b"MZ").unwrap();
-        fs::write(darner.join("series-s.cmd"), b"").unwrap();
+        fs::create_dir_all(&darner).unwrap();
+        fs::write(darner.join("darner.exe"), b"MZ").unwrap();
         fs::create_dir_all(&victory).unwrap();
         fs::write(victory.join("victory.exe"), b"MZ").unwrap();
         let mut cfg = LauncherConfig::default();

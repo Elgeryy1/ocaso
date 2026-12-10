@@ -60,12 +60,12 @@ const report = {
 };
 
 const port = (id: string, name: string, root: string, active: boolean, kind = "larpcity", version = "") => ({
-  id, kind, name, root, added: "2026-12-09 19:00", active, ok: true, error: "", version, installed: kind === "larpcity" ? "v1.3.0" : version, game_dir: "D:\\Juegos\\juego-xbox", game_ok: true, managed: kind === "larpcity",
+  id, kind, name, root, added: "2026-12-09 19:00", active, ok: true, error: "", version, installed: kind === "larpcity" ? "v1.3.0" : version, game_dir: "D:\\Juegos\\juego-xbox", game_ok: true, managed: kind === "larpcity", scripted: false,
 });
 const KINDS = [
   { kind: "larpcity", name: "LarpCity", repo: "larpcity/larp", about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.", best_for: "Recomendado para casi todos, sobre todo con gráfica NVIDIA.", warn: "", how: "install", asset: "", managed: true },
   { kind: "revictory", name: "ReVIctory", repo: "ReTerryDavis/ReVIctory", about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.", warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "victory.exe", managed: false },
-  { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Muy activo, con versiones nuevas casi a diario y su propio menú dentro del juego (F1). Ocaso lo abre y lo mantiene al día.", best_for: "Para quien ya lo tiene y quiere probar sus mejoras de rendimiento.", warn: "Su GitHub solo trae la actualización (darner.exe). El paquete completo de la primera vez está en su propia página: descárgalo de allí y luego añade su carpeta aquí.", how: "update", asset: "darner.exe", managed: false },
+  { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.", warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "darner.exe", managed: false },
 ];
 const portsState = {
   ports: [port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true), port("darner-1", "Darner", "D:\\Darner", false, "darner", "v2026.12.09.02")],

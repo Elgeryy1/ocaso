@@ -71,7 +71,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   };
   const rename = (p: PortView) => act(`rn-${p.id}`, async () => { const r = await api.portsRename(p.id, name); setEditing(null); return r; });
   const gameDir = async (p: PortView) => {
-    if (p.kind === "darner") return act(`gd-${p.id}`, () => api.portsGameDir(p.id));
+    if (p.scripted) return act(`gd-${p.id}`, () => api.portsGameDir(p.id));
     const dir = await open({ directory: true, title: "Carpeta del juego (la que tiene game_scarlett_master.exe)" });
     if (typeof dir === "string") await act(`gd-${p.id}`, () => api.portsGameDir(p.id, dir));
   };
@@ -131,7 +131,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     {p.managed && !p.active && p.ok ? <Button kind="primary" onClick={() => act(`on-${p.id}`, () => api.portsActivate(p.id), `Ahora juegas con «${p.name}».`)} busy={busy === `on-${p.id}`} disabled={running}>jugar con este</Button> : null}
                     {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>abrir</Button> : null}
                     {!p.managed && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? `actualizar a ${o!.latest}` : "buscar actualización"}</Button> : null}
-                    {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.kind === "darner" ? "elegir el juego" : "carpeta del juego"}</Button> : null}
+                    {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.scripted ? "elegir el juego" : "carpeta del juego"}</Button> : null}
                     {editing !== p.id ? <Button kind="quiet" onClick={() => { setEditing(p.id); setName(p.name); }}>cambiar nombre</Button> : null}
                     <Button kind="quiet" onClick={() => remove(p)} busy={busy === `rm-${p.id}`} disabled={running}>quitar de la lista</Button>
                   </div>
