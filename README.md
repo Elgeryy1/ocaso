@@ -1,57 +1,142 @@
+<div align="center">
+
+<img src="src/assets/mark.svg" width="112" alt="Logo de Ocaso: un sol poniéndose" />
+
 # Ocaso
 
-Launcher para [LarpCity](https://github.com/larpcity/larp), fácil para quien empieza y completo para quien sabe.
+**El launcher para jugar en PC con LarpCity, Darner o ReVIctory sin pelearte con nada.**
 
-LarpCity ejecuta en Windows la versión de Xbox Series de un juego. Ocaso lo maneja por ti: lo instala, encuentra el juego, mira tu PC y deja los ajustes que mejor le van. Necesitas **tu propia copia del juego**: Ocaso no la incluye ni la descarga.
+Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 
-## Qué trae
+[![Última versión](https://img.shields.io/github/v/release/Elgeryy1/ocaso?label=versi%C3%B3n&color=f97316)](https://github.com/Elgeryy1/ocaso/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/Elgeryy1/ocaso/total?label=descargas&color=ec4899)](https://github.com/Elgeryy1/ocaso/releases)
+[![Windows 10 y 11](https://img.shields.io/badge/Windows-10%20%7C%2011-7c3aed)](#requisitos)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-64748b)](LICENSE)
 
-- **Asistente de primera vez.** Busca LarpCity en tu PC o lo descarga de sus versiones oficiales (comprobando el archivo), encuentra la carpeta del juego, mira tu gráfica y elige consola (Series S o X) y perfil de gráficos.
-- **Modo fácil y modo experto.** El fácil enseña solo jugar, co-op, ports, ayuda y ajustes. El experto, todo: gráficos opción por opción, controles, mods, partidas con copias de seguridad, rendimiento, diagnóstico y actualización de LarpCity.
-- **Varios ports, descargables desde la app.** Ocaso conoce los tres mejores proyectos para jugar en PC y lee su última versión en GitHub al momento:
-  - [LarpCity](https://github.com/larpcity/larp): el más usado. Ocaso lo instala y lo controla del todo (gráficos, controles, mods, partidas, co-op).
-  - [ReVIctory](https://github.com/ReTerryDavis/ReVIctory): Ocaso lo instala en su propia carpeta y lo abre con tu juego; se ajusta desde su propio menú. Pensado sobre todo para AMD.
-  - [Darner](https://github.com/tyr0nsur/Darner): un solo `darner.exe`. Ocaso lo instala en su propia carpeta, lo abre con tu juego y lo mantiene al día.
+### [⬇ Descargar Ocaso para Windows](https://github.com/Elgeryy1/ocaso/releases/latest)
 
-  Toda descarga se comprueba con el SHA-256 que publica GitHub. Puedes tener varios a la vez y quitar uno de la lista nunca borra su carpeta; al actualizar, la versión anterior se guarda como `.bak`.
-- **Traer tu partida.** Desde la Xbox (con [Save Garage](https://github.com/NotHGM/save-garage), que la baja de la nube con tu sesión de la app de Xbox), desde la PS5 (en pruebas, con [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) y una copia descifrada), desde otro port de este PC o desde cualquier carpeta o zip. Ocaso no descifra ni cambia la partida: comprueba que sus dos partes van juntas, guarda antes lo que había y la lee de nuevo al escribirla.
-- **¿Qué port va mejor en tu PC?** El benchmark mide LarpCity, Darner o ReVIctory (con PresentMon) y los ordena.
-- **Modo portátil.** Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C.
-- **Discord.** Muestra a qué port juegas y, si quieres, deja que tus amigos se unan a tu co-op desde Discord (unirse, en pruebas).
-- **Co-op guiado.** Dos caminos, «monto la partida» y «me uno», con pasos que se marcan solos. La partida del co-op puede salir de tu historia o de tu sandbox.
-- **Ayuda con arreglos en un clic.** «Me va lento», «se ve borroso», «no encuentra el juego», «mi amigo no se puede unir»... cada problema explicado y, si se puede, con un botón que lo arregla.
-- **Se actualiza sola** desde las releases de este repositorio, con instaladores firmados.
-- **Modo consola** opcional: una cuenta de Windows aparte que arranca directamente en Ocaso a pantalla completa y se maneja con mando.
+<img src="docs/img/jugar.png" width="900" alt="Pantalla principal de Ocaso: botón jugar, último guardado, sandbox y co-op" />
 
-Ocaso nunca borra ni mueve la caché de shaders y pipelines, hace copia de cada archivo de configuración antes de cambiarlo y no desactiva ninguna protección de Windows.
+</div>
 
-## Instalar
+---
 
-Descarga `Ocaso_x.y.z_x64-setup.exe` de la [última release](https://github.com/Elgeryy1/ocaso/releases/latest) y ábrelo. Desde ahí, Ocaso se actualiza solo.
+## Empieza en 3 pasos
 
-## Co-op
+1. **Descarga** `Ocaso_x.y.z_x64-setup.exe` de la [última versión](https://github.com/Elgeryy1/ocaso/releases/latest) y ábrelo.
+2. **Sigue el asistente.** Busca o instala LarpCity, encuentra la carpeta de tu juego, mira tu gráfica y deja los ajustes que mejor le van.
+3. **Pulsa jugar.** Desde ahí, Ocaso se actualiza solo.
 
-El co-op usa [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), un mod de la comunidad. **Ocaso no trae sus archivos**: su repositorio no publica una licencia que permita repartirlos. Para usarlo:
+> [!IMPORTANT]
+> Necesitas **tu propia copia del juego**. Ocaso no la incluye ni la descarga.
+
+## Qué hace
+
+| | |
+|---|---|
+| 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
+| 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
+| 🧩 **Los mejores ports, en un clic** | LarpCity, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
+| 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
+| 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |
+| 🔋 **Modo portátil** | Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C. |
+| 💬 **Discord** | Tus amigos ven a qué juegas. Si quieres, pueden unirse a tu co-op desde Discord (en pruebas). |
+| 🛟 **Ayuda que arregla** | «Me va lento», «se ve borroso», «mi amigo no se puede unir»… cada problema explicado y, si se puede, con un botón que lo arregla. |
+| 🕹️ **Modo consola** | Opcional: una cuenta de Windows aparte que arranca directamente en Ocaso, a pantalla completa y con mando. |
+
+## Los ports
+
+Ocaso solo trae proyectos con descargas que se pueden comprobar. Cada archivo se verifica con el SHA-256 que publica GitHub antes de usarlo.
+
+<img src="docs/img/ports.png" width="820" alt="Página de ports: los que tienes y los que puedes instalar" />
+
+| Port | Cómo lo lleva Ocaso | Para quién |
+|---|---|---|
+| [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo controla del todo: gráficos, controles, mods, partidas y co-op. | El más usado. Recomendado para casi todos. |
+| [**Darner**](https://github.com/tyr0nsur/Darner) | Un solo `darner.exe`: lo instala aparte, lo abre con tu juego y lo mantiene al día. Se ajusta desde su propio menú. | Quien quiere probar una alternativa. |
+| [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Lo instala aparte y lo abre con tu juego. Se ajusta desde su propio menú. | Sobre todo gráficas AMD. |
+
+Puedes tener varios a la vez. Quitar uno de la lista nunca borra su carpeta, y al actualizar la versión anterior se guarda como `.bak`.
+
+## Traer tu partida
+
+<img src="docs/img/traer.png" width="820" alt="Página traer partida: Xbox, PS5, otro port o una copia" />
+
+| Desde | Qué necesitas | Qué hace Ocaso |
+|---|---|---|
+| **Xbox Series** | [Save Garage](https://github.com/NotHGM/save-garage), que baja la partida de la nube con tu sesión de la app de Xbox. Usa «Download saves», nunca «Send to Xbox». | Encuentra la descarga solo y te deja elegir ranuras. |
+| **PS5** *(en pruebas)* | Tu partida **descifrada** (`PPSA38500_saves_dec.zip`), de Garlic Save Manager o de [garlicsaves.com](https://garlicsaves.com). | La convierte con [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory), que descarga y comprueba, y la trae. |
+| **Otro port de este PC** | Nada: LarpCity, Darner, ReVIctory, VIctory y Mandy se encuentran solos. | Partidas sueltas, o «pasarlo todo» con perfil y ajustes guardados. |
+| **Una carpeta o un zip** | Cualquier copia: otro PC, un «EXPORT SAVE», una descarga de la nube. | La lee esté como esté guardada. |
+
+Ocaso **no descifra ni cambia** la partida. Comprueba que sus dos partes van juntas, guarda antes lo que tenías y la vuelve a leer al escribirla. Si algo falla, no deja nada a medias, y cualquier copia se recupera con «volver a esta».
+
+## Tus cosas están a salvo
+
+- ✅ **La caché de shaders y pipelines no se toca nunca.** Ni se borra ni se mueve.
+- ✅ **Copia antes de cambiar.** Partidas antes de jugar, y cada archivo de configuración antes de editarlo.
+- ✅ **Tus controles y ajustes se respetan.** El modo portátil guarda los tuyos y los devuelve.
+- ✅ **Nada de tocar Windows.** No desactiva Defender ni ninguna protección, ni toca las del juego.
+- ✅ **Sin trampas.** No hay ninguna función de ventaja en multijugador.
+- ✅ **Actualizaciones firmadas.** Ocaso solo instala versiones firmadas con la clave de este proyecto.
+
+<details>
+<summary><b>¿Cómo se actualiza solo?</b></summary>
+
+Al abrirse, Ocaso lee `latest.json` de la [última versión](https://github.com/Elgeryy1/ocaso/releases/latest). Si hay una más nueva, te avisa. Al pulsar «actualizar», descarga el instalador y comprueba su firma con la clave pública que lleva dentro antes de instalarlo.
+
+</details>
+
+<details>
+<summary><b>Windows dice «Windows protegió su PC»</b></summary>
+
+El instalador aún no tiene certificado de Microsoft, así que SmartScreen avisa la primera vez. Pulsa **Más información → Ejecutar de todas formas**. Si prefieres comprobarlo antes, el código está aquí y cada versión se compila desde él.
+
+</details>
+
+<details>
+<summary><b>El co-op no viene incluido</b></summary>
+
+El co-op usa [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), un mod de la comunidad cuyo repositorio no publica una licencia que permita repartirlo. Para usarlo:
 
 - pídele `coop_mod.dll` y `coop-bot.exe` a quien te pasó Ocaso y añádelos en Co-op, «añadir el mod co-op»; o
-- compílalo tú: `powershell -ExecutionPolicy Bypass -File scripts\build-coop-mod.ps1` (necesita git, Rust y las Build Tools de Visual Studio). El script descarga su código, aplica `patches/larp-gta6-coop.patch` (teclas que no chocan con LarpCity y el arreglo del jugador invisible en algunos capítulos) y lo deja donde Ocaso lo busca.
+- compílalo tú con `scripts\build-coop-mod.ps1` (necesita git, Rust y las Build Tools de Visual Studio). Descarga su código, aplica `patches/larp-gta6-coop.patch` (teclas que no chocan con LarpCity y el arreglo del jugador invisible en algunos capítulos) y lo deja donde Ocaso lo busca.
 
-## Desarrollo
+</details>
+
+<details>
+<summary><b>Discord no muestra nada</b></summary>
+
+Hace falta la **app de Discord para PC** abierta; en el navegador no funciona. Luego, en Ocaso, Ajustes → Discord → «mostrar en Discord a qué juego».
+
+</details>
+
+## Requisitos
+
+- Windows 10 u 11 de 64 bits.
+- Tu copia del juego.
+- Lo que pida el port que elijas: cada uno lo explica en su página.
+
+## Para desarrolladores
+
+Hecho con [Tauri 2](https://tauri.app), React y Rust.
 
 ```powershell
 npm install
-npm run dev          # interfaz en el navegador con datos de ejemplo
+npm run dev          # la interfaz en el navegador, con datos de ejemplo
 npx tauri dev        # la app de verdad
 ```
 
-Publicar una versión (necesita la clave privada de actualizaciones, que no está en el repositorio):
+Publicar una versión necesita la clave privada de actualizaciones, que no está en el repositorio:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "qué cambia"
 ```
 
-Hecho con Tauri 2, React y Rust.
+## Gracias a
+
+[LarpCity](https://github.com/larpcity/larp), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
 
 ## Licencia
 
-MIT, ver [LICENSE](LICENSE). PresentMon, incluido para medir fps, es de Intel bajo licencia MIT (`src-tauri/resources/presentmon/LICENSE.txt`). LarpCity y el mod co-op son proyectos aparte con sus propias condiciones.
+MIT, ver [LICENSE](LICENSE). PresentMon va incluido para medir fps y es de Intel, bajo licencia MIT (`src-tauri/resources/presentmon/LICENSE.txt`). LarpCity, los demás ports y el mod co-op son proyectos aparte, con sus propias condiciones.
