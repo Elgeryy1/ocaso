@@ -98,7 +98,7 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   ] }),
   transfer_place_saves: () => [{ id: "z", name: "SARC0015", label: "Autoguardado", story: true, kind: "", location: "", title: "(Autoguardado) Moses", saved: 1781100000, ok: true, problems: [] }],
   power_status: () => ({ battery: true, on_battery: true, percent: 64, gpu_temp: 71, laptop_mode: true, saved: false }),
-  discord_state: () => ({ config: { enabled: true, app_id: "", allow_join: false }, status: "falta el ID de aplicación" }),
+  discord_state: () => ({ config: { enabled: true, app_id: "", allow_join: false }, status: "conectado" }),
   discord_set: (a: any) => ({ config: a.config, status: "" }),
   transfer_import: () => "Traído a LarpCity 1.3, historia: Autoguardado, Ranura 3. Lo que había está guardado en 20261210-221500-antes-de-traer.zip.",
   ports_update: () => "Darner actualizado a v2026.12.10.05. La versión anterior queda como darner.exe.v2026.12.09.02.bak.",

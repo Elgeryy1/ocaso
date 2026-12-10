@@ -128,17 +128,20 @@ function DiscordSection() {
   return (
     <section className="group" aria-labelledby="ls-discord">
       <h2 id="ls-discord">Discord</h2>
-      <p className="group__line">Tus amigos ven en Discord a qué port juegas y desde cuándo. Ocaso habla solo con la app de Discord de este PC.</p>
+      <p className="group__line">Tus amigos ven en Discord a qué port juegas y desde cuándo. Hace falta la app de Discord para PC abierta (en el navegador no sale): Ocaso habla solo con ella.</p>
       {err ? <Notice tone="error">{err}</Notice> : null}
       <div className="stack">
         <Toggle id="ls-discord-on" label="mostrar en Discord a qué juego" checked={st.config.enabled} onChange={(v) => save({ enabled: v })} />
-        <Field label="ID de aplicación de Discord" htmlFor="ls-discord-id" hint="En discord.com/developers, «New Application» con el nombre que quieras que salga (por ejemplo Ocaso) y copia su Application ID.">
-          <div className="row">
-            <input id="ls-discord-id" className="input" inputMode="numeric" value={id} maxLength={24} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} />
-            <Button onClick={() => save({ app_id: id })} disabled={id === st.config.app_id}>guardar</Button>
-            <Button kind="quiet" onClick={() => openUrl("https://discord.com/developers/applications")}>abrir Discord Developers</Button>
-          </div>
-        </Field>
+        <details>
+          <summary>usar otra aplicación de Discord</summary>
+          <Field label="ID de aplicación de Discord" htmlFor="ls-discord-id" hint="Vacío: sale «Ocaso». Con el ID de otra aplicación de discord.com/developers, sale su nombre.">
+            <div className="row">
+              <input id="ls-discord-id" className="input" inputMode="numeric" value={id} maxLength={24} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} />
+              <Button onClick={() => save({ app_id: id })} disabled={id === st.config.app_id}>guardar</Button>
+              <Button kind="quiet" onClick={() => openUrl("https://discord.com/developers/applications")}>abrir Discord Developers</Button>
+            </div>
+          </Field>
+        </details>
         <Toggle id="ls-discord-join" label="dejar que mis amigos se unan a mi co-op desde Discord" checked={st.config.allow_join} onChange={(v) => save({ allow_join: v })} />
         <p className="muted">Si lo activas y eres el anfitrión, Discord da tu invitación (tu dirección y la clave de la partida) solo a quien pulse «Unirse». A tu amigo le tiene que funcionar Ocaso abierto con Discord. En pruebas.</p>
         {st.config.enabled && st.status ? <p className="muted">Estado: {st.status}.</p> : null}

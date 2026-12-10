@@ -14,11 +14,14 @@ use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Ocaso's own Discord application ("Ocaso"): what Discord shows as the game.
+pub const OCASO_APP_ID: &str = "1580667426817966110";
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct DiscordConfig {
     pub enabled: bool,
-    /// The application's ID from discord.com/developers: its name is what Discord shows as the game.
+    /// Another application's ID, to show its name instead; empty uses Ocaso's own.
     pub app_id: String,
     /// Send the co-op invite as a join secret so friends can join from Discord.
     pub allow_join: bool,
@@ -66,9 +69,9 @@ impl Discord {
                     Err(RecvTimeoutError::Disconnected) => break,
                 }
                 let set = |s: &str| *st.lock().unwrap() = s.to_string();
-                if !cfg.enabled || cfg.app_id.trim().is_empty() {
+                if !cfg.enabled {
                     conn = None;
-                    set(if cfg.enabled { "falta el ID de aplicación" } else { "" });
+                    set("");
                     continue;
                 }
                 if conn.is_none() {
@@ -76,7 +79,8 @@ impl Discord {
                         continue;
                     }
                     last_try = Instant::now();
-                    match connect(cfg.app_id.trim(), cfg.allow_join, &mut nonce) {
+                    let id = if cfg.app_id.trim().is_empty() { OCASO_APP_ID } else { cfg.app_id.trim() };
+                    match connect(id, cfg.allow_join, &mut nonce) {
                         Ok(c) => {
                             conn = Some(c);
                             dirty = true;
@@ -245,11 +249,12 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs Discord open and OCASO_DISCORD_ID"]
+    #[ignore = "needs Discord open"]
     fn real_presence() {
-        let d = Discord::start(DiscordConfig { enabled: true, app_id: std::env::var("OCASO_DISCORD_ID").unwrap(), allow_join: false }, |_| {});
+        let d = Discord::start(DiscordConfig { enabled: true, app_id: String::new(), allow_join: false }, |_| {});
         d.set(Some(activity("LarpCity 1.3", "Probando Ocaso", chrono::Local::now().timestamp(), None)));
-        std::thread::sleep(Duration::from_secs(8));
+        let secs: u64 = std::env::var("OCASO_DISCORD_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(8);
+        std::thread::sleep(Duration::from_secs(secs));
         println!("estado: {}", d.state.lock().unwrap());
     }
 }
