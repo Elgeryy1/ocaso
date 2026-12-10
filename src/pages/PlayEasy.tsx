@@ -40,8 +40,8 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     setBusy(profile);
     setMsg(null);
     try {
-      await api.play(profile);
-      setMsg({ tone: "ok", text: "Abriendo el juego… La ventana tarda unos segundos en aparecer." });
+      const r = await api.play(profile);
+      setMsg({ tone: "ok", text: `Abriendo el juego… La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
       refresh();
     } catch (e) {
       setMsg({ tone: "error", text: errText(e) });

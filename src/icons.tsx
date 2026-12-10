@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   graficos: "M3.5 6.5h17v11h-17zM8 21h8M12 17.5V21M7 13.5l3-3 2.5 2.5L17 8.5",
   controles: "M7 9h10a4 4 0 0 1 4 4v1.5a2.5 2.5 0 0 1-4.6 1.4L15 14H9l-1.4 1.9A2.5 2.5 0 0 1 3 14.5V13a4 4 0 0 1 4-4zM8 11.5v3M6.5 13h3M15.5 12.5h.1M17.5 14h.1",
   mods: "M10 3.5h4v3a1.5 1.5 0 0 0 3 0v-1h3.5V10h-1a1.5 1.5 0 0 0 0 3h1v5.5H15v-1a1.5 1.5 0 0 0-3 0v1H3.5V13h1a1.5 1.5 0 0 0 0-3h-1V5.5H10z",
+  traer: "M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v4.5h16V15",
   partidas: "M5 3.5h11l3 3v14H5zM8 3.5v5h7v-5M8 20.5v-6h8v6",
   rendimiento: "M4 19.5h16M6.5 16V11M10.5 16V7M14.5 16v-5M18.5 16V5",
   diagnostico: "M3 12h4l2.5-6 4 12 2.5-6H21",

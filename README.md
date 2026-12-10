@@ -14,6 +14,10 @@ LarpCity ejecuta en Windows la versión de Xbox Series de un juego. Ocaso lo man
   - [Darner](https://github.com/tyr0nsur/Darner): un solo `darner.exe`. Ocaso lo instala en su propia carpeta, lo abre con tu juego y lo mantiene al día.
 
   Toda descarga se comprueba con el SHA-256 que publica GitHub. Puedes tener varios a la vez y quitar uno de la lista nunca borra su carpeta; al actualizar, la versión anterior se guarda como `.bak`.
+- **Traer tu partida.** Desde la Xbox (con [Save Garage](https://github.com/NotHGM/save-garage), que la baja de la nube con tu sesión de la app de Xbox), desde la PS5 (en pruebas, con [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) y una copia descifrada), desde otro port de este PC o desde cualquier carpeta o zip. Ocaso no descifra ni cambia la partida: comprueba que sus dos partes van juntas, guarda antes lo que había y la lee de nuevo al escribirla.
+- **¿Qué port va mejor en tu PC?** El benchmark mide LarpCity, Darner o ReVIctory (con PresentMon) y los ordena.
+- **Modo portátil.** Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C.
+- **Discord.** Muestra a qué port juegas y, si quieres, deja que tus amigos se unan a tu co-op desde Discord (necesita un ID de aplicación de Discord; en pruebas).
 - **Co-op guiado.** Dos caminos, «monto la partida» y «me uno», con pasos que se marcan solos. La partida del co-op puede salir de tu historia o de tu sandbox.
 - **Ayuda con arreglos en un clic.** «Me va lento», «se ve borroso», «no encuentra el juego», «mi amigo no se puede unir»... cada problema explicado y, si se puede, con un botón que lo arregla.
 - **Se actualiza sola** desde las releases de este repositorio, con instaladores firmados.

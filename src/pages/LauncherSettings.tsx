@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errText, Overview } from "../api";
+import { api, DiscordConfig, DiscordState, errText, Overview, PowerStatus } from "../api";
 import { Button, Field, Notice, PageHead, Readout, Segmented, Select, Toggle } from "../ui";
 import { ConsoleSetupSection } from "./ConsoleSetup";
 import { SelfUpdate } from "../selfupdate";
@@ -81,6 +82,9 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
         </div>
       </section>
 
+      <LaptopSection on={cfg.laptop_mode} refresh={refresh} />
+      <DiscordSection />
+
       {ov.console_mode ? null : <ConsoleSetupSection running={!!ov.running_pid} />}
 
       <section className="group" aria-labelledby="ls-shortcut">
@@ -89,5 +93,56 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
         <div className="row"><Button onClick={shortcut} busy={busy}>crear acceso directo</Button></div>
       </section>
     </div>
+  );
+}
+
+function LaptopSection({ on, refresh }: { on: boolean; refresh: () => void }) {
+  const [st, setSt] = useState<PowerStatus | null>(null);
+  useEffect(() => { api.powerStatus().then(setSt).catch(() => setSt(null)); }, [on]);
+  return (
+    <section className="group" aria-labelledby="ls-laptop">
+      <h2 id="ls-laptop">portátil</h2>
+      <p className="group__line">Con batería, el juego arranca con el perfil rendimiento y en Series S. Al jugar con el cargador vuelve tu configuración, y si la gráfica pasa de 87 °C Ocaso te avisa.</p>
+      <div className="stack">
+        <Toggle id="ls-laptop-on" label="modo portátil" checked={on !== false} onChange={(v) => api.setConfig({ laptop_mode: v }).then(refresh)} />
+        {st ? (
+          <p className="muted">
+            {st.battery ? (st.on_battery ? `Ahora vas con batería${st.percent != null ? ` (${st.percent} %)` : ""}.` : `Ahora estás con el cargador${st.percent != null ? ` (${st.percent} %)` : ""}.`) : "Este PC no tiene batería: el modo portátil no hará nada."}
+            {st.gpu_temp != null ? ` Gráfica a ${Math.round(st.gpu_temp)} °C.` : ""}
+            {st.saved ? " Tu configuración de gráficos está guardada aparte hasta que juegues con el cargador." : ""}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function DiscordSection() {
+  const [st, setSt] = useState<DiscordState | null>(null);
+  const [id, setId] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => api.discordState().then((s) => { setSt(s); setId((cur) => cur || s.config.app_id); }).catch(() => undefined);
+  useEffect(() => { load(); const t = window.setInterval(load, 4000); return () => window.clearInterval(t); }, []);
+  if (!st) return null;
+  const save = (patch: Partial<DiscordConfig>) => api.discordSet({ ...st.config, ...patch }).then(() => { setErr(null); load(); }).catch((e) => setErr(errText(e)));
+  return (
+    <section className="group" aria-labelledby="ls-discord">
+      <h2 id="ls-discord">Discord</h2>
+      <p className="group__line">Tus amigos ven en Discord a qué port juegas y desde cuándo. Ocaso habla solo con la app de Discord de este PC.</p>
+      {err ? <Notice tone="error">{err}</Notice> : null}
+      <div className="stack">
+        <Toggle id="ls-discord-on" label="mostrar en Discord a qué juego" checked={st.config.enabled} onChange={(v) => save({ enabled: v })} />
+        <Field label="ID de aplicación de Discord" htmlFor="ls-discord-id" hint="En discord.com/developers, «New Application» con el nombre que quieras que salga (por ejemplo Ocaso) y copia su Application ID.">
+          <div className="row">
+            <input id="ls-discord-id" className="input" inputMode="numeric" value={id} maxLength={24} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} />
+            <Button onClick={() => save({ app_id: id })} disabled={id === st.config.app_id}>guardar</Button>
+            <Button kind="quiet" onClick={() => openUrl("https://discord.com/developers/applications")}>abrir Discord Developers</Button>
+          </div>
+        </Field>
+        <Toggle id="ls-discord-join" label="dejar que mis amigos se unan a mi co-op desde Discord" checked={st.config.allow_join} onChange={(v) => save({ allow_join: v })} />
+        <p className="muted">Si lo activas y eres el anfitrión, Discord da tu invitación (tu dirección y la clave de la partida) solo a quien pulse «Unirse». A tu amigo le tiene que funcionar Ocaso abierto con Discord. En pruebas.</p>
+        {st.config.enabled && st.status ? <p className="muted">Estado: {st.status}.</p> : null}
+      </div>
+    </section>
   );
 }

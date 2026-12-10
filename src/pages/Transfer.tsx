@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { api, errText, FoundSave, Overview, SaveScan, TransferState } from "../api";
+import { Button, Notice, PageHead, Skeleton } from "../ui";
+
+// "Traer mi partida": from an Xbox (Save Garage downloads the cloud save), a PS5 (gta6-ps5-to-victory
+// converts a decrypted save), another port on this PC, or any folder or zip. Ocaso reads the save,
+// checks its two parts belong together, zips what the destination has, writes, reads it back.
+
+type From = "xbox" | "ps5" | "port" | "file";
+type Msg = { tone: "ok" | "error" | "info" | "warn"; text: string } | null;
+
+const SLOTS = [...Array.from({ length: 15 }, (_, i) => ({ id: `SARC${String(i).padStart(4, "0")}`, label: `Ranura ${i + 1}` })), { id: "SARC0015", label: "Autoguardado" }];
+const when = (s: number) => (s ? new Date(s * 1000).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" }) : "");
+
+export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void }) {
+  const running = !!ov.running_pid;
+  const [st, setSt] = useState<TransferState | null>(null);
+  const [from, setFrom] = useState<From | null>(null);
+  const [source, setSource] = useState<string | null>(null);
+  const [scan, setScan] = useState<SaveScan | null>(null);
+  const [target, setTarget] = useState<string>("");
+  const [current, setCurrent] = useState<FoundSave[]>([]);
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [stage, setStage] = useState<string | null>(null);
+  const [moveFrom, setMoveFrom] = useState("");
+
+  const load = () => api.transferState().then((s) => {
+    setSt(s);
+    setTarget((t) => t || s.places.find((p) => p.writable && p.id.startsWith(`larp:${ov.config.active_port}:main`))?.id || s.places.find((p) => p.writable)?.id || "");
+  }).catch((e) => setMsg({ tone: "error", text: errText(e) }));
+  useEffect(() => {
+    load();
+    const un = listen<[number, number, string]>("transfer-progress", (e) => setStage(e.payload[2])).catch(() => () => undefined);
+    return () => { un.then((f) => f()); };
+  }, []);
+  useEffect(() => { if (target) api.transferPlaceSaves(target).then(setCurrent).catch(() => setCurrent([])); }, [target, busy]);
+
+  const run = async (key: string, f: () => Promise<unknown>) => {
+    setBusy(key);
+    setMsg(null);
+    try { await f(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); } finally { setBusy(null); setStage(null); }
+  };
+
+  const read = (src: string) => run("scan", async () => {
+    const s = await api.transferScan(src);
+    setSource(src);
+    setScan(s);
+    const free = SLOTS.map((x) => x.id);
+    const next: Record<string, string> = {};
+    s.saves.filter((c) => c.ok && (c.story || c.name.startsWith("sin-nombre"))).forEach((c) => {
+      next[c.id] = c.story ? c.name : free.find((f) => !Object.values(next).includes(f) && !s.saves.some((o) => o.name === f)) ?? "";
+    });
+    setPicks(next);
+    if (!s.saves.length) setMsg({ tone: "warn", text: "No he encontrado partidas del juego ahí." + (s.warnings.length ? ` ${s.warnings.join(". ")}.` : "") });
+  });
+
+  const pickFolder = async () => {
+    const dir = await open({ directory: true, title: "Carpeta con tu partida" });
+    if (typeof dir === "string") read(dir);
+  };
+  const pickZip = async () => {
+    const f = await open({ multiple: false, directory: false, title: "Zip con tu partida", filters: [{ name: "Zip", extensions: ["zip"] }] });
+    if (typeof f === "string") read(f);
+  };
+  const ps5 = async () => {
+    const f = await open({ multiple: false, directory: false, title: "Tu partida de PS5 descifrada (PPSA38500_saves_dec.zip)", filters: [{ name: "Zip", extensions: ["zip"] }] });
+    if (typeof f !== "string") return;
+    await run("ps5", async () => {
+      const zip = await api.transferPs5(f);
+      const s = await api.transferScan(zip);
+      setSource(zip);
+      setScan(s);
+      const next: Record<string, string> = {};
+      s.saves.filter((c) => c.ok && c.story).forEach((c) => { next[c.id] = c.name; });
+      setPicks(next);
+      setMsg({ tone: "ok", text: `Convertida: ${s.saves.filter((c) => c.story).length} partidas de PS5 listas para traer.` });
+    });
+  };
+
+  const chosen = Object.entries(picks).filter(([, to]) => to);
+  const dup = useMemo(() => { const t = chosen.map(([, to]) => to); return t.length !== new Set(t).size; }, [picks]);
+  const doImport = () => run("import", async () => {
+    const text = await api.transferImport(source!, target, chosen.map(([id, to]) => ({ id, to })));
+    setMsg({ tone: "ok", text: `${text} Abre el juego y carga la partida para comprobarla.` });
+    load();
+    refresh();
+  });
+
+  const places = st?.places ?? [];
+  const writable = places.filter((p) => p.writable);
+  const labelOf = (id: string) => places.find((p) => p.id === id || p.id.replace(/:/g, "-") === id)?.label ?? id;
+  const sourceCards: { id: From; title: string; line: string }[] = [
+    { id: "xbox", title: "Xbox Series", line: "Desde tu partida en la nube de Xbox." },
+    { id: "ps5", title: "PS5", line: "Desde una copia descifrada de tu partida. En pruebas." },
+    { id: "port", title: "Otro port de este PC", line: "LarpCity, Darner, ReVIctory, VIctory o Mandy." },
+    { id: "file", title: "Una carpeta o un zip", line: "Una copia que ya tengas." },
+  ];
+
+  return (
+    <div className="page">
+      <PageHead title="traer partida" line="Sigue en el PC por donde ibas en la consola o en otro port. Ocaso no cambia nada de la partida: la copia tal cual y guarda antes lo que tengas." />
+      {running ? <Notice tone="warn">Cierra el juego para traer partidas.</Notice> : null}
+      {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+
+      <section className="stack" aria-labelledby="from-h">
+        <h2 id="from-h">¿de dónde viene?</h2>
+        <div className="choice choice--4" role="radiogroup" aria-label="De dónde viene la partida">
+          {sourceCards.map((c) => (
+            <button key={c.id} type="button" role="radio" aria-checked={from === c.id} className={"card" + (from === c.id ? " card--active card--sun" : "")} onClick={() => { setFrom(c.id); setScan(null); setSource(null); setMsg(null); }}>
+              <span className="card__title">{c.title}</span>
+              <span className="card__line">{c.line}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {from === "xbox" ? (
+        <section className="group" aria-labelledby="xbox-h">
+          <h2 id="xbox-h">desde la Xbox</h2>
+          <ol className="steps">
+            <li><span>En la Xbox, <strong>guarda, cierra el juego</strong> y espera un par de minutos encendida, para que la partida suba a la nube.</span></li>
+            <li><span>Instala <strong>Save Garage</strong>, un programa libre que descarga tu partida de la nube con la app de Xbox de este PC. Ocaso no ve tu cuenta.<span className="row" style={{ marginTop: 8 }}><Button onClick={() => openUrl("https://github.com/NotHGM/save-garage/releases/latest")}>descargar Save Garage</Button></span></span></li>
+            <li><span>En Save Garage elige <strong>Xbox Series X|S</strong>, inicia sesión en la app de Xbox con tu cuenta y pulsa <strong>Download saves</strong>. No uses «Send to Xbox»: eso cambia tu partida de la consola.</span></li>
+            <li><span>Vuelve aquí y pulsa buscar.
+              <span className="row" style={{ marginTop: 8 }}>
+                <Button kind="primary" onClick={() => run("find", async () => { await load(); const d = (await api.transferState()).xbox_downloads; if (d[0]) await read(d[0]); else setMsg({ tone: "warn", text: "Aún no encuentro ninguna descarga de Save Garage. Si la guardaste en otro sitio, elige su carpeta." }); })} busy={busy === "find" || busy === "scan"}>buscar mi descarga</Button>
+                <Button kind="quiet" onClick={pickFolder}>elegir su carpeta</Button>
+              </span>
+            </span></li>
+          </ol>
+        </section>
+      ) : null}
+
+      {from === "ps5" ? (
+        <section className="group" aria-labelledby="ps5-h">
+          <h2 id="ps5-h">desde la PS5</h2>
+          <Notice tone="info">En pruebas. La conversión la hace gta6-ps5-to-victory, que dice haberla probado con partidas reales. Ocaso lo descarga de su GitHub y comprueba el archivo.</Notice>
+          <ol className="steps">
+            <li><span>Consigue tu partida <strong>descifrada</strong>, el archivo <code>PPSA38500_saves_dec.zip</code>:
+              <ul className="plain" style={{ marginTop: 6 }}>
+                <li>Con una PS5 con jailbreak: Garlic Save Manager, pestaña BROWSE, Grand Theft Auto VI, ⋮, <strong>Export All Decrypted</strong>.</li>
+                <li>Sin jailbreak: descífrala en garlicsaves.com, como explica la guía del conversor.</li>
+              </ul>
+              <span className="row" style={{ marginTop: 8 }}><Button kind="quiet" onClick={() => openUrl("https://github.com/Noamb15/gta6-ps5-to-victory#get-your-decrypted-ps5-save")}>ver la guía</Button></span>
+            </span></li>
+            <li><span>Elígela aquí. «Export All Saves» no vale: sale cifrada y no se puede leer.
+              <span className="row" style={{ marginTop: 8 }}><Button kind="primary" onClick={ps5} busy={busy === "ps5"} disabled={busy !== null}>elegir mi partida de PS5</Button></span>
+              {busy === "ps5" && stage ? <span className="muted">{stage}…</span> : null}
+            </span></li>
+          </ol>
+        </section>
+      ) : null}
+
+      {from === "port" ? (
+        <section className="group" aria-labelledby="port-h">
+          <h2 id="port-h">desde otro port</h2>
+          {!st ? <Skeleton rows={2} /> : places.filter((p) => p.stories > 0).length === 0 ? <p className="muted">No he encontrado partidas en otros ports de este PC.</p> : (
+            <ul className="plain">
+              {places.filter((p) => p.stories > 0).map((p) => (
+                <li key={p.id} className="row">
+                  <span><strong>{p.label}</strong>, {p.stories} {p.stories === 1 ? "partida" : "partidas"}</span>
+                  <Button kind="quiet" onClick={() => read(`place:${p.id}`)} busy={busy === "scan" && source === `place:${p.id}`}>elegir partidas</Button>
+                  <Button kind="quiet" onClick={() => setMoveFrom(p.id)}>pasarlo todo</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {moveFrom ? (
+            <div className="stack">
+              <p>Pasar <strong>todo</strong> de {labelOf(moveFrom)} (partidas, perfil y ajustes guardados del juego) a:</p>
+              <div className="row">
+                {writable.filter((p) => p.id !== moveFrom).map((p) => (
+                  <Button key={p.id} onClick={() => run("move", async () => { setMsg({ tone: "ok", text: await api.transferMoveAll(moveFrom, p.id) }); setMoveFrom(""); load(); })} busy={busy === "move"} disabled={running || busy !== null}>{p.label}</Button>
+                ))}
+                <Button kind="quiet" onClick={() => setMoveFrom("")}>cancelar</Button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {from === "file" ? (
+        <section className="group" aria-labelledby="file-h">
+          <h2 id="file-h">desde una copia</h2>
+          <p className="group__line">Vale cualquier copia: la carpeta de partidas de otro PC, un zip de «EXPORT SAVE», una descarga de la nube o archivos «Save Game Data» y «Save Game Header».</p>
+          <div className="row"><Button onClick={pickFolder} busy={busy === "scan"}>elegir carpeta</Button><Button onClick={pickZip}>elegir zip</Button></div>
+        </section>
+      ) : null}
+
+      {scan && scan.saves.length ? (
+        <section className="group" aria-labelledby="pick-h">
+          <h2 id="pick-h">elige qué traer y dónde</h2>
+          <div className="row">
+            <label className="field__label" htmlFor="tr-target">Llevar a</label>
+            <select id="tr-target" className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
+              {writable.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+          <ul className="plain">
+            {scan.saves.filter((c) => c.story || c.name.startsWith("sin-nombre")).map((c) => {
+              const to = picks[c.id] ?? "";
+              const there = current.find((x) => x.name === to);
+              return (
+                <li key={c.id} className="check" style={{ gridTemplateColumns: "auto 1fr auto" }}>
+                  <input type="checkbox" aria-label={`Traer ${c.title || c.label}`} checked={!!to} disabled={!c.ok} onChange={(e) => setPicks((p) => ({ ...p, [c.id]: e.target.checked ? (c.story ? c.name : "SARC0000") : "" }))} />
+                  <div className="check__body">
+                    <h3 className="check__title">{c.title || c.label}</h3>
+                    <p>{c.label}{c.saved ? `, ${when(c.saved)}` : ""}. {c.kind}.</p>
+                    {!c.ok ? <p className="muted">No se puede traer: {c.problems.join("; ")}.</p> : to && there ? <p className="muted">Sustituye a «{there.title || there.label}» (queda guardada en una copia).</p> : null}
+                  </div>
+                  <select className="select" aria-label="Ranura de destino" value={to} disabled={!c.ok || !to} onChange={(e) => setPicks((p) => ({ ...p, [c.id]: e.target.value }))}>
+                    {SLOTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+          {dup ? <Notice tone="warn">Dos partidas van a la misma ranura: cambia una.</Notice> : null}
+          {scan.warnings.length ? <p className="muted">{scan.warnings.join(". ")}.</p> : null}
+          <div className="row">
+            <Button kind="primary" big onClick={doImport} busy={busy === "import"} disabled={running || busy !== null || !chosen.length || dup || !target}>
+              traer {chosen.length} {chosen.length === 1 ? "partida" : "partidas"}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {st && st.backups.length ? (
+        <section className="group" aria-labelledby="bk-h">
+          <h2 id="bk-h">si algo no va bien</h2>
+          <p className="group__line">Antes de cada cambio Ocaso guarda lo que había. Volver a una copia también guarda antes lo de ahora.</p>
+          <ul className="plain">
+            {st.backups.slice(0, 8).map((b) => (
+              <li key={b.place + b.file} className="row">
+                <span><strong>{labelOf(b.place)}</strong>: {b.file.replace(/\.zip$/, "")}</span>
+                <Button kind="quiet" onClick={() => { if (window.confirm(`¿Dejar ${labelOf(b.place)} como estaba en esa copia?`)) run("restore", async () => { setMsg({ tone: "ok", text: await api.transferRestore(b.place, b.file) }); load(); }); }} disabled={running || busy !== null}>volver a esta</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

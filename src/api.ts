@@ -15,7 +15,7 @@ export interface CacheImportPreview {
   has_pipelines: boolean; shader_files_here: number; refused: string | null;
 }
 export interface BenchResult {
-  file: string; label: string; mode: string; created: string; seconds: number; frames_source: string; frames_note: string; frames: number;
+  file: string; label: string; mode: string; created: string; port?: string; seconds: number; frames_source: string; frames_note: string; frames: number;
   avg_fps: number | null; low1_fps: number | null; low01_fps: number | null; ft_p50: number | null; ft_p95: number | null; ft_p99: number | null; ft_max: number | null;
   ram_used_avg_mb: number | null; ram_used_max_mb: number | null; game_ram_max_mb: number | null; vram_avg_mb: number | null; vram_max_mb: number | null;
   gpu_util_avg: number | null; gpu_temp_avg: number | null; gpu_temp_max: number | null; gpu_power_avg: number | null; cpu_temp_avg: number | null; cpu_temp_max: number | null;
@@ -46,20 +46,29 @@ export interface LauncherConfig {
   active_port: string;
   mode: "facil" | "experto";
   onboarded: boolean;
+  laptop_mode: boolean;
 }
+
+export interface PowerStatus { battery: boolean; on_battery: boolean; percent: number | null; gpu_temp: number | null; laptop_mode: boolean; saved: boolean }
+export interface DiscordConfig { enabled: boolean; app_id: string; allow_join: boolean }
+export interface DiscordState { config: DiscordConfig; status: string }
 
 export interface Port { id: string; kind: string; name: string; root: string; added: string; version: string; game_dir: string }
 export interface PortView extends Port { active: boolean; ok: boolean; error: string; installed: string; game_ok: boolean; managed: boolean; scripted: boolean }
 export interface PortKind { kind: string; name: string; repo: string; about: string; best_for: string; warn: string; how: "install" | "update"; asset: string; managed: boolean }
 export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string }
 export interface FoundPort { kind: string; path: string }
+export interface SavePlace { id: string; label: string; title_dir: string; exists: boolean; stories: number; writable: boolean }
+export interface FoundSave { id: string; name: string; label: string; story: boolean; kind: string; location: string; title: string; saved: number; ok: boolean; problems: string[] }
+export interface SaveScan { source: string; saves: FoundSave[]; warnings: string[] }
+export interface TransferState { places: SavePlace[]; backups: { place: string; file: string; size: number }[]; xbox_downloads: string[] }
 export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
 export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[] }
 export interface SessionRecord {
   profile: ProfileKey; console: string; started: string; minutes: number; exit_code: number | null;
-  avg_fps: number; low_fps: number; peak_vram: number | null; warnings: number; errors: number;
+  avg_fps: number; low_fps: number; peak_vram: number | null; warnings: number; errors: number; gpu_temp_max?: number | null;
 }
 
 export interface Overview {
@@ -117,7 +126,10 @@ export const api = {
   overview: () => invoke<Overview>("overview"),
   setConfig: (patch: Partial<LauncherConfig>) => invoke<LauncherConfig>("set_config", { patch }),
   launchPlan: (profile: ProfileKey) => invoke<LaunchPlan>("launch_plan", { profile }),
-  play: (profile: ProfileKey) => invoke<{ pid: number; backup: string | null; mods: string[] }>("play", { profile }),
+  play: (profile: ProfileKey) => invoke<{ pid: number; backup: string | null; mods: string[]; power: string | null }>("play", { profile }),
+  powerStatus: () => invoke<PowerStatus>("power_status"),
+  discordState: () => invoke<DiscordState>("discord_state"),
+  discordSet: (config: DiscordConfig) => invoke<DiscordState>("discord_set", { config }),
   sessions: () => invoke<SessionRecord[]>("sessions"),
   getSettings: (profile: ProfileKey) => invoke<IniOption[]>("get_settings", { profile }),
   setSettings: (profile: ProfileKey, changes: Record<string, string>) => invoke<number>("set_settings", { profile, changes }),
@@ -179,6 +191,13 @@ export const api = {
   portsUpdate: (id: string) => invoke<string>("ports_update", { id }),
   portsOpen: (id: string) => invoke<string>("ports_open", { id }),
   portsGameDir: (id: string, dir?: string) => invoke<string>("ports_game_dir", { id, dir: dir ?? null }),
+  transferState: () => invoke<TransferState>("transfer_state"),
+  transferScan: (source: string) => invoke<SaveScan>("transfer_scan", { source }),
+  transferPlaceSaves: (place: string) => invoke<FoundSave[]>("transfer_place_saves", { place }),
+  transferImport: (source: string, place: string, picks: { id: string; to: string }[]) => invoke<string>("transfer_import", { source, place, picks }),
+  transferMoveAll: (from: string, to: string) => invoke<string>("transfer_move_all", { from, to }),
+  transferRestore: (place: string, file: string) => invoke<string>("transfer_restore", { place, file }),
+  transferPs5: (path: string) => invoke<string>("transfer_ps5", { path }),
   portsLatest: () => invoke<UpdateInfo>("ports_latest"),
   portsInstall: (kind: string, parent: string) => invoke<PortsState>("ports_install", { kind, parent }),
   gameFind: () => invoke<string[]>("game_find"),

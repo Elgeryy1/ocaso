@@ -67,6 +67,12 @@ pub struct LauncherConfig {
     pub mode: String,
     /// The first-run assistant has been completed (or skipped).
     pub onboarded: bool,
+    /// On battery, play with the "rendimiento" preset and Series S (see power.rs).
+    pub laptop_mode: bool,
+    /// Per profile, the player's own values while the preset is in for the battery.
+    pub laptop_saved: std::collections::HashMap<String, std::collections::HashMap<String, String>>,
+    /// Discord: show what you play, and let friends join your co-op game from there.
+    pub discord: crate::discord::DiscordConfig,
 }
 
 impl Default for LauncherConfig {
@@ -86,6 +92,9 @@ impl Default for LauncherConfig {
             active_port: String::new(),
             mode: "facil".into(),
             onboarded: false,
+            laptop_mode: true,
+            laptop_saved: Default::default(),
+            discord: Default::default(),
         }
     }
 }

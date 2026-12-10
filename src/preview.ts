@@ -38,7 +38,7 @@ const controls: [string, string][] = [
   ["handbrake", "SPACE"], ["horn", "E"], ["radio_wheel", "Q"], ["headlights", "H"], ["menu", "ESC"], ["view", "V"], ["dpad_up", "UP, T"], ["lmb_melee", "1"],
 ];
 const overview = {
-  config: { larp_root: "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", console: "s", hdr: false, intro: false, backup_before_launch: true, keep_auto_backups: 10, shortcut_offered: false, input: "auto", prompts: "auto", coop: { role: "host", name: "Jugador", host: "", port: 27960, token: "3f9a1c07b2e4d865", upnp: true }, ports: [] as unknown[], active_port: "larpcity-1", mode: (new URLSearchParams(location.search).get("modo") ?? "facil"), onboarded: !new URLSearchParams(location.search).has("asistente") },
+  config: { larp_root: "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", console: "s", hdr: false, intro: false, backup_before_launch: true, keep_auto_backups: 10, shortcut_offered: false, input: "auto", prompts: "auto", coop: { role: "host", name: "Jugador", host: "", port: 27960, token: "3f9a1c07b2e4d865", upnp: true }, ports: [] as unknown[], active_port: "larpcity-1", mode: (new URLSearchParams(location.search).get("modo") ?? "facil"), onboarded: !new URLSearchParams(location.search).has("asistente"), laptop_mode: true },
   root_ok: true, root_error: "", build_line: "LarpCity v1.3.0 - Windows NVIDIA (FULL)", version: "v1.3.0", game_dir: "D:\\Juegos\\juego-xbox",
   running_pid: null, session: null, sandbox_ready: false, coop_ready: false, lan_ip: "192.168.1.40", console_mode: new URLSearchParams(location.search).has("consola"), main_settings: true, last_session: null,
 };
@@ -86,6 +86,21 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   ports_activate: (a) => { portsState.ports.forEach((p) => (p.active = p.id === a.id)); portsState.active = String(a.id); return portsState; },
   ports_detect: () => [],
   ports_catalog: () => catalog,
+  transfer_state: () => ({ places: [
+    { id: "larp:larpcity-1:main", label: "LarpCity 1.3, historia", title_dir: "", exists: true, stories: 7, writable: true },
+    { id: "larp:larpcity-1:sandbox", label: "LarpCity 1.3, sandbox", title_dir: "", exists: true, stories: 2, writable: true },
+    { id: "darner", label: "Darner", title_dir: "", exists: true, stories: 3, writable: true },
+  ], backups: [{ place: "larp-larpcity-1-main", file: "20261210-221500-antes-de-traer.zip", size: 812000 }], xbox_downloads: ["C:\\Users\\jugador\\AppData\\Local\\SaveGarage\\xbox-cloud\\downloads\\2026-12-10"] }),
+  transfer_scan: () => ({ source: "x", warnings: [], saves: [
+    { id: "a1", name: "SARC0015", label: "Autoguardado", story: true, kind: "descarga de la nube de Xbox", location: "wgs", title: "(Autoguardado) Capítulo 3", saved: 1781120000, ok: true, problems: [] },
+    { id: "b2", name: "SARC0002", label: "Ranura 3", story: true, kind: "descarga de la nube de Xbox", location: "wgs", title: "Un buen negocio", saved: 1781000000, ok: true, problems: [] },
+    { id: "c3", name: "Player", label: "Tu perfil", story: false, kind: "descarga de la nube de Xbox", location: "wgs", title: "Player", saved: 0, ok: true, problems: [] },
+  ] }),
+  transfer_place_saves: () => [{ id: "z", name: "SARC0015", label: "Autoguardado", story: true, kind: "", location: "", title: "(Autoguardado) Moses", saved: 1781100000, ok: true, problems: [] }],
+  power_status: () => ({ battery: true, on_battery: true, percent: 64, gpu_temp: 71, laptop_mode: true, saved: false }),
+  discord_state: () => ({ config: { enabled: true, app_id: "", allow_join: false }, status: "falta el ID de aplicación" }),
+  discord_set: (a: any) => ({ config: a.config, status: "" }),
+  transfer_import: () => "Traído a LarpCity 1.3, historia: Autoguardado, Ranura 3. Lo que había está guardado en 20261210-221500-antes-de-traer.zip.",
   ports_update: () => "Darner actualizado a v2026.12.10.05. La versión anterior queda como darner.exe.v2026.12.09.02.bak.",
   ports_open: () => "Darner abierto con series-s.cmd (Xbox Series S).",
   ports_game_dir: () => "Se abre el configurador de Darner: elige ahí la carpeta del juego.",

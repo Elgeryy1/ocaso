@@ -42,6 +42,8 @@ pub struct BenchResult {
     pub cpu_temp_max: Option<f64>,
     pub console: String,
     pub profile: String,
+    /// Which port was measured ("LarpCity 1.3", "Darner"…); empty in results from before 2.1.
+    pub port: String,
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -233,6 +235,9 @@ pub struct Request {
     pub seconds: u32,
     pub console: String,
     pub profile: String,
+    pub port: String,
+    /// The game process to measure: larp.exe, darner.exe or victory.exe.
+    pub process: String,
 }
 
 /// Runs in its own thread for `seconds`, then saves the result. The game must already be running.
@@ -258,7 +263,7 @@ fn run_inner(req: &Request, shared: &Shared) -> Res<BenchResult> {
     let csv = std::env::temp_dir().join(format!("ocaso-presentmon-{stamp}.csv"));
     let pm = if req.presentmon.is_file() {
         hidden(&req.presentmon)
-            .args(["--process_name", "larp.exe", "--timed", &req.seconds.to_string(), "--terminate_after_timed", "--stop_existing_session", "--session_name", "Ocaso", "--output_file"])
+            .args(["--process_name", &req.process, "--timed", &req.seconds.to_string(), "--terminate_after_timed", "--stop_existing_session", "--session_name", "Ocaso", "--output_file"])
             .arg(&csv)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
@@ -300,13 +305,13 @@ fn run_inner(req: &Request, shared: &Shared) -> Res<BenchResult> {
     let total = Duration::from_secs(req.seconds as u64);
     while start.elapsed() < total {
         std::thread::sleep(Duration::from_secs(1));
-        if crate::util::larp_running().is_none() {
+        if crate::util::any_port_running().is_none() {
             break;
         }
         sys.refresh_memory();
         ram.push((sys.total_memory() - sys.available_memory()) as f64 / 1048576.0);
         sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-        let gm: u64 = sys.processes().values().filter(|p| p.name().to_string_lossy().eq_ignore_ascii_case("larp.exe")).map(|p| p.memory()).sum();
+        let gm: u64 = sys.processes().values().filter(|p| p.name().to_string_lossy().eq_ignore_ascii_case(&req.process)).map(|p| p.memory()).sum();
         if gm > 0 {
             game_ram.push(gm as f64 / 1048576.0);
         }
@@ -330,6 +335,7 @@ fn run_inner(req: &Request, shared: &Shared) -> Res<BenchResult> {
         seconds: played,
         profile: req.profile.clone(),
         console: req.console.clone(),
+        port: req.port.clone(),
         ..Default::default()
     };
     let mut pm_note = String::new();
@@ -356,10 +362,10 @@ fn run_inner(req: &Request, shared: &Shared) -> Res<BenchResult> {
         } else if errtext.to_ascii_lowercase().contains("access") || errtext.to_ascii_lowercase().contains("permission") || errtext.contains("Performance Log Users") {
             pm_note = "PresentMon no tiene permiso: tu cuenta tiene que estar en el grupo «Performance Log Users» (lo añade la instalación del modo consola).".into();
         } else {
-            pm_note = "PresentMon no registró fotogramas de larp.exe.".into();
+            pm_note = format!("PresentMon no registró fotogramas de {}.", req.process);
         }
     }
-    if r.frames_source.is_empty() {
+    if r.frames_source.is_empty() && req.process == "larp.exe" {
         // larp's own log: per-sample fps and its frame pacing percentiles, only what came after the start.
         let rep = crate::perf::report(&req.paths);
         let fps: Vec<f64> = rep.samples.iter().skip(samples_before).map(|s| s.fps).filter(|x| *x > 0.0).collect();
@@ -380,6 +386,8 @@ fn run_inner(req: &Request, shared: &Shared) -> Res<BenchResult> {
         } else {
             format!("{pm_note} Aproximado con el log de larp.")
         };
+    } else if r.frames_source.is_empty() {
+        r.frames_note = if pm_note.is_empty() { "Sin fotogramas: este port no deja log de fps y PresentMon no está.".into() } else { pm_note.clone() };
     }
     r.ram_used_avg_mb = mean(&ram);
     r.ram_used_max_mb = max(&ram);

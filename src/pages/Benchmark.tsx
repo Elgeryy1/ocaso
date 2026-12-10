@@ -57,13 +57,16 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
 
   const ra = list.find((x) => x.file === a);
   const rb = list.find((x) => x.file === b);
-  const name = (r: BenchResult) => `${r.label || r.mode}, ${r.created}`;
+  const name = (r: BenchResult) => `${r.port ? r.port + ", " : ""}${r.label || r.mode}, ${r.created}`;
+  // The newest result of each port (the list comes newest first), ranked by 1 % lows, then average.
+  const perPort = list.filter((r, i) => r.port && typeof r.avg_fps === "number" && list.findIndex((x) => x.port === r.port) === i)
+    .sort((x, y) => (y.low1_fps ?? 0) - (x.low1_fps ?? 0) || (y.avg_fps ?? 0) - (x.avg_fps ?? 0));
 
   return (
     <section className="group" aria-labelledby="pf-bench">
       <h2 id="pf-bench" tabIndex={-1}>benchmark</h2>
       <p className="group__line">
-        Mide un tramo de juego: FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.
+        Mide un tramo de juego en el port que tengas abierto (LarpCity, Darner o ReVIctory): FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.
         Para comparar, repite el mismo recorrido a la misma hora del juego en sesión normal y en modo consola; en consola, mejor a partir de la segunda partida.
       </p>
       <div className="inline-form">
@@ -73,9 +76,9 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
         <Field label="Duración" htmlFor="bench-secs">
           <Select id="bench-secs" value={seconds} options={["60", "90", "120", "180"]} labels={(v) => `${v} segundos`} onChange={setSeconds} />
         </Field>
-        <Button kind="primary" onClick={start} disabled={!running || !!status?.running} busy={!!status?.running}>grabar benchmark</Button>
+        <Button kind="primary" onClick={start} disabled={!!status?.running} busy={!!status?.running}>grabar benchmark</Button>
       </div>
-      {!running ? <p className="field__hint">Abre el juego y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.</p> : null}
+      {!running ? <p className="field__hint">Abre el juego (o Darner, o ReVIctory) y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.</p> : null}
       {status?.running ? (
         <p className="field__hint">Midiendo «{status.label}»: {status.elapsed} de {status.total} s. Juega el recorrido sin cambiar ajustes.</p>
       ) : null}
@@ -83,6 +86,27 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
       {err ? <Notice tone="error">{err}</Notice> : null}
       {status?.last && !status.running ? (
         <Notice tone="ok">Guardado «{status.last.label}»: {fmtVal(status.last.avg_fps, METRICS[0])} de media, {fmtVal(status.last.low1_fps, METRICS[1])} de 1 % lows.</Notice>
+      ) : null}
+
+      {perPort.length >= 2 ? (
+        <div className="stack">
+          <h3>qué port va mejor en tu PC</h3>
+          <p className="field__hint">El último benchmark de cada port. Para que valga, haz el mismo recorrido en todos con la misma partida (puedes pasarla en «traer partida»).</p>
+          <table className="table">
+            <thead><tr><th scope="col">Port</th><th scope="col" className="num">FPS medios</th><th scope="col" className="num">1 % lows</th><th scope="col" className="num">VRAM máx.</th><th scope="col">Medido</th></tr></thead>
+            <tbody>
+              {perPort.map((r, i) => (
+                <tr key={r.file}>
+                  <th scope="row">{r.port}{i === 0 ? ", el más fluido" : ""}</th>
+                  <td className="num">{fmtVal(r.avg_fps, METRICS[0])}</td>
+                  <td className="num">{fmtVal(r.low1_fps, METRICS[1])}</td>
+                  <td className="num">{fmtVal(r.vram_max_mb, METRICS[8])}</td>
+                  <td>{r.created}, {r.frames_source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
 
       {list.length >= 2 && ra && rb ? (
@@ -135,7 +159,7 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
           <tbody>
             {list.map((r) => (
               <tr key={r.file}>
-                <th scope="row"><span className="action__name">{r.label || "sin nombre"}</span><span className="action__hint">{r.created}, {r.seconds} s{r.frames_note ? `. ${r.frames_note}` : ""}</span></th>
+                <th scope="row"><span className="action__name">{r.port ? `${r.port}: ` : ""}{r.label || "sin nombre"}</span><span className="action__hint">{r.created}, {r.seconds} s{r.frames_note ? `. ${r.frames_note}` : ""}</span></th>
                 <td>{r.mode}</td>
                 <td className="num">{fmtVal(r.avg_fps, METRICS[0])}</td>
                 <td className="num">{fmtVal(r.low1_fps, METRICS[1])}</td>

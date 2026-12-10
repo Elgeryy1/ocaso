@@ -17,6 +17,7 @@ import { Updates } from "./pages/Updates";
 import { LauncherSettings } from "./pages/LauncherSettings";
 import { Ports } from "./pages/Ports";
 import { Help } from "./pages/Help";
+import { Transfer } from "./pages/Transfer";
 import { Wizard } from "./pages/Wizard";
 import { Icon } from "./icons";
 import { UpdateBanner, useSelfUpdate } from "./selfupdate";
@@ -28,6 +29,7 @@ const PAGES: Page[] = [
   { id: "inicio", label: "inicio", console: true },
   { id: "jugar", label: "jugar" },
   { id: "coop", label: "co-op" },
+  { id: "traer", label: "traer partida" },
   { id: "ports", label: "ports" },
   { id: "ayuda", label: "ayuda" },
   { id: "graficos", label: "gráficos", expert: true },
@@ -57,6 +59,7 @@ export default function App() {
   const [ovError, setOvError] = useState<string | null>(null);
   const [powerOpen, setPowerOpen] = useState(false);
   const [wizard, setWizard] = useState(false);
+  const [alert, setAlert] = useState<string | null>(null);
   const consoleMode = !!ov?.console_mode;
   const expert = ov?.config.mode === "experto" || consoleMode;
   const su = useSelfUpdate(!CONSOLE_START);
@@ -79,7 +82,11 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     const un1 = listen("game-started", refresh).catch(() => () => undefined);
     const un2 = listen("game-exited", refresh).catch(() => () => undefined);
+    const un3 = listen<number>("gpu-hot", (e) => setAlert(`Tu gráfica está a ${Math.round(e.payload)} °C. Si el portátil va justo, prueba el perfil rendimiento o un sitio más fresco.`)).catch(() => () => undefined);
+    const un4 = listen<string>("discord-join", () => { setAlert("Un amigo te ha invitado desde Discord: su invitación ya está puesta. Pulsa jugar en co-op."); window.location.hash = "coop"; refresh(); }).catch(() => () => undefined);
     return () => {
+      un3.then((f) => f());
+      un4.then((f) => f());
       window.clearInterval(t);
       window.removeEventListener("hashchange", onHash);
       un1.then((f) => f());
@@ -148,6 +155,7 @@ export default function App() {
 
       <main className="stage" id="contenido">
         {ov ? <UpdateBanner su={su} running={running} /> : null}
+        {alert ? <Notice tone="warn"><span>{alert}</span> <Button kind="quiet" onClick={() => setAlert(null)}>vale</Button></Notice> : null}
         {ovError ? <Notice tone="error">No se pudo leer el estado de Ocaso: {ovError}</Notice> : null}
         {!ov ? (
           <Skeleton rows={6} />
@@ -167,6 +175,7 @@ export default function App() {
             {page === "coop" && (expert ? <Coop ov={ov} refresh={refresh} /> : <CoopEasy ov={ov} refresh={refresh} />)}
             {page === "ports" && <Ports ov={ov} refresh={refresh} />}
             {page === "ayuda" && <Help ov={ov} refresh={refresh} />}
+            {page === "traer" && <Transfer ov={ov} refresh={refresh} />}
             {page === "graficos" && <Graphics running={running} />}
             {page === "controles" && <Controls running={running} />}
             {page === "mods" && <Mods running={running} />}

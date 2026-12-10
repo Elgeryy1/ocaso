@@ -54,6 +54,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
       const parts = [`LarpCity arrancado (proceso ${r.pid}).`];
       if (r.backup) parts.push(`Copia de partidas: ${r.backup}.`);
       if (r.mods.length) parts.push(`Mods cargados: ${r.mods.join(", ")}.`);
+      if (r.power) parts.push(r.power);
       setMsg({ tone: "ok", text: parts.join(" ") });
       refresh();
     } catch (e) {
