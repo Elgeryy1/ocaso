@@ -40,7 +40,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 | 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
 | 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |
 | 🔋 **Modo portátil** | Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C. |
-| 💬 **Discord** | Tus amigos ven a qué juegas. Si quieres, pueden unirse a tu co-op desde Discord (en pruebas). |
+| 💬 **Discord** | Sale «Grand Theft Auto VI» con su logo, el modo y «en Ocaso», y un botón para que tus amigos descarguen Ocaso. Si quieres, pueden unirse a tu co-op desde Discord (en pruebas). |
 | 🛟 **Ayuda que arregla** | «Me va lento», «se ve borroso», «mi amigo no se puede unir»… cada problema explicado y, si se puede, con un botón que lo arregla. |
 | 🕹️ **Modo consola** | Opcional: una cuenta de Windows aparte que arranca directamente en Ocaso, a pantalla completa y con mando. |
 
@@ -52,7 +52,7 @@ Ocaso solo trae proyectos con descargas que se pueden comprobar. Cada archivo se
 
 | Port | Cómo lo lleva Ocaso | Para quién |
 |---|---|---|
-| [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo controla del todo: gráficos, controles, mods, partidas y co-op. | El más usado. Recomendado para casi todos. |
+| [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo configura él mismo, sin `configure.cmd`: busca tu juego y comprueba que esté completo, y prepara el driver de NVIDIA. Después lo controla del todo: gráficos, controles, mods, partidas y co-op. | El más usado. Recomendado para casi todos. |
 | [**Darner**](https://github.com/tyr0nsur/Darner) | Un solo `darner.exe`: lo instala aparte, lo abre con tu juego y lo mantiene al día. Se ajusta desde su propio menú. | Quien quiere probar una alternativa. |
 | [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Lo instala aparte y lo abre con tu juego. Se ajusta desde su propio menú. | Sobre todo gráficas AMD. |
 

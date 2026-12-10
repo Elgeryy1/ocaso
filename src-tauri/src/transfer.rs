@@ -920,6 +920,16 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "scans OCASO_SCAN, read-only"]
+    fn scan_folder() {
+        let s = scan(Path::new(&std::env::var("OCASO_SCAN").unwrap())).unwrap();
+        for c in &s.saves {
+            println!("{} | {} | {} | {} | ok={} {:?}", c.name, c.label, c.info.title, c.kind, c.info.ok, c.info.problems);
+        }
+        println!("avisos: {:?}", s.warnings);
+    }
+
+    #[test]
     fn fnv_matches_real_folders() {
         // Folder names seen on a real LarpCity install.
         assert_eq!(container_folder("SARC0000"), "SARC0000~f3a9b4e1a0576c96");

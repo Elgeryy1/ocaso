@@ -110,6 +110,8 @@ pub struct PortView {
     pub managed: bool,
     /// An older Darner package started with its own series-s.cmd / series-x.cmd and configure.cmd.
     pub scripted: bool,
+    /// A LarpCity that does not know where the game is yet: Ocaso's setup finishes it.
+    pub needs_setup: bool,
 }
 
 /// The program a port starts, for the ones Ocaso does not manage.
@@ -148,7 +150,7 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
         .map(|p| {
             let managed = p.kind == "larpcity";
             let scripted = p.kind == "darner" && is_darner_package(Path::new(&p.root));
-            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted };
+            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted, needs_setup: false };
             if managed {
                 match Paths::new(&p.root) {
                     Ok(paths) => {
@@ -156,6 +158,7 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
                         let (line, _) = crate::system::build_info(&paths);
                         v.installed = crate::system::version_of(&line);
                     }
+                    Err(_) if exe_of(p).is_file() => v.error = "falta configurarlo: decirle dónde está el juego".into(),
                     Err(e) => v.error = e,
                 }
             } else if exe_of(p).is_file() {
@@ -167,6 +170,7 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
                 v.port.game_dir = d.to_string_lossy().into_owned();
                 v.game_ok = d.join(TITLE_EXE).is_file();
             }
+            v.needs_setup = managed && exe_of(p).is_file() && !v.game_ok;
             v
         })
         .collect()
@@ -236,7 +240,8 @@ fn add_found(cfg: &mut LauncherConfig, kind: &str, root: &Path, name: Option<Str
         game_dir,
     };
     cfg.ports.push(port.clone());
-    if cfg.active_port.is_empty() && kind == "larpcity" {
+    // A LarpCity without game-dir.txt yet is listed but not picked: Ocaso's setup does that.
+    if cfg.active_port.is_empty() && kind == "larpcity" && is_larp_root(root) {
         activate(cfg, &port.id)?;
     }
     Ok(port)
@@ -411,22 +416,9 @@ pub fn find_game() -> Vec<String> {
     found.into_iter().map(|f| f.to_string_lossy().into_owned()).collect()
 }
 
-/// Writes game-dir.txt the way LarpCity's configure.ps1 does (UTF-8 with BOM), after a backup.
+/// Writes game-dir.txt the way LarpCity's configure.ps1 does, after checking the folder (setup.rs).
 pub fn set_game_dir(paths: &Paths, dir: &str) -> Res<String> {
-    let dir = PathBuf::from(dir.trim().trim_matches('"'));
-    if !dir.join(TITLE_EXE).is_file() {
-        return Err(format!("en {} no está {TITLE_EXE}: elige la carpeta del juego que lo contiene", dir.display()));
-    }
-    let dir = fs::canonicalize(&dir).map(|d| {
-        let s = d.to_string_lossy().into_owned();
-        PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s).to_string())
-    }).unwrap_or(dir);
-    let file = paths.root.join("game-dir.txt");
-    crate::util::backup_file(paths, &file, "game-dir")?;
-    let mut bytes = vec![0xEF, 0xBB, 0xBF];
-    bytes.extend_from_slice(format!("{}\r\n", dir.display()).as_bytes());
-    fs::write(&file, bytes).map_err(err("escribir game-dir.txt"))?;
-    Ok(dir.to_string_lossy().into_owned())
+    crate::setup::write_game_dir(&paths.root, dir)
 }
 
 // ---------- the catalogue: what each port has published, read live from GitHub ----------

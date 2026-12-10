@@ -11,6 +11,7 @@ mod power;
 mod ports;
 mod transfer;
 mod saves;
+mod setup;
 mod system;
 mod update;
 mod util;
@@ -743,8 +744,9 @@ async fn zip_logs(state: State<'_, AppState>) -> Res<String> {
 }
 
 #[tauri::command]
-fn nv_profile(state: State<AppState>) -> Res<()> {
-    system::nv_profile(&paths(&state)?)
+async fn nv_profile(state: State<'_, AppState>) -> Res<()> {
+    let p = paths(&state)?;
+    blocking(move || system::nv_profile(&p)).await
 }
 
 #[tauri::command]
@@ -817,10 +819,13 @@ struct PortsState {
     ports: Vec<ports::PortView>,
     kinds: Vec<ports::PortKind>,
     active: String,
+    /// After an install: the new port's id, and what Ocaso already set up in it.
+    installed: String,
+    carried: Vec<String>,
 }
 
 fn ports_state(cfg: &LauncherConfig) -> PortsState {
-    PortsState { ports: ports::view(cfg), kinds: ports::KINDS.to_vec(), active: cfg.active_port.clone() }
+    PortsState { ports: ports::view(cfg), kinds: ports::KINDS.to_vec(), active: cfg.active_port.clone(), installed: String::new(), carried: vec![] }
 }
 
 #[tauri::command]
@@ -882,11 +887,25 @@ async fn ports_install(app: tauri::AppHandle, state: State<'_, AppState>, kind: 
     };
     if kind == "larpcity" {
         let root = blocking(move || update::install_fresh(std::path::Path::new(&parent), progress)).await?;
+        // The package comes without game-dir.txt: Ocaso does configure.cmd's job. With a LarpCity
+        // already set up, the new one uses the same game and the player's controls; otherwise the
+        // app asks where the game is (larp_setup) and picks it then.
+        let cfg = state.cfg.lock().unwrap().clone();
+        let root2 = root.clone();
+        let carried = blocking(move || Ok(setup::carry_over(&cfg, &root2))).await?;
         let r = root.to_string_lossy().into_owned();
-        return ports_change(&state, |c| {
+        let mut id = String::new();
+        let mut st = ports_change(&state, |c| {
             let p = ports::add(c, &r, None)?;
-            ports::activate(c, &p.id)
-        });
+            id = p.id.clone();
+            if util::is_larp_root(&root) {
+                ports::activate(c, &p.id)?;
+            }
+            Ok(())
+        })?;
+        st.installed = id;
+        st.carried = carried;
+        return Ok(st);
     }
     let k2 = kind.clone();
     let (folder, tag) = blocking(move || ports::install_exe(&k2, std::path::Path::new(&parent), progress)).await?;
@@ -941,6 +960,54 @@ fn ports_game_dir(state: State<AppState>, id: String, dir: Option<String>) -> Re
     util::save_config(&state.app_dir, &next)?;
     *cfg = next;
     Ok(line)
+}
+
+// ---------- LarpCity's setup: game folder, NVIDIA shader heap (setup.rs) ----------
+
+fn setup_id(state: &State<AppState>, id: Option<String>) -> String {
+    id.filter(|s| !s.is_empty()).unwrap_or_else(|| state.cfg.lock().unwrap().active_port.clone())
+}
+
+/// Where a LarpCity's setup stands (the active one when `id` is empty). `search` walks the disks.
+#[tauri::command]
+async fn larp_setup(state: State<'_, AppState>, id: Option<String>, search: bool) -> Res<setup::Setup> {
+    let id = setup_id(&state, id);
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || setup::state(&cfg, &id, search)).await
+}
+
+/// Points a LarpCity at the game (configure.cmd's job). With `activate`, it becomes the one to play.
+#[tauri::command]
+async fn larp_setup_game(state: State<'_, AppState>, id: Option<String>, dir: String, activate: bool) -> Res<setup::Setup> {
+    if util::larp_running().is_some() {
+        return Err("cierra el juego antes de cambiar la carpeta del juego".into());
+    }
+    let id = setup_id(&state, id);
+    let root = state.cfg.lock().unwrap().ports.iter().find(|p| p.id == id).map(|p| p.root.clone()).ok_or("ese port ya no está en la lista")?;
+    blocking(move || setup::write_game_dir(std::path::Path::new(&root), &dir).map(|_| ())).await?;
+    let active_ok = {
+        let c = state.cfg.lock().unwrap();
+        !c.active_port.is_empty() && util::is_larp_root(std::path::Path::new(&c.larp_root))
+    };
+    if activate || !active_ok {
+        let id2 = id.clone();
+        ports_change(&state, |c| ports::activate(c, &id2))?;
+    }
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || setup::state(&cfg, &id, false)).await
+}
+
+/// Sets NVIDIA's shader heap for larp.exe; Windows asks the player for permission.
+#[tauri::command]
+async fn larp_setup_heap(state: State<'_, AppState>, id: Option<String>, mb: u32) -> Res<setup::Setup> {
+    let id = setup_id(&state, id);
+    let cfg = state.cfg.lock().unwrap().clone();
+    let root = cfg.ports.iter().find(|p| p.id == id).map(|p| p.root.clone()).ok_or("ese port ya no está en la lista")?;
+    blocking(move || {
+        setup::set_heap(&std::path::Path::new(&root).join("bin").join("larp.exe"), mb)?;
+        setup::state(&cfg, &id, false)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1381,7 +1448,7 @@ pub fn run() {
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
             ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, inapp_site,
-            game_find, game_set_dir, coop_mod_state, coop_mod_import, init_coop_from
+            game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap,coop_mod_state, coop_mod_import, init_coop_from
         ])
         .build(tauri::generate_context!())
         .expect("error al arrancar Ocaso")

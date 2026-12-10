@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmt1, Hardware, Overview, PortsState, UpdateInfo } from "../api";
 import { recommend } from "../recommend";
 import { Button, Notice } from "../ui";
+import { LarpSetup } from "./LarpSetup";
 
 // The first-run assistant: from nothing to "jugar" in five screens, each with one decision and a
 // default that works. Everything it does can be changed later in Ports and Ajustes.
@@ -13,6 +14,7 @@ type Step = (typeof STEPS)[number];
 
 export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => void; onDone: () => void }) {
   const [step, setStep] = useState<Step>("hola");
+  const [portId, setPortId] = useState<string | null>(null);
   const i = STEPS.indexOf(step);
   const next = () => setStep(STEPS[Math.min(i + 1, STEPS.length - 1)]);
   const back = () => setStep(STEPS[Math.max(i - 1, 0)]);
@@ -33,8 +35,8 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
           {step !== "listo" ? <Button kind="quiet" onClick={finish}>saltar el asistente</Button> : null}
         </div>
         {step === "hola" && <Hello onNext={next} />}
-        {step === "larpcity" && <PortStep ov={ov} refresh={refresh} onNext={next} onBack={back} />}
-        {step === "juego" && <GameStep refresh={refresh} onNext={next} onBack={back} />}
+        {step === "larpcity" && <PortStep ov={ov} refresh={refresh} onNext={(id) => { setPortId(id); next(); }} onBack={back} />}
+        {step === "juego" && <GameStep portId={portId} refresh={refresh} onNext={next} onBack={back} />}
         {step === "pc" && <PcStep ov={ov} refresh={refresh} onNext={next} onBack={back} />}
         {step === "mando" && <InputStep ov={ov} refresh={refresh} onNext={next} onBack={back} />}
         {step === "listo" && <Done onFinish={finish} />}
@@ -63,7 +65,7 @@ function Hello({ onNext }: { onNext: () => void }) {
   );
 }
 
-function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => void; onNext: () => void; onBack: () => void }) {
+function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => void; onNext: (id: string | null) => void; onBack: () => void }) {
   const [ports, setPorts] = useState<PortsState | null>(null);
   const [found, setFound] = useState<string[] | null>(null);
   const [choice, setChoice] = useState<string>("");
@@ -84,23 +86,26 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   const go = async () => {
     setErr(null);
     try {
+      let st: PortsState | null = null;
       if (choice.startsWith("port:")) {
-        await api.portsActivate(choice.slice(5));
+        st = await api.portsActivate(choice.slice(5));
       } else if (choice.startsWith("path:")) {
-        await api.portsAdd(choice.slice(5));
+        st = await api.portsAdd(choice.slice(5));
       } else if (choice === "pick") {
         const dir = await open({ directory: true, title: "La carpeta de LarpCity (la que tiene bin\\larp.exe)" });
         if (typeof dir !== "string") return;
         setBusy("add");
-        await api.portsAdd(dir);
+        st = await api.portsAdd(dir);
       } else if (choice === "download") {
         const dir = await open({ directory: true, title: "¿Dónde instalo LarpCity? (necesita unos 3 GB libres)" });
         if (typeof dir !== "string") return;
         setBusy("install");
-        await api.portsInstall("larpcity", dir);
+        st = await api.portsInstall("larpcity", dir);
       }
       refresh();
-      onNext();
+      // The LarpCity just chosen: the one installed, else the active one, else the one just added.
+      const larp = (st?.ports ?? []).filter((p) => p.managed);
+      onNext(st?.installed || st?.active || larp[larp.length - 1]?.id || null);
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -157,83 +162,14 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   );
 }
 
-function GameStep({ refresh, onNext, onBack }: { refresh: () => void; onNext: () => void; onBack: () => void }) {
-  const [ports, setPorts] = useState<PortsState | null>(null);
-  const [found, setFound] = useState<string[] | null>(null);
-  const [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const load = () => api.portsList().then(setPorts).catch(() => setPorts(null));
-  useEffect(() => { load(); }, []);
-  const active = ports?.ports.find((p) => p.active);
-
-  const search = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const f = await api.gameFind();
-      setFound(f);
-      if (f[0]) setChoice(f[0]);
-    } catch (e) {
-      setErr(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async (dir: string) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await api.gameSetDir(dir);
-      await load();
-      refresh();
-      onNext();
-    } catch (e) {
-      setErr(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const pick = async () => {
-    const dir = await open({ directory: true, title: "La carpeta del juego (la que tiene game_scarlett_master.exe)" });
-    if (typeof dir === "string") await save(dir);
-  };
-
-  if (!ports) return <p className="muted">Cargando…</p>;
-  if (active?.game_ok) {
-    return (
-      <>
-        <h1 id="wiz-title">El juego</h1>
-        <Notice tone="ok">Encontrado en {active.game_dir}.</Notice>
-        <Foot onBack={onBack} onNext={onNext} />
-      </>
-    );
-  }
+function GameStep({ portId, refresh, onNext, onBack }: { portId: string | null; refresh: () => void; onNext: () => void; onBack: () => void }) {
+  const [ready, setReady] = useState(false);
   return (
     <>
-      <h1 id="wiz-title">¿Dónde está el juego?</h1>
-      <p className="lead">LarpCity necesita la carpeta del juego de Xbox: la que tiene <code>game_scarlett_master.exe</code>. Ocaso no la modifica: solo apunta a ella.</p>
-      {found === null ? (
-        <div className="row"><Button kind="primary" onClick={search} busy={busy}>buscarlo en mi PC</Button><Button onClick={pick} disabled={busy}>elegir la carpeta yo</Button></div>
-      ) : found.length ? (
-        <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="visually-hidden">Carpeta del juego</legend>
-          {found.map((f) => (
-            <label key={f} className="option">
-              <input type="radio" name="game" checked={choice === f} onChange={() => setChoice(f)} />
-              <span><span className="option__title">Usar esta</span><span className="option__line">{f}</span></span>
-            </label>
-          ))}
-        </fieldset>
-      ) : (
-        <Notice tone="warn">No lo he encontrado. Si está en un disco externo, conéctalo y vuelve a buscar, o elige la carpeta tú.</Notice>
-      )}
-      {found !== null ? <div className="row"><Button kind="quiet" onClick={search} busy={busy}>buscar otra vez</Button><Button kind="quiet" onClick={pick} disabled={busy}>elegir la carpeta yo</Button></div> : null}
-      {err ? <Notice tone="error">{err}</Notice> : null}
-      <Foot onBack={onBack} onNext={() => (choice ? save(choice) : onNext())} nextLabel={choice ? "usar esta carpeta" : "lo haré luego"} busy={busy && !!choice} />
+      <h1 id="wiz-title">Configurar LarpCity</h1>
+      <p className="lead">Lo que haría su configure.cmd, hecho desde aquí: decirle dónde está el juego y preparar el driver de NVIDIA.</p>
+      <LarpSetup id={portId} activate onChange={(st) => { if (st.ready !== ready) { setReady(st.ready); refresh(); } }} />
+      <Foot onBack={onBack} onNext={onNext} nextLabel={ready ? "siguiente" : "lo haré luego"} />
     </>
   );
 }

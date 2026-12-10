@@ -215,18 +215,18 @@ fn connect(app_id: &str, join: bool, nonce: &mut u64) -> Result<File, String> {
 }
 
 pub const REPO_URL: &str = "https://github.com/Elgeryy1/ocaso/releases/latest";
-const ICON: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/src-tauri/icons/128x128.png";
+/// The game's logo (public domain, Wikimedia Commons).
+const LOGO: &str = "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Grand_Theft_Auto_VI_logo_%28with_gradient%29.svg/500px-Grand_Theft_Auto_VI_logo_%28with_gradient%29.svg.png";
 
 /// What the player is doing, as Discord shows it. `coop` = (invite, players now) when hosting.
 pub fn activity(port: &str, what: &str, started: i64, coop: Option<(&str, u32)>) -> Value {
     let mut a = json!({
-        // Discord's own line ("Jugando a …") shows the details instead of the app's name; the card
-        // still says Ocaso above it: GTA 6, through Ocaso.
-        "details": "GTA 6",
-        "state": format!("{what} en {port}"),
-        "status_display_type": 2,
+        // The Discord application is named after the game, so the card reads
+        // "Grand Theft Auto VI", then the mode, then "en Ocaso"; the port is in the logo's tooltip.
+        "details": what,
+        "state": "en Ocaso",
         "timestamps": { "start": started },
-        "assets": { "large_image": ICON, "large_text": "Ocaso" },
+        "assets": { "large_image": LOGO, "large_text": format!("Grand Theft Auto VI en {port}") },
     });
     match coop {
         Some((invite, n)) if !invite.trim().is_empty() => {

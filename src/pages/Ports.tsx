@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, fmt1, FoundPort, Overview, PortOffer, PortsState, PortView } from "../api";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
+import { LarpSetup } from "./LarpSetup";
 
 // Every program that can run the game, side by side. LarpCity is the one Ocaso drives fully and
 // "jugar" uses the active one; ReVIctory and Darner open with their own menus. The catalogue below
@@ -24,6 +25,8 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   const [progress, setProgress] = useState<{ done: number; total: number; stage: string } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
+  // The LarpCity whose setup (game folder, NVIDIA) is open, if any.
+  const [setupId, setSetupId] = useState<string | null>(null);
 
   const load = () => api.portsList().then((s) => { setSt(s); setErr(null); }).catch((e) => setErr(errText(e)));
   useEffect(() => {
@@ -59,10 +62,19 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   const install = async (o: PortOffer) => {
     const dir = await open({ directory: true, title: `¿Dónde instalo ${o.name}? (se crea una carpeta nueva dentro)` });
     if (typeof dir !== "string") return;
-    const done = o.kind === "larpcity"
-      ? "Instalado y elegido para jugar. La primera partida preparará sus gráficos: irá a tirones un rato."
-      : `${o.name} instalado. Ábrelo desde su tarjeta: la primera vez prepara sus gráficos y tarda.`;
-    await act(`install-${o.kind}`, () => api.portsInstall(o.kind, dir), done);
+    if (o.kind !== "larpcity") {
+      await act(`install-${o.kind}`, () => api.portsInstall(o.kind, dir), `${o.name} instalado. Ábrelo desde su tarjeta: la primera vez prepara sus gráficos y tarda.`);
+      return;
+    }
+    // LarpCity comes without its game folder: Ocaso does configure.cmd's job right after.
+    const box: { st?: PortsState } = {};
+    await act("install-larpcity", async () => (box.st = await api.portsInstall(o.kind, dir)));
+    if (box.st?.installed) {
+      setSetupId(box.st.installed);
+      setMsg(box.st.carried?.length
+        ? `LarpCity instalado: ${box.st.carried.join(" y ")}. Repasa aquí debajo que todo esté bien.`
+        : "LarpCity instalado. Ahora dile dónde está el juego, aquí debajo.");
+    }
   };
   const detect = () => act("detect", async () => { setFound(await api.portsDetect()); });
   const remove = (p: PortView) => {
@@ -95,6 +107,14 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
       {err ? <Notice tone="error">{err}</Notice> : null}
       {msg ? <Notice tone="ok">{msg}</Notice> : null}
 
+      {setupId ? (
+        <section className="card card--sun stack" aria-labelledby="setup-h">
+          <h2 id="setup-h">configurar {st?.ports.find((p) => p.id === setupId)?.name ?? "LarpCity"}</h2>
+          <LarpSetup id={setupId} activate onChange={(s) => { if (s.ready) { load(); refresh(); } }} />
+          <div className="row"><Button onClick={() => setSetupId(null)}>cerrar</Button></div>
+        </section>
+      ) : null}
+
       <section className="stack" aria-labelledby="mine-h">
         <h2 id="mine-h">tus ports</h2>
         {!st ? <Skeleton rows={2} /> : st.ports.length === 0 ? (
@@ -109,7 +129,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   <div className="row">
                     {p.active ? <span className="pill pill--sun">con este juegas</span> : null}
                     {!p.managed ? <span className="pill">menú propio</span> : null}
-                    {!p.ok ? <span className="pill pill--bad">no se encuentra</span> : p.game_ok ? <span className="pill pill--ok">juego encontrado</span> : <span className="pill pill--bad">falta el juego</span>}
+                    {p.needs_setup ? <span className="pill pill--bad">falta configurar</span> : !p.ok ? <span className="pill pill--bad">no se encuentra</span> : p.game_ok ? <span className="pill pill--ok">juego encontrado</span> : <span className="pill pill--bad">falta el juego</span>}
                     {behind ? <span className="pill pill--sun">hay versión nueva</span> : null}
                   </div>
                   {editing === p.id ? (
@@ -129,6 +149,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   {busy === `up-${p.id}` ? bar(`Actualizando ${p.name}`) : null}
                   <div className="card__actions">
                     {p.managed && !p.active && p.ok ? <Button kind="primary" onClick={() => act(`on-${p.id}`, () => api.portsActivate(p.id), `Ahora juegas con «${p.name}».`)} busy={busy === `on-${p.id}`} disabled={running}>jugar con este</Button> : null}
+                    {p.managed && (p.ok || p.needs_setup) ? <Button kind={p.needs_setup ? "primary" : "quiet"} onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>configurar</Button> : null}
                     {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>abrir</Button> : null}
                     {!p.managed && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? `actualizar a ${o!.latest}` : "buscar actualización"}</Button> : null}
                     {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.scripted ? "elegir el juego" : "carpeta del juego"}</Button> : null}

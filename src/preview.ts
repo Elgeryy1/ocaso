@@ -68,10 +68,22 @@ const KINDS = [
   { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.", warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "darner.exe", managed: false },
 ];
 const portsState = {
-  ports: [port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true), port("darner-1", "Darner", "D:\\Darner", false, "darner", "v2026.12.09.02")],
+  ports: [
+    port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true),
+    { ...port("larpcity-2", "LarpCity", "C:\\Juegos\\larp-v1.3.1-windows-FULL\\Larp", false), ok: false, error: "falta configurarlo: decirle dónde está el juego", installed: "", game_dir: "", game_ok: false, needs_setup: true },
+    port("darner-1", "Darner", "D:\\Darner", false, "darner", "v2026.12.09.02"),
+  ],
   kinds: KINDS,
   active: "larpcity-1",
 };
+const gameOk = { dir: "D:\\Juegos\\juego-xbox", ok: true, problems: [] as string[], notes: [] as string[] };
+const setupState = (id: string, done: boolean) => ({
+  id, name: id === "larpcity-2" ? "LarpCity" : "LarpCity 1.3", root: "C:\\Juegos\\Larp",
+  game: done ? gameOk : null,
+  candidates: done ? [] : [gameOk, { dir: "E:\\Copia\\juego", ok: false, problems: ["no hay archivos .rpf (appdata0.rpf, common.rpf, levels.rpf...): la copia del juego está incompleta"], notes: [] }],
+  heap: { nvidia: true, vram_mb: 8151, current_mb: done ? 1024 : null, recommended_mb: 1024, ok: done },
+  ready: done,
+});
 const catalog = [
   { ...KINDS[0], latest: "v1.3.0", published: "2026-12-09", size: 132928911, page: "https://github.com/larpcity/larp/releases/tag/v1.3.0", error: "" },
   { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://github.com/ReTerryDavis/ReVIctory/releases/tag/v0.10.0", error: "" },
@@ -110,6 +122,9 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   ports_latest: () => ({ current: "", latest: "v1.3.0", newer: true, title: "LarpCity v1.3.0", notes: "", published: "2026-12-01", url: "", asset: { name: "larp-v1.3.0-windows-FULL.zip", browser_download_url: "", size: 1650000000 }, sums: null }),
   game_find: () => ["D:\\Juegos\\juego-xbox"],
   game_set_dir: (a) => a.dir,
+  larp_setup: (a) => setupState(String(a.id ?? "larpcity-1"), a.id !== "larpcity-2"),
+  larp_setup_game: (a) => ({ ...setupState(String(a.id), true), heap: { nvidia: true, vram_mb: 8151, current_mb: null, recommended_mb: 1024, ok: false } }),
+  larp_setup_heap: (a) => setupState(String(a.id), true),
   coop_mod_state: () => ({ installed: true, bot: true, folder: "" }),
   init_coop_from: () => { overview.coop_ready = true; return "partidas copiadas desde sandbox"; },
   zip_logs: () => "C:\\Users\\jugador\\Desktop\\ocaso-informe.zip",

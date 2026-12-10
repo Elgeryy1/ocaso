@@ -232,9 +232,10 @@ pub fn diagnose(paths: &Paths, deep: bool) -> Vec<Check> {
     // 4. log based
     let rep = perf::report(paths);
     if rep.found {
+        let rec = crate::setup::recommended_heap(nvidia_smi().iter().map(|g| g.vram_mb).max().unwrap_or(0));
         match rep.shader_heap_mib {
-            Some(m) if m >= 2048 => v.push(check("heap", "Memoria de shaders de NVIDIA", "ok", format!("{m} MiB, como recomienda LarpCity."), None)),
-            Some(m) => v.push(check("heap", "Memoria de shaders de NVIDIA", "warn", format!("{m} MiB. LarpCity recomienda 2048 MiB para evitar el cierre 0x887A0005 (Device Lost). Se cambia con larp.exe nv-profile --mb 2048 como administrador."), Some("nv_profile"))),
+            Some(m) if m >= rec => v.push(check("heap", "Memoria de shaders de NVIDIA", "ok", format!("{m} MiB, como recomienda LarpCity para tu gráfica."), None)),
+            Some(m) => v.push(check("heap", "Memoria de shaders de NVIDIA", "warn", format!("{m} MiB. LarpCity recomienda {rec} MiB para tu gráfica, para evitar el cierre 0x887A0005 (Device Lost). Ocaso lo cambia: Windows te pedirá permiso."), Some("nv_profile"))),
             None => v.push(check("heap", "Memoria de shaders de NVIDIA", "info", "el último log no dice el tamaño.".into(), None)),
         }
         let pressure = rep.warnings.iter().filter(|w| w.contains("commit headroom")).count();
@@ -310,17 +311,10 @@ pub fn zip_logs(paths: &Paths) -> Res<String> {
     Ok(s.trim().to_string())
 }
 
-/// Starts `larp.exe nv-profile --mb 2048` elevated; Windows asks the user (UAC).
+/// Sets the shader heap LarpCity recommends for this card, elevated; Windows asks the user.
 pub fn nv_profile(paths: &Paths) -> Res<()> {
-    let exe = paths.larp_exe().to_string_lossy().replace('\'', "''");
-    let cmd = format!(
-        "Start-Process -FilePath '{exe}' -ArgumentList 'nv-profile','--mb','2048' -Verb RunAs -Wait"
-    );
-    hidden_command("powershell")
-        .args(["-NoProfile", "-Command", &cmd])
-        .spawn()
-        .map_err(err("pedir permisos de administrador"))?;
-    Ok(())
+    let mb = crate::setup::recommended_heap(nvidia_smi().iter().map(|g| g.vram_mb).max().unwrap_or(0));
+    crate::setup::set_heap(&paths.larp_exe(), mb)
 }
 
 /// Desktop shortcut to this launcher with its own icon.

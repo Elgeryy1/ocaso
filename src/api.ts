@@ -54,7 +54,7 @@ export interface DiscordConfig { enabled: boolean; app_id: string; allow_join: b
 export interface DiscordState { config: DiscordConfig; status: string }
 
 export interface Port { id: string; kind: string; name: string; root: string; added: string; version: string; game_dir: string }
-export interface PortView extends Port { active: boolean; ok: boolean; error: string; installed: string; game_ok: boolean; managed: boolean; scripted: boolean }
+export interface PortView extends Port { active: boolean; ok: boolean; error: string; installed: string; game_ok: boolean; managed: boolean; scripted: boolean; needs_setup?: boolean }
 export interface PortKind { kind: string; name: string; repo: string; about: string; best_for: string; warn: string; how: "install" | "update"; asset: string; managed: boolean }
 export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string }
 export interface FoundPort { kind: string; path: string }
@@ -64,7 +64,10 @@ export interface SavePlace { id: string; label: string; title_dir: string; exist
 export interface FoundSave { id: string; name: string; label: string; story: boolean; kind: string; location: string; title: string; saved: number; ok: boolean; problems: string[] }
 export interface SaveScan { source: string; saves: FoundSave[]; warnings: string[] }
 export interface TransferState { places: SavePlace[]; backups: { place: string; file: string; size: number }[]; xbox_downloads: string[] }
-export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string }
+export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string; installed?: string; carried?: string[] }
+export interface GameCheck { dir: string; ok: boolean; problems: string[]; notes: string[] }
+export interface HeapState { nvidia: boolean; vram_mb: number; current_mb: number | null; recommended_mb: number; ok: boolean }
+export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; ready: boolean }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
 export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[] }
@@ -209,6 +212,9 @@ export const api = {
   portsInstall: (kind: string, parent: string) => invoke<PortsState>("ports_install", { kind, parent }),
   gameFind: () => invoke<string[]>("game_find"),
   gameSetDir: (dir: string) => invoke<string>("game_set_dir", { dir }),
+  larpSetup: (id: string | null, search: boolean) => invoke<LarpSetupState>("larp_setup", { id, search }),
+  larpSetupGame: (id: string | null, dir: string, activate: boolean) => invoke<LarpSetupState>("larp_setup_game", { id, dir, activate }),
+  larpSetupHeap: (id: string | null, mb: number) => invoke<LarpSetupState>("larp_setup_heap", { id, mb }),
   coopModState: () => invoke<CoopModState>("coop_mod_state"),
   coopModImport: (files: string[]) => invoke<CoopModState>("coop_mod_import", { files }),
   initCoopFrom: (from: "main" | "sandbox" | "none") => invoke<string>("init_coop_from", { from }),

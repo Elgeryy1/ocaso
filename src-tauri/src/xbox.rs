@@ -29,9 +29,10 @@ const DEVICE_URL: &str = "https://device.auth.xboxlive.com/device/authenticate";
 const USER_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
 const XSTS_URL: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
 const STORAGE: &str = "https://titlestorage.xboxlive.com/connectedstorage";
-/// 0x7952987A, the game's title id, in decimal as Title Hub writes it.
-const TITLE_ID: &str = "2035488890";
-const FALLBACK_SCID: &str = "00000000-0000-0000-0000-00007952987a";
+/// The game's storage id: Title Hub lists the Xbox Series game with it (its title id there is
+/// another one), and storage only answers when the package name comes along.
+const SCID: &str = "00000000-0000-0000-0000-00007952987a";
+const FALLBACK_PFN: &str = "RockstarGamesInc.28872443D20A7_k2ss7vbb13xte";
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Session {
@@ -336,9 +337,12 @@ pub fn download(dir: &Path, out: &Path, progress: impl Fn(u64, u64, &str)) -> Re
     let x = signed_in(&c, dir)?;
     progress(0, 0, "buscando el juego en tu Xbox");
     let hub: Value = get(&c, &x, &format!("https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/scid,detail", x.xuid), "2", None)?.json().unwrap_or(Value::Null);
-    let title = hub["titles"].as_array().and_then(|t| t.iter().find(|t| t["titleId"].as_str() == Some(TITLE_ID)));
-    let scid = title.and_then(|t| t["serviceConfigId"].as_str()).unwrap_or(FALLBACK_SCID).to_string();
-    let pfn = title.and_then(|t| t["pfn"].as_str()).map(|s| s.to_string());
+    let title = hub["titles"].as_array().and_then(|t| {
+        t.iter().find(|t| t["serviceConfigId"].as_str().is_some_and(|s| s.eq_ignore_ascii_case(SCID)) && t["pfn"].as_str().is_some())
+            .or_else(|| t.iter().find(|t| t["serviceConfigId"].as_str().is_some_and(|s| s.eq_ignore_ascii_case(SCID))))
+    });
+    let scid = SCID.to_string();
+    let pfn = Some(title.and_then(|t| t["pfn"].as_str()).unwrap_or(FALLBACK_PFN).to_string());
     let base = format!("{STORAGE}/users/xuid({})/scids/{scid}", x.xuid);
     let list = get(&c, &x, &base, "107", pfn.as_deref())?;
     let status = list.status().as_u16();
@@ -411,17 +415,44 @@ mod tests {
         assert_eq!(safe_name("../x"), "_x");
     }
 
+    /// Read-only: what Title Hub says about the game and how storage answers, without tokens.
+    #[test]
+    #[ignore = "uses the real session in OCASO_LOCAL"]
+    fn diagnose() {
+        let dir = PathBuf::from(std::env::var("OCASO_LOCAL").unwrap());
+        let c = http().unwrap();
+        let x = signed_in(&c, &dir).unwrap();
+        println!("gamertag {}", x.gamertag);
+        let hub: Value = get(&c, &x, &format!("https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/scid,detail", x.xuid), "2", None).unwrap().json().unwrap();
+        let titles = hub["titles"].as_array().cloned().unwrap_or_default();
+        println!("titulos en el historial: {}", titles.len());
+        for t in titles.iter().filter(|t| {
+            let n = t["name"].as_str().unwrap_or("").to_lowercase();
+            n.contains("grand theft") || n.contains("gta") || t["serviceConfigId"].as_str() == Some(SCID)
+        }) {
+            println!("{} | id {} | scid {:?} | pfn {:?} | devices {:?} | type {:?}", t["name"], t["titleId"], t["serviceConfigId"], t["pfn"], t["devices"], t["type"]);
+            if let Some(scid) = t["serviceConfigId"].as_str() {
+                for pfn in [t["pfn"].as_str(), None] {
+                    let r = get(&c, &x, &format!("{STORAGE}/users/xuid({})/scids/{scid}", x.xuid), "107", pfn).unwrap();
+                    let st = r.status();
+                    let body = r.text().unwrap_or_default();
+                    println!("  lista pfn={:?}: {st} {}", pfn.is_some(), &body.chars().take(200).collect::<String>());
+                }
+            }
+        }
+    }
+
     #[test]
     #[ignore = "real Microsoft sign-in: prints a code, waits up to 15 minutes"]
     fn real_login_and_download() {
-        let dir = std::env::temp_dir().join("ocaso-xbox-test");
+        let dir = std::env::var("OCASO_LOCAL").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("ocaso-xbox-test"));
         if load(&dir).is_none() {
             let (tx, rx) = std::sync::mpsc::channel();
             let code = login_start(&dir, move |r| tx.send(r).unwrap()).unwrap();
             println!("CODIGO {} en {}", code.user_code, code.verification_uri);
             println!("{:?}", rx.recv().unwrap());
         }
-        let out = dir.join("descarga");
+        let out = std::env::temp_dir().join("ocaso-xbox-descarga");
         println!("{:?}", download(&dir, &out, |d, t, s| println!("{s} {d}/{t}")));
     }
 }
