@@ -1,6 +1,6 @@
 [package]
 name = "ocaso"
-version = "2.1.10"
+version = "2.1.11"
 description = "Ocaso: launcher para LarpCity"
 authors = ["Elgeryy1"]
 edition = "2024"

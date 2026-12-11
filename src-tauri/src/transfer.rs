@@ -530,6 +530,12 @@ fn scan_containers(source: &Path) -> Res<(Vec<(Candidate, Container)>, Vec<Strin
     Ok((out, warnings))
 }
 
+/// One save of a place, by the id `place_saves` gave it, with its parts.
+pub fn container_of(p: &Place, id: &str) -> Res<Container> {
+    let (list, _) = scan_containers(&Path::new(&p.title_dir).join("saves"))?;
+    list.into_iter().find(|(c, _)| c.id == id).map(|(_, c)| c).ok_or_else(|| "esa partida ya no está ahí".to_string())
+}
+
 pub fn scan(source: &Path) -> Res<Scan> {
     let (list, warnings) = scan_containers(source)?;
     Ok(Scan { source: source.display().to_string(), saves: list.into_iter().map(|(c, _)| c).collect(), warnings })

@@ -61,6 +61,7 @@ export interface PortKind { kind: string; name: string; repo: string; about: str
 export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string }
 export interface FoundPort { kind: string; path: string }
 export interface XboxStatus { signed_in: boolean; gamertag: string }
+export interface CloudSlot { name: string; display: string }
 export interface XboxCode { user_code: string; verification_uri: string; expires_in: number }
 export interface SavePlace { id: string; label: string; title_dir: string; exists: boolean; stories: number; writable: boolean }
 export interface FoundSave { id: string; name: string; label: string; story: boolean; kind: string; location: string; title: string; saved: number; ok: boolean; problems: string[] }
@@ -234,6 +235,8 @@ export const api = {
   xboxLogin: () => invoke<XboxCode>("xbox_login"),
   xboxLogout: () => invoke<void>("xbox_logout"),
   xboxDownload: () => invoke<string>("xbox_download"),
+  xboxCloudSlots: () => invoke<{ gamertag: string; slots: CloudSlot[] }>("xbox_cloud_slots"),
+  xboxUpload: (place: string, id: string, slot: string) => invoke<string>("xbox_upload", { place, id, slot }),
   portsLatest: () => invoke<UpdateInfo>("ports_latest"),
   portsInstall: (kind: string, parent: string) => invoke<PortsState>("ports_install", { kind, parent }),
   gameFind: () => invoke<string[]>("game_find"),

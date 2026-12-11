@@ -6,8 +6,9 @@
 //! 2. That Microsoft token becomes Xbox Live tokens (device, user, XSTS). These requests carry a
 //!    proof-of-possession signature made with a P-256 key kept on this PC.
 //! 3. Title Hub gives the game's storage id (SCID) and package name; Connected Storage lists the
-//!    save containers and each one's parts, which are downloaded with GET only. Nothing is ever
-//!    written to the cloud.
+//!    save containers and each one's parts, which are downloaded with GET only.
+//! 4. Beta: `upload` replaces one slot that already exists in the cloud (see below), after
+//!    downloading every save of the account as the way back.
 //!
 //! The result is a folder per container holding "Save Game Data" and "Save Game Header", which
 //! transfer.rs already reads like any other source.
@@ -278,6 +279,11 @@ fn xsts(c: &reqwest::blocking::Client, key: &SigningKey, msa_access: &str) -> Re
 
 /// A fresh XSTS from the saved session (the Microsoft refresh token is renewed and kept).
 fn signed_in(c: &reqwest::blocking::Client, dir: &Path) -> Res<Xsts> {
+    signed_in_with_key(c, dir).map(|(x, _)| x)
+}
+
+/// The same, with the key the tokens are bound to (writes carry its signature).
+fn signed_in_with_key(c: &reqwest::blocking::Client, dir: &Path) -> Res<(Xsts, SigningKey)> {
     let mut s = load(dir).ok_or("inicia sesión con tu cuenta de Xbox")?;
     let key = SigningKey::from_slice(&unhex(&s.key).ok_or("sesión de Xbox dañada: vuelve a iniciar sesión")?).map_err(|_| "sesión de Xbox dañada: vuelve a iniciar sesión".to_string())?;
     let resp = c
@@ -299,7 +305,7 @@ fn signed_in(c: &reqwest::blocking::Client, dir: &Path) -> Res<Xsts> {
         s.gamertag = x.gamertag.clone();
     }
     save(dir, &s)?;
-    Ok(x)
+    Ok((x, key))
 }
 
 // ---------- the cloud saves ----------
@@ -382,6 +388,266 @@ pub fn download(dir: &Path, out: &Path, progress: impl Fn(u64, u64, &str)) -> Re
     }
     progress(total, total, "bajando partidas");
     Ok(n)
+}
+
+// ---------- uploading a save to the cloud (beta) ----------
+//
+// The reverse of `download`, as Xbox-Save-Transfer (github.com/LotteWS, GPL-3.0) and Save Garage
+// found the service to work; written here from that description:
+//   1. PUT  {base}/lock?friendlyName=..   (x-xbl-lock-ver: 1, x-xbl-lock-ext: our own lock id)
+//   2. per part: POST {base}/atoms/{GUID} {"size": n} -> an Azure blob address; PUT the bytes there
+//      in blocks; POST {base}/atoms/{GUID}?commit=true {"blockIds": [...], "size": n}
+//   3. PUT  {base}/savedgames/{slot}?clientFileTime=..&displayName=..  with If-Match: the slot's
+//      ETag, body {"atoms": [{"name": part, "atom": GUID}]}: the slot switches to the new parts
+//      at once, and only if nobody changed it since Ocaso read it
+//   4. read the slot back and compare every byte; DELETE {base}/lock?newSavesUploaded=true.
+// Only a slot that already exists in the cloud is replaced (the game made it, Ocaso never invents
+// one), and every save of the account is downloaded first as the way back.
+
+/// The title's storage, signed in, for writing.
+struct Cloud {
+    c: reqwest::blocking::Client,
+    x: Xsts,
+    key: SigningKey,
+    base: String,
+    pfn: String,
+    lock: Option<String>,
+}
+
+fn guid() -> String {
+    let mut b = [0u8; 16];
+    p256::elliptic_curve::rand_core::RngCore::fill_bytes(&mut p256::elliptic_curve::rand_core::OsRng, &mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h = hex(&b).to_uppercase();
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
+impl Cloud {
+    fn open(dir: &Path) -> Res<Cloud> {
+        let c = http()?;
+        let (x, key) = signed_in_with_key(&c, dir)?;
+        let hub: Value = get(&c, &x, &format!("https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/scid,detail", x.xuid), "2", None)?.json().unwrap_or(Value::Null);
+        let pfn = hub["titles"]
+            .as_array()
+            .and_then(|t| t.iter().find(|t| t["serviceConfigId"].as_str().is_some_and(|s| s.eq_ignore_ascii_case(SCID)) && t["pfn"].as_str().is_some()))
+            .and_then(|t| t["pfn"].as_str())
+            .unwrap_or(FALLBACK_PFN)
+            .to_string();
+        let base = format!("{STORAGE}/users/xuid({})/scids/{SCID}", x.xuid);
+        Ok(Cloud { c, x, key, base, pfn, lock: None })
+    }
+
+    /// One signed request to the title's storage. `suffix` goes after the base address.
+    fn call(&self, method: &str, suffix: &str, body: Option<&Value>, extra: &[(&str, &str)]) -> Res<reqwest::blocking::Response> {
+        let url = format!("{}{suffix}", self.base);
+        let bytes = body.map(|b| serde_json::to_vec(b).unwrap()).unwrap_or_default();
+        let m = reqwest::Method::from_bytes(method.as_bytes()).unwrap();
+        for attempt in 0..4 {
+            let mut rq = self
+                .c
+                .request(m.clone(), &url)
+                .header("Authorization", &self.x.auth)
+                .header("x-xbl-contract-version", "107")
+                .header("x-xbl-pfn", &self.pfn)
+                .header("Accept", "application/json, */*")
+                .header("Accept-Language", "es-ES")
+                .header("MS-CV", format!("{}.0", &guid().replace('-', "")[..16]))
+                .header("Signature", sign(&self.key, method, &url, &self.x.auth, &bytes, filetime()));
+            if let Some(l) = &self.lock {
+                rq = rq.header("x-xbl-lock-ext", l);
+            }
+            if body.is_some() {
+                rq = rq.header("Content-Type", "application/json").body(bytes.clone());
+            }
+            for (k, v) in extra {
+                rq = rq.header(*k, *v);
+            }
+            let r = rq.send().map_err(err("conectar con Xbox"))?;
+            if r.status().as_u16() == 429 && attempt < 3 {
+                std::thread::sleep(Duration::from_secs(2 << attempt));
+                continue;
+            }
+            return Ok(r);
+        }
+        unreachable!()
+    }
+
+    fn ok(r: reqwest::blocking::Response, what: &str) -> Res<reqwest::blocking::Response> {
+        if r.status().is_success() {
+            return Ok(r);
+        }
+        let s = r.status();
+        let v: Value = r.json().unwrap_or(Value::Null);
+        Err(match s.as_u16() {
+            401 | 403 => format!("Xbox no deja a Ocaso escribir en tu nube ({what}, HTTP {s}): no se ha cambiado nada"),
+            409 | 412 => format!("la partida cambió en la nube mientras tanto ({what}): no se ha cambiado nada. Vuelve a intentarlo"),
+            _ => format!("Xbox respondió {s} al {what}{}", v["description"].as_str().map(|d| format!(": {d}")).unwrap_or_default()),
+        })
+    }
+
+    fn take_lock(&mut self) -> Res<()> {
+        let mut id = [0u8; 16];
+        p256::elliptic_curve::rand_core::RngCore::fill_bytes(&mut p256::elliptic_curve::rand_core::OsRng, &mut id);
+        self.lock = Some(base64::engine::general_purpose::STANDARD.encode(id));
+        let r = self.call("PUT", "/lock?friendlyName=Ocaso", None, &[("x-xbl-lock-ver", "1")])?;
+        if r.status().as_u16() == 409 {
+            self.lock = None;
+            return Err("la nube está ocupada por otro dispositivo (¿el juego abierto en la Xbox?). Guarda, cierra el juego en la consola y vuelve a intentarlo".into());
+        }
+        if !r.status().is_success() {
+            self.lock = None;
+        }
+        Self::ok(r, "bloqueo").map(|_| ())
+    }
+
+    fn release_lock(&mut self, uploaded: bool) {
+        if self.lock.is_some() {
+            let _ = self.call("DELETE", &format!("/lock?newSavesUploaded={uploaded}"), None, &[]);
+            self.lock = None;
+        }
+    }
+
+    /// The slot's parts (name -> atom id) and its version tag.
+    fn manifest(&self, file_name: &str) -> Res<(Vec<(String, String)>, String)> {
+        let r = Self::ok(self.call("GET", &format!("/{}", enc(file_name)), None, &[])?, "leer la ranura")?;
+        let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+        let v: Value = r.json().map_err(err("leer la ranura"))?;
+        let mut parts: Vec<(String, String)> = v["atoms"].as_object().into_iter().flatten().filter_map(|(k, a)| a.as_str().map(|a| (k.clone(), a.to_string()))).collect();
+        parts.sort();
+        Ok((parts, etag))
+    }
+
+    /// Sends one part as a new atom; returns its id.
+    fn put_atom(&self, data: &[u8], progress: &impl Fn(u64, u64, &str)) -> Res<String> {
+        let id = guid();
+        let v: Value = Self::ok(self.call("POST", &format!("/atoms/{id}"), Some(&json!({ "size": data.len() })), &[])?, "preparar la subida")?.json().map_err(err("leer la respuesta de Xbox"))?;
+        let uri = v["blobUri"].as_str().or(v["BlobUri"].as_str()).ok_or("Xbox no dio dónde subir")?.to_string();
+        let u: reqwest::Url = uri.parse().map_err(err("leer la dirección de subida"))?;
+        if u.scheme() != "https" || !u.host_str().is_some_and(|h| h.ends_with(".blob.core.windows.net")) {
+            return Err("Xbox dio una dirección de subida que no es de Microsoft: no se envía nada".into());
+        }
+        const BLOCK: usize = 4 * 1024 * 1024;
+        let mut ids = vec![];
+        for (i, chunk) in data.chunks(BLOCK).enumerate() {
+            let bid = base64::engine::general_purpose::STANDARD.encode((i as u32).to_le_bytes());
+            let url = format!("{uri}&comp=block&blockid={}", enc(&bid));
+            let r = self.c.put(&url).header("x-ms-blob-type", "BlockBlob").header("Content-Type", "application/octet-stream").body(chunk.to_vec()).send().map_err(err("subir"))?;
+            if !r.status().is_success() {
+                return Err(format!("no se pudo subir un trozo (HTTP {})", r.status()));
+            }
+            ids.push(bid);
+            progress((i * BLOCK + chunk.len()) as u64, data.len() as u64, "subiendo");
+        }
+        Self::ok(self.call("POST", &format!("/atoms/{id}?commit=true"), Some(&json!({ "blockIds": ids, "size": data.len() })), &[])?, "cerrar la subida")?;
+        Ok(id)
+    }
+
+    fn read_atom(&self, atom: &str) -> Res<Vec<u8>> {
+        let r = Self::ok(self.call("GET", &format!("/{}", enc(atom)), None, &[])?, "comprobar")?;
+        Ok(r.bytes().map_err(err("comprobar"))?.to_vec())
+    }
+}
+
+#[derive(Serialize, Clone)]
+pub struct CloudSlot {
+    /// "SARC0003"
+    pub name: String,
+    pub display: String,
+}
+
+/// The save slots the cloud has now (only these can be replaced).
+pub fn cloud_slots(dir: &Path) -> Res<(String, Vec<CloudSlot>)> {
+    let cloud = Cloud::open(dir)?;
+    let r = cloud.call("GET", "", None, &[])?;
+    if r.status().as_u16() == 404 {
+        return Ok((cloud.x.gamertag.clone(), vec![]));
+    }
+    let v: Value = Cloud::ok(r, "ver tus partidas")?.json().map_err(err("leer la lista de partidas"))?;
+    let slots = v["blobs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| {
+            let f = b["fileName"].as_str()?;
+            let name = f.strip_suffix(",savedgame").or_else(|| f.strip_suffix(",savedGame"))?.to_string();
+            Some(CloudSlot { display: b["displayName"].as_str().unwrap_or(&name).to_string(), name })
+        })
+        .collect();
+    Ok((cloud.x.gamertag.clone(), slots))
+}
+
+/// Replaces cloud slot `slot` with `parts` ("Save Game Data", "Save Game Header"). Every save of
+/// the account is downloaded into `backup` first. Returns a line for the player.
+pub fn upload(dir: &Path, slot: &str, parts: &[(String, Vec<u8>)], backup: &Path, progress: impl Fn(u64, u64, &str)) -> Res<String> {
+    if !slot.chars().all(|c| c.is_ascii_alphanumeric()) || slot.is_empty() {
+        return Err("ranura no válida".into());
+    }
+    // 1. The way back: every save of this account as it is now.
+    progress(0, 0, "guardando una copia de tu nube");
+    download(dir, backup, |_, _, _| ())?;
+    let mut cloud = Cloud::open(dir)?;
+    let list: Value = Cloud::ok(cloud.call("GET", "", None, &[])?, "ver tus partidas")?.json().map_err(err("leer la lista de partidas"))?;
+    let entry = list["blobs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|b| b["fileName"].as_str().is_some_and(|f| f.eq_ignore_ascii_case(&format!("{slot},savedgame"))))
+        .cloned()
+        .ok_or_else(|| format!("en la nube no hay ranura {slot}: Ocaso solo sustituye ranuras que ya existen. Guarda una vez en esa ranura desde la Xbox"))?;
+    let file_name = entry["fileName"].as_str().unwrap().to_string();
+    let display = entry["displayName"].as_str().unwrap_or(slot).to_string();
+    progress(0, 0, "bloqueando tu nube");
+    cloud.take_lock()?;
+    let switched = std::cell::Cell::new(false);
+    let result = (|| -> Res<String> {
+        let (before, etag) = cloud.manifest(&file_name)?;
+        let names: Vec<&str> = before.iter().map(|(n, _)| n.as_str()).collect();
+        for (n, _) in parts {
+            if !names.contains(&n.as_str()) {
+                return Err(format!("la ranura de la nube no tiene «{n}»: no se sube"));
+            }
+        }
+        // 2. The new parts, each as a new atom (the old ones stay until the slot points away).
+        let mut new = vec![];
+        for (n, data) in parts {
+            progress(0, data.len() as u64, &format!("subiendo {n}"));
+            let id = cloud.put_atom(data, &progress)?;
+            new.push((n.clone(), id, data));
+        }
+        // 3. Switch the slot, only if it is still as read.
+        let (again, etag2) = cloud.manifest(&file_name)?;
+        if again != before || (!etag2.is_empty() && etag2 != etag) {
+            return Err("la partida cambió en la nube mientras se subía: no se ha cambiado nada".into());
+        }
+        let atoms: Vec<Value> = before
+            .iter()
+            .map(|(n, old)| {
+                let id = new.iter().find(|(m, _, _)| m == n).map(|(_, id, _)| id.clone()).unwrap_or_else(|| old.split(',').next().unwrap_or(old).to_string());
+                json!({ "name": n, "atom": id })
+            })
+            .collect();
+        let when = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        let q = format!("/savedgames/{}?clientFileTime={}&displayName={}", enc(slot), enc(&when), enc(&display));
+        let r = cloud.call("PUT", &q, Some(&json!({ "atoms": atoms })), &[("If-Match", &etag)])?;
+        Cloud::ok(r, "cambiar la ranura")?;
+        switched.set(true);
+        // 4. Read it back: the slot points at the new parts and they are byte for byte ours.
+        progress(0, 0, "comprobando la nube");
+        let (after, _) = cloud.manifest(&file_name)?;
+        for (n, id, data) in &new {
+            let atom = after.iter().find(|(m, _)| m == n).map(|(_, a)| a.clone()).ok_or("la nube no tiene la parte nueva")?;
+            if !atom.to_uppercase().starts_with(id.as_str()) {
+                return Err(format!("la ranura no apunta a lo subido ({n})"));
+            }
+            if &cloud.read_atom(&atom)? != *data {
+                return Err(format!("lo que hay en la nube no coincide con lo subido ({n})"));
+            }
+        }
+        Ok(format!("Subida a la nube de {} en la ranura {display}. Abre el juego en la Xbox con esa cuenta para verla.", cloud.x.gamertag))
+    })();
+    cloud.release_lock(result.is_ok() || switched.get());
+    result
 }
 
 #[cfg(test)]

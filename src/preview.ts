@@ -112,7 +112,10 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
     { id: "c3", name: "Player", label: "Tu perfil", story: false, kind: "descarga de la nube de Xbox", location: "wgs", title: "Player", saved: 0, ok: true, problems: [] },
   ] }),
   transfer_place_saves: () => [{ id: "z", name: "SARC0015", label: "Autoguardado", story: true, kind: "", location: "", title: "(Autoguardado) Moses", saved: 1781100000, ok: true, problems: [] }],
-  xbox_status: () => ({ signed_in: false, gamertag: "" }),
+  // in the preview the beta channel also shows a signed-in Xbox account, to see the upload
+  xbox_status: () => ((overview.config as { channel?: string }).channel === "beta" ? { signed_in: true, gamertag: "PerfilPrueba" } : { signed_in: false, gamertag: "" }),
+  xbox_cloud_slots: () => ({ gamertag: "PerfilPrueba", slots: [{ name: "SARC0001", display: "Partida 1" }, { name: "SARC0015", display: "Autoguardado" }] }),
+  xbox_upload: () => "Subida a la nube de PerfilPrueba en la ranura Autoguardado. Abre el juego en la Xbox con esa cuenta para verla. La copia de cómo estaba tu nube está en C:\\Users\\jugador\\AppData\\Local\\Ocaso\\nube-xbox\\antes-de-subir-20261211.",
   xbox_login: () => ({ user_code: "ABCD-1234", verification_uri: "https://www.microsoft.com/link", expires_in: 900 }),
   inapp_site: () => null,
   power_status: () => ({ battery: true, on_battery: true, percent: 64, gpu_temp: 71, laptop_mode: true, saved: false }),
@@ -140,7 +143,7 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   list_backups: () => [],
   mods_state: () => ({ library: [], other_locations: [], mods_folder: "" }),
   ocaso_check: () => null,
-  ocaso_set_channel: () => null,
+  ocaso_set_channel: (a) => { (overview.config as { channel?: string }).channel = a.channel as string; return null; },
   ocaso_versions: () => ({ current: "2.1.10", channel: "estable", releases: [
     { version: "2.1.11", beta: true, date: "12/12/2026", notes: "" },
     { version: "2.1.10", beta: false, date: "11/12/2026", notes: "" },

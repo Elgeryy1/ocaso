@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, FoundSave, Overview, SaveScan, TransferState, XboxCode, XboxStatus } from "../api";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
+import { XboxUpload } from "./XboxUpload";
 
 // "Traer mi partida": from an Xbox (xbox.rs downloads the cloud save), a PS5 (ps5.rs converts a
 // decrypted save), another port on this PC, or any folder or zip. Ocaso reads the save,
@@ -196,6 +197,10 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
             </span></li>
           </ol>
         </section>
+      ) : null}
+
+      {from === "xbox" && xb?.signed_in && ov.config.channel === "beta" ? (
+        <XboxUpload places={places} gamertag={xb.gamertag} startPlace={`larp:${ov.config.active_port}:main`} running={running} stage={stage} />
       ) : null}
 
       {from === "ps5" ? (
