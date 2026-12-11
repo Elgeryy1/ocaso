@@ -39,15 +39,9 @@ pub struct Release {
 
 /// The latest stable release of `owner/repo` on GitHub.
 pub fn github_latest(repo: &str) -> Res<Release> {
-    let rel: Release = client()?
-        .get(format!("https://api.github.com/repos/{repo}/releases/latest"))
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .map_err(err("conectar con GitHub"))?
-        .error_for_status()
-        .map_err(|e| if e.status().map(|s| s.as_u16()) == Some(404) { "no tiene versiones publicadas".to_string() } else { format!("GitHub respondió con un error: {e}") })?
-        .json()
-        .map_err(err("leer la respuesta de GitHub"))?;
+    let body = crate::gh::get(&format!("https://api.github.com/repos/{repo}/releases/latest"))
+        .map_err(|e| if e.status == 404 { "no tiene versiones publicadas".to_string() } else { e.msg })?;
+    let rel: Release = serde_json::from_str(&body).map_err(err("leer la respuesta de GitHub"))?;
     if rel.prerelease {
         return Err("su última versión es de prueba: no se ofrece".into());
     }

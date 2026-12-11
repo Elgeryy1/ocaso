@@ -71,19 +71,34 @@ fn from_github(list: Vec<GhRelease>) -> Vec<Release> {
     v
 }
 
-/// Every installable version, newest first.
-pub fn releases() -> Res<Vec<Release>> {
-    let list: Vec<GhRelease> = reqwest::blocking::Client::builder()
+/// The list of versions the release script keeps in the repository (docs/versiones.json, the same
+/// fields as GitHub's API). raw.githubusercontent.com is not under the API's 60-an-hour limit.
+fn from_repo() -> Res<Vec<GhRelease>> {
+    reqwest::blocking::Client::builder()
         .user_agent(concat!("Ocaso/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(err("preparar la conexión"))?
-        .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=60"))
+        .get(format!("https://raw.githubusercontent.com/{REPO}/main/docs/versiones.json"))
         .send()
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("no se pudo leer las versiones de Ocaso en GitHub ({e})"))?
+        .map_err(err("leer la lista de versiones"))?
         .json()
-        .map_err(err("leer las versiones de Ocaso"))?;
+        .map_err(err("leer la lista de versiones"))
+}
+
+/// Every installable version, newest first: from the repository's list, or else from GitHub's
+/// API (cached, see gh.rs).
+pub fn releases() -> Res<Vec<Release>> {
+    if let Ok(list) = from_repo() {
+        let v = from_github(list);
+        if !v.is_empty() {
+            return Ok(v);
+        }
+    }
+    let body = crate::gh::get(&format!("https://api.github.com/repos/{REPO}/releases?per_page=60"))
+        .map_err(|e| format!("no se pudo leer las versiones de Ocaso en GitHub: {}", e.msg))?;
+    let list: Vec<GhRelease> = serde_json::from_str(&body).map_err(err("leer las versiones de Ocaso"))?;
     Ok(from_github(list))
 }
 

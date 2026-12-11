@@ -1,6 +1,7 @@
 // Backend messages, second half (see backend.ts).
 // Keys are the exact Spanish text the Rust side sends (Rust escapes like \\ are the same in TS).
 const en: Record<string, string> = {
+  "GitHub deja 60 consultas por hora sin cuenta y desde tu conexión ya se han gastado: vuelve a probar en un rato": "GitHub allows 60 requests an hour without an account and your connection has used them up: try again in a while",
   // ---------- util.rs: what other files pass to ensure_no_port_running / ensure_not_running ----------
   "instalar un mod": "installing a mod",
   "traer partidas": "bringing saves",
@@ -277,6 +278,11 @@ export const TEMPLATES: [string, string][] = [
   ["Windows no aceptó la orden ({0})", "Windows didn't accept the command ({0})"],
   ["no se pudo abrir el script ({0})", "couldn't open the script ({0})"],
   ["no se pudo leer las versiones de Ocaso en GitHub ({0})", "couldn't read Ocaso's versions on GitHub ({0})"],
+  ["no se pudo leer las versiones de Ocaso en GitHub: {0}", "couldn't read Ocaso's versions on GitHub: {0}"],
+  ["GitHub deja 60 consultas por hora sin cuenta y desde tu conexión ya se han gastado: vuelve a probar en {0} min", "GitHub allows 60 requests an hour without an account and your connection has used them up: try again in {0} min"],
+  ["GitHub respondió con un error (HTTP {0})", "GitHub answered with an error (HTTP {0})"],
+  ["no se pudo conectar con GitHub ({0})", "couldn't connect to GitHub ({0})"],
+  ["leer la lista de versiones: {0}", "reading the list of versions: {0}"],
   ["PresentMon no registró fotogramas de {0}.", "PresentMon didn't record any frames from {0}."],
   ["{0} Aproximado con el log de larp.", "{0} Approximate, from larp's log."],
 

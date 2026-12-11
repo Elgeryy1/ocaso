@@ -4,6 +4,7 @@ mod console;
 mod coop;
 mod crash;
 mod discord;
+mod gh;
 mod ini;
 mod launch;
 mod mods;
