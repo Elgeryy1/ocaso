@@ -116,6 +116,10 @@ struct Overview {
     running_pid: Option<u32>,
     session: Option<SessionStart>,
     sandbox_ready: bool,
+    /// The port that jugar starts: "LarpCity" or "VODKA".
+    port_name: String,
+    /// Other ports in the list that already have their own sandbox (each port keeps its own).
+    sandbox_elsewhere: Vec<String>,
     coop_ready: bool,
     lan_ip: String,
     console_mode: bool,
@@ -139,6 +143,8 @@ async fn overview(state: State<'_, AppState>) -> Res<Overview> {
             running_pid: util::larp_running(),
             session,
             sandbox_ready: false,
+            port_name: String::new(),
+            sandbox_elsewhere: vec![],
             coop_ready: false,
             lan_ip: coop::lan_ip().unwrap_or_default(),
             console_mode: console::is_console(),
@@ -153,6 +159,14 @@ async fn overview(state: State<'_, AppState>) -> Res<Overview> {
                 o.build_line = line;
                 o.game_dir = p.game_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
                 o.sandbox_ready = p.title_dir(Profile::Sandbox).is_dir();
+                o.port_name = if p.vodka { "VODKA" } else { "LarpCity" }.to_string();
+                o.sandbox_elsewhere = config
+                    .ports
+                    .iter()
+                    .filter(|q| matches!(q.kind.as_str(), "larpcity" | "vodka") && std::path::Path::new(&q.root) != p.root.as_path())
+                    .filter(|q| Paths::new(&q.root).map(|o| o.title_dir(Profile::Sandbox).is_dir()).unwrap_or(false))
+                    .map(|q| if q.name.is_empty() { if q.kind == "vodka" { "VODKA".to_string() } else { "LarpCity".to_string() } } else { q.name.clone() })
+                    .collect();
                 o.coop_ready = p.title_dir(Profile::Coop).is_dir();
                 o.main_settings = p.settings_ini(Profile::Main).is_file();
             }

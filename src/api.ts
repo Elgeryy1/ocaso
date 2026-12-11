@@ -98,6 +98,7 @@ export interface SessionRecord {
 export interface Overview {
   config: LauncherConfig; root_ok: boolean; root_error: string; build_line: string; version: string;
   game_dir: string; running_pid: number | null; session: SessionStart | null; sandbox_ready: boolean;
+  port_name: string; sandbox_elsewhere: string[];
   coop_ready: boolean; lan_ip: string; console_mode: boolean;
   main_settings: boolean; last_session: SessionRecord | null;
 }

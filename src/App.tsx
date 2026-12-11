@@ -132,7 +132,7 @@ export default function App() {
           <img className="wordmark__mark" src={mark} width={44} height={44} alt="" />
           <span className="wordmark__text">
             <span className="wordmark__name">ocaso</span>
-            <span className="wordmark__sub">{ov?.version ? `LarpCity ${ov.version}` : t("para LarpCity")}</span>
+            <span className="wordmark__sub">{ov?.port_name === "VODKA" ? "VODKA" : ov?.version ? `LarpCity ${ov.version}` : t("para LarpCity")}</span>
           </span>
         </a>
         <nav className="rail__nav" aria-label={t("Secciones")}>

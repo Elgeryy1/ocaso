@@ -53,7 +53,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     setMsg(null);
     try {
       const r = await api.play(profile, safe);
-      const parts = [t("LarpCity arrancado (proceso {pid}).", { pid: r.pid })];
+      const parts = [t("{port} arrancado (proceso {pid}).", { port: ov.port_name || "LarpCity", pid: r.pid })];
       if (safe) parts.push(t("Modo seguro: sin mods, solo esta partida."));
       if (r.backup) parts.push(t("Copia de partidas: {path}.", { path: r.backup }));
       if (r.mods.length) parts.push(t("Mods cargados: {mods}.", { mods: r.mods.join(", ") }));
@@ -183,6 +183,8 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           <p>
             {t("El sandbox es un perfil aparte, con sus propias partidas, ajustes y mods. Comparte la caché de shaders, así que no recompila nada.")}
           </p>
+          {ov.sandbox_elsewhere.length ? <p>{t("Cada port tiene el suyo: el de {otros} va aparte y este {port} aún no tiene.", { otros: ov.sandbox_elsewhere.join(t(" y ")), port: ov.port_name })}</p> : null}
+          {running ? <p className="field__hint">{t("Cierra el juego para crearlo.")}</p> : null}
           <div className="row">
             <Button onClick={() => prepareSandbox(true)} busy={preparing} disabled={running}>{t("crear sandbox con copia de mis partidas")}</Button>
             <Button kind="quiet" onClick={() => prepareSandbox(false)} disabled={running || preparing}>{t("crear sandbox vacío")}</Button>

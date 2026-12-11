@@ -117,6 +117,8 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
           <div className="card">
             <span className="card__title">{t("Sandbox")}</span>
             <span className="card__line">{t("Una copia aparte de tus partidas para hacer el loco con mods sin miedo a romper tu historia.")}</span>
+            {!ov.sandbox_ready && ov.sandbox_elsewhere.length ? <span className="card__line">{t("Cada port tiene el suyo: el de {otros} va aparte y este {port} aún no tiene.", { otros: ov.sandbox_elsewhere.join(t(" y ")), port: ov.port_name })}</span> : null}
+            {!ov.sandbox_ready && running ? <span className="card__line">{t("Cierra el juego para crearlo.")}</span> : null}
             <div className="card__actions">
               {ov.sandbox_ready
                 ? <Button onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null}>{t("jugar en sandbox")}</Button>

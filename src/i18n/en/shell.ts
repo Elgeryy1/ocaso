@@ -1,6 +1,10 @@
 // English for part of the app: exact Spanish text -> English. Filled in by hand.
 // App shell, shared UI, self-update, cache question, console home/setup, help, launcher settings.
 const en: Record<string, string> = {
+  "Jugar": "Play",
+  "secciones": "sections",
+  "Reiniciar": "Restart",
+  "reiniciar en modo consola": "restart in console mode",
   "estándar": "standard",
   "desconocido": "unknown",
   "personalizado": "custom",
