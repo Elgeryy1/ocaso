@@ -69,7 +69,9 @@ const KINDS = [
 ];
 const portsState = {
   ports: [
-    port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true),
+    { ...port("larpcity-1", "LarpCity 1.3", "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", true), has_cache: true },
+    { ...port("larpcity-3", "LarpCity (D:)", "D:\\LARP\\larp-v1.3.0-windows-FULL\\Larp", false), has_cache: false },
+    { ...port("larpcity-4", "LarpCity (disco externo)", "E:\\LARP\\Larp", false), ok: false, error: "no encuentro el disco E: conéctalo o enciéndelo y vuelve aquí", game_ok: false, missing_drive: "E" },
     { ...port("larpcity-2", "LarpCity", "C:\\Juegos\\larp-v1.3.1-windows-FULL\\Larp", false), ok: false, error: "falta configurarlo: decirle dónde está el juego", installed: "", game_dir: "", game_ok: false, needs_setup: true },
     port("darner-1", "Darner", "D:\\Darner", false, "darner", "v2026.12.09.02"),
   ],

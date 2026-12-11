@@ -51,6 +51,12 @@ export function Help({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     const rec = recommend(hw);
     const fast = { ...(PRESETS.find((p) => p.id === "rendimiento") ?? PRESETS[0]).values };
     if (!rec.frameGen) fast.frame_generation = "off";
+    // Already set this way: say so, so nobody waits for a change that will not come.
+    const now = ov.main_settings ? await api.getSettings("main").catch(() => []) : [];
+    const same = ov.main_settings && Object.entries(fast).every(([k, v]) => { const o = now.find((x) => x.key === k); return !o || o.value === v; });
+    if (ov.config.console === "s" && same) {
+      return "Ya lo tenías así: Series S y perfil rendimiento. Si aun así va lento, mira «Va a tirones» y «El juego no arranca o se cierra» aquí debajo, o enchufa el portátil y cierra el navegador mientras juegas.";
+    }
     await api.setConfig({ console: "s" });
     if (!ov.main_settings) return "Puesto en Series S. El perfil rendimiento se podrá aplicar cuando el juego haya arrancado una vez.";
     await api.setSettings("main", fast);

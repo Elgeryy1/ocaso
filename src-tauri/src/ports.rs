@@ -112,6 +112,10 @@ pub struct PortView {
     pub scripted: bool,
     /// A LarpCity that does not know where the game is yet: Ocaso's setup finishes it.
     pub needs_setup: bool,
+    /// LarpCity only: its shader cache has been started (cache\pipelines has files).
+    pub has_cache: bool,
+    /// The drive the port or its game is on, when that drive is not there now ("D").
+    pub missing_drive: String,
 }
 
 /// The program a port starts, for the ones Ocaso does not manage.
@@ -150,8 +154,15 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
         .map(|p| {
             let managed = p.kind == "larpcity";
             let scripted = p.kind == "darner" && is_darner_package(Path::new(&p.root));
-            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted, needs_setup: false };
+            let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted, needs_setup: false, has_cache: false, missing_drive: String::new() };
+            // A disk unplugged or asleep: say so, instead of «falta configurar» or «no encuentro».
+            if let Some(d) = crate::util::missing_drive(Path::new(&p.root)) {
+                v.missing_drive = d.clone();
+                v.error = format!("no encuentro el disco {d}: conéctalo o enciéndelo y vuelve aquí");
+                return v;
+            }
             if managed {
+                v.has_cache = crate::util::cache_built(Path::new(&p.root));
                 match Paths::new(&p.root) {
                     Ok(paths) => {
                         v.ok = true;
@@ -169,6 +180,15 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
             if let Some(d) = game_dir_of(p) {
                 v.port.game_dir = d.to_string_lossy().into_owned();
                 v.game_ok = d.join(TITLE_EXE).is_file();
+                if !v.game_ok {
+                    if let Some(drive) = crate::util::missing_drive(&d) {
+                        // The game's disk is away: nothing to set up, it only has to come back.
+                        v.missing_drive = drive.clone();
+                        v.error = format!("el juego está en el disco {drive} y no lo encuentro: conéctalo o enciéndelo y vuelve aquí");
+                        v.ok = false;
+                        return v;
+                    }
+                }
             }
             v.needs_setup = managed && exe_of(p).is_file() && !v.game_ok;
             v

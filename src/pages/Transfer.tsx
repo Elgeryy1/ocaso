@@ -58,6 +58,11 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
     const un3 = listen<string>("inapp-download", (e) => { if (fromRef.current === "ps5" && e.payload.toLowerCase().endsWith(".zip")) handlers.current.ps5From(e.payload); }).catch(() => () => undefined);
     return () => { un.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); };
   }, []);
+  // What changes after a click is often below the fold: bring it into view.
+  const msgRef = useRef<HTMLDivElement>(null);
+  const smooth = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+  useEffect(() => { if (msg) msgRef.current?.scrollIntoView({ behavior: smooth(), block: "nearest" }); }, [msg]);
+  useEffect(() => { if (scan?.saves.length) document.getElementById("pick-h")?.scrollIntoView({ behavior: smooth(), block: "start" }); }, [scan]);
   useEffect(() => { if (target) api.transferPlaceSaves(target).then(setCurrent).catch(() => setCurrent([])); }, [target, busy]);
 
   const run = async (key: string, f: () => Promise<unknown>) => {
@@ -70,6 +75,11 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
     const s = await api.transferScan(src);
     setSource(src);
     setScan(s);
+    // Bringing saves from a place to that same place would only copy them onto themselves.
+    if (src === `place:${target}`) {
+      const other = st?.places.find((p) => p.writable && p.id !== target && p.id.startsWith(`larp:${ov.config.active_port}:`))?.id ?? st?.places.find((p) => p.writable && p.id !== target)?.id ?? "";
+      setTarget(other);
+    }
     const free = SLOTS.map((x) => x.id);
     const next: Record<string, string> = {};
     s.saves.filter((c) => c.ok && (c.story || c.name.startsWith("sin-nombre"))).forEach((c) => {
@@ -130,7 +140,8 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
   });
 
   const places = st?.places ?? [];
-  const writable = places.filter((p) => p.writable);
+  const fromPlace = source?.startsWith("place:") ? source.slice(6) : null;
+  const writable = places.filter((p) => p.writable && p.id !== fromPlace);
   const labelOf = (id: string) => places.find((p) => p.id === id || p.id.replace(/:/g, "-") === id)?.label ?? id;
   const sourceCards: { id: From; title: string; line: string }[] = [
     { id: "xbox", title: "Xbox Series", line: "Desde tu partida en la nube de Xbox." },
@@ -143,7 +154,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
     <div className="page">
       <PageHead title="traer partida" line="Sigue en el PC por donde ibas en la consola o en otro port. Ocaso no cambia nada de la partida: la copia tal cual y guarda antes lo que tengas." />
       {running ? <Notice tone="warn">Cierra el juego para traer partidas.</Notice> : null}
-      {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+      <div ref={msgRef}>{msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}</div>
 
       <section className="stack" aria-labelledby="from-h">
         <h2 id="from-h">¿de dónde viene?</h2>

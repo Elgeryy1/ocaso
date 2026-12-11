@@ -287,6 +287,19 @@ pub fn copy_dir(src: &Path, dst: &Path) -> Res<u64> {
     Ok(n)
 }
 
+/// A LarpCity whose shader cache has been started: cache\pipelines has something in it.
+pub fn cache_built(root: &Path) -> bool {
+    fs::read_dir(root.join("cache").join("pipelines")).map(|mut r| r.next().is_some()).unwrap_or(false)
+}
+
+/// The drive letter of `p` ("D") when that drive is not there now: a disk unplugged or asleep.
+pub fn missing_drive(p: &Path) -> Option<String> {
+    use std::path::Component;
+    let Some(Component::Prefix(pre)) = p.components().next() else { return None };
+    let s = pre.as_os_str().to_string_lossy().to_uppercase();
+    (s.len() == 2 && s.ends_with(':') && !Path::new(&format!("{s}\\")).exists()).then(|| s[..1].to_string())
+}
+
 pub fn count_files(p: &Path) -> u64 {
     let mut total = 0;
     if let Ok(rd) = fs::read_dir(p) {
@@ -348,4 +361,17 @@ pub fn ensure_not_running(what: &str) -> Res<()> {
         return Err(format!("el juego está abierto: ciérralo antes de {what}"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod drive_tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_drive_is_named_and_a_present_one_is_not() {
+        let gone = ('F'..='W').find(|c| !Path::new(&format!("{c}:\\")).exists()).expect("a free drive letter");
+        assert_eq!(missing_drive(Path::new(&format!(r"{gone}:\GTA6\Larp"))), Some(gone.to_string()));
+        assert_eq!(missing_drive(&std::env::temp_dir()), None);
+        assert_eq!(missing_drive(Path::new(r"\\nas\juegos\Larp")), None);
+    }
 }

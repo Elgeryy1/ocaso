@@ -81,6 +81,16 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     if (!window.confirm(`¿Quitar «${p.name}» de la lista?\n\nSu carpeta (${p.root}) se queda como está, con sus partidas y su caché. Puedes volver a añadirla cuando quieras.`)) return;
     act(`rm-${p.id}`, () => api.portsRemove(p.id), `«${p.name}» ya no está en la lista. Su carpeta sigue en su sitio.`);
   };
+  // Switching only picks which LarpCity «jugar» opens. One without a shader cache is said out loud:
+  // its first game spends 30 to 60 minutes building it, and the player's own cache is in the other.
+  const pickPort = (p: PortView) => {
+    if (!p.has_cache) {
+      const withCache = st?.ports.find((q) => q.managed && q.has_cache && q.id !== p.id);
+      const extra = withCache ? `\n\n«${withCache.name}» ya tiene la suya: con ese no esperas.` : "";
+      if (!window.confirm(`«${p.name}» aún no tiene caché de shaders.\n\nLa primera partida con él tardará de 30 a 60 minutos en prepararla.${extra}\n\n¿Usarlo igualmente?`)) return;
+    }
+    act(`on-${p.id}`, () => api.portsActivate(p.id), `Ahora «jugar» abre «${p.name}».`);
+  };
   const rename = (p: PortView) => act(`rn-${p.id}`, async () => { const r = await api.portsRename(p.id, name); setEditing(null); return r; });
   const gameDir = async (p: PortView) => {
     if (p.scripted) return act(`gd-${p.id}`, () => api.portsGameDir(p.id));
@@ -129,7 +139,8 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   <div className="row">
                     {p.active ? <span className="pill pill--sun">con este juegas</span> : null}
                     {!p.managed ? <span className="pill">menú propio</span> : null}
-                    {p.needs_setup ? <span className="pill pill--bad">falta configurar</span> : !p.ok ? <span className="pill pill--bad">no se encuentra</span> : p.game_ok ? <span className="pill pill--ok">juego encontrado</span> : <span className="pill pill--bad">falta el juego</span>}
+                    {p.missing_drive ? <span className="pill pill--bad">disco {p.missing_drive} desconectado</span> : p.needs_setup ? <span className="pill pill--bad">falta configurar</span> : !p.ok ? <span className="pill pill--bad">no se encuentra</span> : p.game_ok ? <span className="pill pill--ok">juego encontrado</span> : <span className="pill pill--bad">falta el juego</span>}
+                    {p.managed && p.ok && !p.missing_drive ? (p.has_cache ? <span className="pill pill--ok">caché hecha</span> : <span className="pill pill--bad">sin caché todavía</span>) : null}
                     {behind ? <span className="pill pill--sun">hay versión nueva</span> : null}
                   </div>
                   {editing === p.id ? (
@@ -148,7 +159,8 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   <span className="card__meta">{p.ok ? p.root : p.error}</span>
                   {busy === `up-${p.id}` ? bar(`Actualizando ${p.name}`) : null}
                   <div className="card__actions">
-                    {p.managed && !p.active && p.ok ? <Button kind="primary" onClick={() => act(`on-${p.id}`, () => api.portsActivate(p.id), `Ahora juegas con «${p.name}».`)} busy={busy === `on-${p.id}`} disabled={running}>jugar con este</Button> : null}
+                    {p.missing_drive ? <Button kind="primary" onClick={() => act(`look-${p.id}`, load)} busy={busy === `look-${p.id}`}>ya está conectado</Button> : null}
+                    {p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>usar este</Button> : null}
                     {p.managed && (p.ok || p.needs_setup) ? <Button kind={p.needs_setup ? "primary" : "quiet"} onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>configurar</Button> : null}
                     {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>abrir</Button> : null}
                     {!p.managed && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? `actualizar a ${o!.latest}` : "buscar actualización"}</Button> : null}

@@ -38,7 +38,10 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
     let game_dir = paths.game_dir()?;
     let title = game_dir.join(TITLE_EXE);
     if !title.is_file() {
-        return Err(format!("no está el juego en {}: vuelve a ejecutar configure.cmd", title.display()));
+        if let Some(d) = crate::util::missing_drive(&game_dir) {
+            return Err(format!("el juego está en el disco {d} y ahora no lo encuentro: conéctalo o enciéndelo y vuelve a pulsar «jugar»"));
+        }
+        return Err(format!("no encuentro el juego en {}: dile a Ocaso dónde está en «ports», «configurar»", game_dir.display()));
     }
     let opts = read_options(paths);
     if !["30", "40", "60"].contains(&opts.frame_rate.as_str()) {
@@ -101,7 +104,7 @@ pub fn spawn(paths: &Paths, plan: &LaunchPlan, new_cache: bool) -> Res<std::proc
     if let Some(pid) = larp_running() {
         return Err(format!("LarpCity ya está en marcha (proceso {pid})"));
     }
-    if !paths.cache().is_dir() {
+    if !crate::util::cache_built(&paths.root) {
         // Never without asking: a missing cache can mean a wrong folder, and a first build takes
         // 30 to 60 minutes. The app asks first (cache_status) and passes new_cache.
         if !new_cache {

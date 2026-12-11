@@ -128,6 +128,11 @@ export function CoopEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
                     <strong>Pásale la invitación</strong> a tu amigo:
                     <span className="invite" style={{ marginTop: 8 }}><code>{myInvite}</code></span>
                     <span className="row" style={{ marginTop: 8 }}><Button onClick={copy}>copiar invitación</Button></span>
+                    {fresh?.invite ? null : (
+                      <span className="muted" style={{ display: "block", marginTop: 6 }}>
+                        Ahora lleva la dirección de tu casa: solo sirve si tu amigo está en tu mismo wifi. Si juega desde su casa, copia la invitación cuando ya estés dentro del juego: entonces sale la de internet.
+                      </span>
+                    )}
                   </span>
                 </li>
                 <li className={connected ? "is-done" : ""}><span><strong>Elegid personajes distintos</strong> (uno Lucía, otro Jason) y no los cambiéis durante la partida.</span></li>

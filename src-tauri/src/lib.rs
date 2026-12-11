@@ -245,7 +245,7 @@ async fn cache_status(state: State<'_, AppState>) -> Res<CacheStatus> {
     let p = paths(&state)?;
     blocking(move || {
         let name = cfg.ports.iter().find(|q| q.id == cfg.active_port).map(|q| q.name.clone()).unwrap_or_else(|| "LarpCity".into());
-        let has_cache = p.cache().is_dir();
+        let has_cache = util::cache_built(&p.root);
         let other = if has_cache {
             None
         } else {

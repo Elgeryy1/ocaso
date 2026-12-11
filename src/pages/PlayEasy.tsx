@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errText, fmt1, fmtStamp, IniOption, LogReport, Overview, PortsState, PROFILE_LABEL, ProfileKey, Slot } from "../api";
 import { PRESETS } from "../labels";
 import { Button, Notice, Readout } from "../ui";
@@ -28,6 +28,19 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     api.portsList().then(setPorts).catch(() => setPorts(null));
   }, [running]);
 
+  // «Abriendo el juego…» is only true until the game shows its first frames, or until it closes.
+  const OPENING = "Abriendo el juego…";
+  const wasRunning = useRef(false);
+  const power = useRef("");
+  const settle = (m: { tone: "ok" | "error" | "info"; text: string } | null) => (m?.text.startsWith(OPENING) ? (power.current ? { tone: "info" as const, text: power.current } : null) : m);
+  useEffect(() => {
+    if (wasRunning.current && !running) setMsg(settle);
+    wasRunning.current = running;
+  }, [running]);
+  useEffect(() => {
+    if (live && live.summary.samples > 0) setMsg(settle);
+  }, [live]);
+
   useEffect(() => {
     if (!running) { setLive(null); return; }
     const poll = () => api.perfReport().then(setLive).catch(() => undefined);
@@ -41,7 +54,8 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     setMsg(null);
     try {
       const r = await api.play(profile);
-      setMsg({ tone: "ok", text: `Abriendo el juego… La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
+      power.current = r.power ?? "";
+      setMsg({ tone: "ok", text: `${OPENING} La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
       refresh();
     } catch (e) {
       setMsg({ tone: "error", text: errText(e) });
