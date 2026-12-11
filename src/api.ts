@@ -72,10 +72,16 @@ export interface GameCheck { dir: string; ok: boolean; problems: string[]; notes
 export interface HeapState { nvidia: boolean; vram_mb: number; current_mb: number | null; recommended_mb: number; ok: boolean }
 export interface OcasoRelease { version: string; beta: boolean; date: string; notes: string }
 export interface OcasoVersions { current: string; channel: "estable" | "beta"; releases: OcasoRelease[] }
-export interface ShopBuild { ports: string[]; version: string; url: string; sha256: string; size: number }
-export interface ShopOffer { id: string; name: string; author: string; page: string; license: string; about: string; how: string; trainer: boolean; loader: string; build: ShopBuild; installed: string; blocked: string }
-export interface ShopInstalled { id: string; name: string; version: string; trainer: boolean }
-export interface ShopState { port_name: string; port_kind: string; offers: ShopOffer[]; orphans: ShopInstalled[]; error: string }
+export interface ShopBuild { ports: string[]; version: string; date: string; changelog: string; url: string; sha256: string; size: number }
+export interface ShopOffer {
+  id: string; name: string; author: string; page: string; license: string; about: string; how: string; trainer: boolean; loader: string;
+  category: string; featured: boolean; experimental: boolean; about_en: string; how_en: string; requires: string[]; conflicts: string[]; images: string[];
+  build: ShopBuild; installed: string; update: boolean; versions: string[]; blocked: string;
+}
+export interface ShopInstalled { id: string; name: string; version: string; trainer: boolean; when?: string }
+export interface ShopPack { id: string; name: string; name_en: string; about: string; about_en: string; mods: string[]; missing: string[]; installed: number }
+export interface ShopState { port_name: string; port_kind: string; offers: ShopOffer[]; packs: ShopPack[]; orphans: ShopInstalled[]; error: string }
+export interface ShopHistory { when: string; action: "instalar" | "actualizar" | "volver" | "quitar"; id: string; name: string; version: string; from: string; ok: boolean; error: string }
 export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; parts_missing?: string[]; vodka?: boolean; ready: boolean }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
@@ -203,7 +209,10 @@ export const api = {
   ocasoCheck: () => invoke<OcasoRelease | null>("ocaso_check"),
   ocasoSetChannel: (channel: "estable" | "beta") => invoke<void>("ocaso_set_channel", { channel }),
   ocasoInstall: (version: string) => invoke<void>("ocaso_install", { version }),
-  shopInstall: (id: string) => invoke<string>("shop_install", { id }),
+  shopInstall: (id: string, version?: string) => invoke<string>("shop_install", { id, version: version ?? null }),
+  shopPlan: (ids: string[]) => invoke<string[]>("shop_plan", { ids }),
+  shopHistory: () => invoke<ShopHistory[]>("shop_history"),
+  shopImage: (page: string, url: string) => invoke<string>("shop_image", { page, url }),
   shopRemove: (id: string) => invoke<string>("shop_remove", { id }),
   hardware: () => invoke<Hardware>("hardware"),
   heavyProcesses: () => invoke<HeavyProcess[]>("heavy_processes"),

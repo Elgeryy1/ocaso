@@ -1,0 +1,74 @@
+# The store catalogue (tienda/catalogo-3.json) is checked:
+# - on every pull request and push that changes it: Ocaso's rules, and every download's SHA-256;
+# - every day: also new releases of each mod and new projects on GitHub. Proposals go to a pull
+#   request a person reviews; nothing reaches players until it is merged into main.
+name: tienda
+
+on:
+  pull_request:
+    paths: ["tienda/**"]
+  push:
+    branches: [main]
+    paths: ["tienda/**"]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  comprobar:
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Reglas y descargas
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tienda/comprobar.mjs --online
+
+  revision-diaria:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Revisar la tienda
+        id: rev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          node tienda/comprobar.mjs --online --novedades --informe informe.md --propuesta propuesta.json
+          echo "fallos=$?" >> "$GITHUB_OUTPUT"
+      - name: Informe en una incidencia
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=$(gh issue list --label tienda --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file informe.md
+          else gh label create tienda --color FF8A3D --force >/dev/null; gh issue create --title "Revisión de la tienda" --label tienda --body-file informe.md
+          fi
+      - name: Propuesta de versiones nuevas (pull request, sin publicar)
+        if: hashFiles('propuesta.json') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rama="tienda/propuesta-$(date +%Y%m%d)"
+          git config user.name "ocaso-tienda"
+          git config user.email "ocaso-tienda@users.noreply.github.com"
+          git checkout -b "$rama"
+          mv propuesta.json tienda/catalogo-3.json
+          node tienda/comprobar.mjs || { echo "la propuesta no pasa las reglas: no se abre"; exit 0; }
+          git add tienda/catalogo-3.json
+          git commit -m "tienda: versiones nuevas propuestas"
+          git push -f origin "$rama"
+          gh pr create --draft --title "Tienda: versiones nuevas propuestas" --body-file informe.md --head "$rama" || true

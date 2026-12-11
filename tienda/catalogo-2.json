@@ -13,13 +13,18 @@
       "loader": "xinput1_4.dll",
       "builds": [
         {
-          "ports": ["larpcity", "vodka"],
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.10.2-alpha",
           "url": "https://github.com/ACDevkit/Kerosene/releases/download/v0.10.2-alpha/Kerosene-0.10.2-alpha-larp.zip",
           "sha256": "09f676c91e06bfd9a51e638588f7f458307cdb94a07adc0d8b2ce0551d1b7c2b",
           "size": 3977108,
           "library": "mods",
-          "beside_exe": ["bin/xinput1_4.dll"],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
           "beside_base": "bin/"
         }
       ]
@@ -36,7 +41,9 @@
       "loader": "xinput1_4.dll",
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.4.0",
           "url": "https://github.com/letilav0/VISE/releases/download/v0.4.0/VISE-Runner-Bundle-0.4.0-windows-x64.zip",
           "sha256": "63ff34f61f2b126630fc43480197d867b86408a5a78d6c2753c1d1d8a7e20e6e",
@@ -55,7 +62,9 @@
             "VISE-Runner-Bundle-0.4.0-windows-x64/licenses/"
           ],
           "beside_base": "VISE-Runner-Bundle-0.4.0-windows-x64/",
-          "keep": ["vise.ini"]
+          "keep": [
+            "vise.ini"
+          ]
         }
       ]
     },
@@ -67,16 +76,23 @@
       "license": "MIT",
       "about": "Con la radio del coche apagada suena la música de tu PC (Spotify, YouTube, VLC…) y sale en pantalla con su carátula.",
       "how": "Actívalo en el menú de Kerosene: Addons, Spotify Radio.",
-      "requires": ["kerosene"],
+      "requires": [
+        "kerosene"
+      ],
       "builds": [
         {
-          "ports": ["larpcity", "vodka"],
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.7",
           "url": "https://github.com/Yannam-Builds/spotify-radio-kerosene/releases/download/v0.7/SpotifyRadio-0.7-larp-vodka-Kerosene-addon.zip",
           "sha256": "8930d0777da2d42e488232421b817d395ef1fa05b1893d2e9fdd3cac96170bd5",
           "size": 154030,
           "library": "SpotifyRadio-0.7",
-          "library_only": ["SpotifyRadio-0.7/SpotifyRadio.asi"]
+          "library_only": [
+            "SpotifyRadio-0.7/SpotifyRadio.asi"
+          ]
         }
       ]
     },
@@ -88,16 +104,24 @@
       "license": "MIT",
       "about": "Editor de mapa dentro del juego: coloca, mueve y guarda objetos, coches y personas.",
       "how": "En el juego, ábrelo con F1.",
-      "requires": ["kerosene"],
+      "requires": [
+        "kerosene"
+      ],
       "builds": [
         {
-          "ports": ["larpcity", "vodka"],
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.0.2",
           "url": "https://github.com/TheImZguy/IMZMapEditor/releases/download/v1.0.2/IMZMapEditor-v1.0.2.zip",
           "sha256": "af7c5bb0e35dcda178db5151721158d3e5fc57b175d43af65a232249b40fffca",
           "size": 530461,
           "library": ".",
-          "library_only": ["IMZMapEditor.asi", "IMZMapEditor/"]
+          "library_only": [
+            "IMZMapEditor.asi",
+            "IMZMapEditor/"
+          ]
         }
       ]
     },
@@ -109,10 +133,15 @@
       "license": "MIT",
       "about": "Cámara libre para volar por el mapa, congelar el mundo y grabar movimientos de cámara para vídeos.",
       "how": "En el juego, ábrela con F1.",
-      "requires": ["kerosene"],
+      "requires": [
+        "kerosene"
+      ],
       "builds": [
         {
-          "ports": ["larpcity", "vodka"],
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.3.0",
           "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
           "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
@@ -129,15 +158,21 @@
       "license": "MIT",
       "about": "Cámara libre para volar por el mapa, congelar el mundo y grabar movimientos de cámara para vídeos.",
       "how": "En el juego, ábrela con F1.",
-      "requires": ["vise"],
+      "requires": [
+        "vise"
+      ],
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.3.0",
           "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
           "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
           "size": 732203,
-          "beside_exe": ["VISE/SimpleCamera.asi"],
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
           "beside_base": "VISE/",
           "beside_dir": "plugins/"
         }
@@ -151,15 +186,21 @@
       "license": "GPL-3.0",
       "about": "El botón de la sirena de los coches de emergencia va en tres pasos: solo luces, luces y sirena, y apagado.",
       "how": "Usa el botón de la sirena del juego, con mando o teclado.",
-      "requires": ["vise"],
+      "requires": [
+        "vise"
+      ],
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.1.0",
           "url": "https://github.com/keiranross/lightbar/releases/download/v1.1.0/lightbar.luau",
           "sha256": "16179b19b6a19d4a44fc5567b41cc4ee3a34f48d3f10eb99447d5db6fc44f374",
           "size": 12430,
-          "beside_exe": ["lightbar.luau"],
+          "beside_exe": [
+            "lightbar.luau"
+          ],
           "beside_dir": "scripts/"
         }
       ]
@@ -173,17 +214,26 @@
       "about": "Coches que vuelan, activados con combinaciones de teclas o del mando.",
       "how": "Las combinaciones están en su página de GitHub.",
       "trainer": true,
-      "requires": ["vise"],
+      "requires": [
+        "vise"
+      ],
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.1.0",
           "url": "https://github.com/iMex6K/FlyingCarsGTAVI/releases/download/v1.1.0/FlyingCars-1.1.0.zip",
           "sha256": "ba80684e4321fce36447d1eedc117f7ec23ce5ca7b0d1e10660232e2ed00b40d",
           "size": 171075,
-          "beside_exe": ["bin/plugins/", "bin/scripts/FlyingCars.luau"],
+          "beside_exe": [
+            "bin/plugins/",
+            "bin/scripts/FlyingCars.luau"
+          ],
           "beside_base": "bin/",
-          "keep": ["plugins/FlyingCars/FlyingCars.ini"]
+          "keep": [
+            "plugins/FlyingCars/FlyingCars.ini"
+          ]
         }
       ]
     },
@@ -195,16 +245,25 @@
       "license": "MIT",
       "about": "Poderes de velocista: el mundo va a cámara lenta mientras tú te mueves normal.",
       "how": "En el juego, actívalo con E; T, G e Y cambian la velocidad.",
-      "requires": ["vise"],
+      "requires": [
+        "vise"
+      ],
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.1.0",
           "url": "https://github.com/ApolloVulpez/QuicksilverVI/releases/download/v0.1.0/QuicksilverVI-0.1.0.zip",
           "sha256": "b67c22a5153c517d11f7686c9732348f02b1430a4060b9b47b78db39c48de64f",
           "size": 207295,
-          "beside_exe": ["plugins/quicksilver.asi", "quicksilver.ini"],
-          "keep": ["quicksilver.ini"]
+          "beside_exe": [
+            "plugins/quicksilver.asi",
+            "quicksilver.ini"
+          ],
+          "keep": [
+            "quicksilver.ini"
+          ]
         }
       ]
     },
@@ -216,34 +275,21 @@
       "license": "GPL-3.0",
       "about": "Editor de personaje dentro del juego: cuerpo, cara, ropa y pelo, con colores.",
       "how": "En el juego, ábrelo con F5 (o RB y cruceta derecha).",
-      "requires": ["vise"],
+      "requires": [
+        "vise"
+      ],
       "builds": [
         {
-          "ports": ["larpcity"],
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.30.1",
           "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.30.1/ModmeeCharacterEditor-0.30.1.zip",
           "sha256": "4d764aed15611eea7c3d45ef7016d5f6bc79b3fff42d7340bca692fa81110a66",
           "size": 3937202,
-          "beside_exe": ["plugins/"]
-        }
-      ]
-    },
-    {
-      "id": "vi-vignette",
-      "name": "vi-vignette",
-      "author": "SomeBuddy23",
-      "page": "https://github.com/SomeBuddy23/vi-vignette",
-      "license": "GPL-3.0",
-      "about": "Quita el oscurecimiento de las esquinas de la pantalla al apuntar y al conducir rápido.",
-      "how": "No tiene tecla: funciona solo.",
-      "builds": [
-        {
-          "ports": ["larpcity"],
-          "version": "0.2.1",
-          "url": "https://github.com/SomeBuddy23/vi-vignette/releases/download/v0.2.1/vi-vignette-0.2.1.zip",
-          "sha256": "7497ed77d521c43ce4e5e44dbd166621cf6a135e0440c2026ec8685ddc6fdac6",
-          "size": 75674,
-          "library": "dist/vi-vignette-0.2.1/bin"
+          "beside_exe": [
+            "plugins/"
+          ]
         }
       ]
     }

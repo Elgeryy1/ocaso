@@ -20,16 +20,42 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/tienda/catalogo-2.json";
+// Catalogue files: catalogo.json (version 1) for Ocaso 2.1.9, catalogo-2.json (version 2) for
+// 2.1.10 to 2.1.12, catalogo-3.json (version 3: categories, English, images, conflicts, packs,
+// several versions per mod) from 2.2.0. The older ones stay as they are for those versions.
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/tienda/catalogo-3.json";
+pub const CATALOG_VERSION: u32 = 3;
 const MAX_DOWNLOAD: u64 = 256 * 1024 * 1024;
+const MAX_IMAGE: u64 = 6 * 1024 * 1024;
+/// How many versions of each mod stay downloaded, to go back to one without the internet.
+const KEEP_VERSIONS: usize = 3;
+
+pub const CATEGORIES: &[&str] = &[
+    "gameplay", "vehicles", "graphics", "performance", "textures", "characters", "clothing", "sound", "roleplay", "ai", "combat", "cameras", "interface", "controllers", "maps", "menus", "frameworks", "tools",
+];
 
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Catalog {
     pub version: u32,
     pub mods: Vec<Entry>,
+    /// Collections of mods that work together.
+    #[serde(default)]
+    pub packs: Vec<Pack>,
 }
 
-#[derive(Deserialize, Serialize, Clone)]
+#[derive(Deserialize, Serialize, Clone, Default)]
+pub struct Pack {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub name_en: String,
+    pub about: String,
+    #[serde(default)]
+    pub about_en: String,
+    pub mods: Vec<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Default)]
 pub struct Entry {
     pub id: String,
     pub name: String,
@@ -41,6 +67,25 @@ pub struct Entry {
     /// How to use it once in the game (its key, its menu).
     #[serde(default)]
     pub how: String,
+    /// One of CATEGORIES.
+    #[serde(default)]
+    pub category: String,
+    /// Picked by hand for «destacados» (never from download counts).
+    #[serde(default)]
+    pub featured: bool,
+    /// Early or unfinished: shown under «experimentales».
+    #[serde(default)]
+    pub experimental: bool,
+    #[serde(default)]
+    pub about_en: String,
+    #[serde(default)]
+    pub how_en: String,
+    /// Store mods it cannot be installed with.
+    #[serde(default)]
+    pub conflicts: Vec<String>,
+    /// Pictures from the mod's own repository (the first is the cover).
+    #[serde(default)]
+    pub images: Vec<String>,
     /// A menu with cheats (god mode, money...): story and sandbox only, never co-op.
     #[serde(default)]
     pub trainer: bool,
@@ -48,17 +93,24 @@ pub struct Entry {
     /// cannot be installed together.
     #[serde(default)]
     pub loader: String,
-    /// Store mods it needs installed first (a Kerosene addon needs "kerosene").
+    /// Store mods it needs installed first (a Kerosene addon needs "kerosene"). "a|b" means
+    /// either one (a ViceHook plugin runs with Kerosene, which ships ViceHook, or ViceHook alone).
     #[serde(default)]
     pub requires: Vec<String>,
     pub builds: Vec<Build>,
 }
 
-#[derive(Deserialize, Serialize, Clone)]
+#[derive(Deserialize, Serialize, Clone, Default)]
 pub struct Build {
     /// Ocaso's port kinds it is for: "larpcity", "vodka".
     pub ports: Vec<String>,
     pub version: String,
+    /// The release's date, YYYY-MM-DD.
+    #[serde(default)]
+    pub date: String,
+    /// What changed, from the release notes.
+    #[serde(default)]
+    pub changelog: String,
     pub url: String,
     pub sha256: String,
     #[serde(default)]
@@ -100,18 +152,39 @@ pub struct Installed {
     /// Store mods it needs (they cannot be removed while it is in).
     #[serde(default)]
     pub requires: Vec<String>,
+    /// Store mods it cannot be installed with (kept here so it holds without the catalogue).
+    #[serde(default)]
+    pub conflicts: Vec<String>,
+    /// When it was installed, YYYY-MM-DD HH:MM.
+    #[serde(default)]
+    pub when: String,
 }
 
 #[derive(Serialize, Clone)]
 pub struct Offer {
     #[serde(flatten)]
     pub entry: Entry,
-    /// The build for the port being played.
+    /// The newest build for the port being played.
     pub build: Build,
     /// The version installed in this port ("" when it is not).
     pub installed: String,
+    /// A newer version than the installed one is in the catalogue.
+    pub update: bool,
+    /// Every version that can be installed here, newest first (the catalogue's and the ones kept
+    /// downloaded), to go back to an older one.
+    pub versions: Vec<String>,
     /// Why it cannot be installed now (another mod uses its loader...), "" when it can.
     pub blocked: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct PackView {
+    #[serde(flatten)]
+    pub pack: Pack,
+    /// Its mods that this port cannot load (the pack installs the rest).
+    pub missing: Vec<String>,
+    /// How many of its mods are already in.
+    pub installed: usize,
 }
 
 #[derive(Serialize)]
@@ -119,9 +192,25 @@ pub struct Shop {
     pub port_name: String,
     pub port_kind: String,
     pub offers: Vec<Offer>,
+    pub packs: Vec<PackView>,
     /// Installed here but no longer in the catalogue (or not for this port): it can still be removed.
     pub orphans: Vec<Installed>,
     /// Why the catalogue could not be read ("" when it was).
+    pub error: String,
+}
+
+/// One line of enhanced\tienda\historial.jsonl.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct History {
+    pub when: String,
+    /// instalar | actualizar | volver | quitar
+    pub action: String,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// The version it had before ("" when none).
+    pub from: String,
+    pub ok: bool,
     pub error: String,
 }
 
@@ -148,10 +237,54 @@ pub fn fetch_catalog() -> Res<Catalog> {
 
 pub fn parse_catalog(text: &str) -> Res<Catalog> {
     let c: Catalog = serde_json::from_str(text).map_err(|e| format!("la tienda tiene un formato que esta versión de Ocaso no entiende ({e}): actualiza Ocaso"))?;
-    if c.version != 2 {
+    if c.version != CATALOG_VERSION {
         return Err("la tienda es de una versión más nueva de Ocaso: actualízalo en «ajustes»".into());
     }
     Ok(c)
+}
+
+/// "0.10.2-alpha" < "0.10.2" < "0.10.10": numbers compared as numbers, a suffix makes it earlier.
+pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
+    let split = |s: &str| -> (Vec<u64>, String) {
+        let s = s.trim().trim_start_matches(['v', 'V']);
+        let (core, pre) = match s.find(['-', '+']) {
+            Some(i) => (&s[..i], s[i + 1..].to_string()),
+            None => (s, String::new()),
+        };
+        (core.split('.').map(|x| x.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0)).collect(), pre)
+    };
+    let (na, pa) = split(a);
+    let (nb, pb) = split(b);
+    for i in 0..na.len().max(nb.len()) {
+        let (x, y) = (na.get(i).copied().unwrap_or(0), nb.get(i).copied().unwrap_or(0));
+        if x != y {
+            return x.cmp(&y);
+        }
+    }
+    match (pa.is_empty(), pb.is_empty()) {
+        (true, false) => std::cmp::Ordering::Greater,
+        (false, true) => std::cmp::Ordering::Less,
+        _ => pa.cmp(&pb),
+    }
+}
+
+/// The build of `e` for this port: the version asked for, else the newest.
+pub fn pick_build(e: &Entry, kind: &str, want: Option<&str>) -> Option<Build> {
+    let mut v: Vec<&Build> = e.builds.iter().filter(|b| b.ports.iter().any(|p| p == kind)).collect();
+    if let Some(w) = want {
+        return v.into_iter().find(|b| b.version == w).cloned();
+    }
+    v.sort_by(|a, b| cmp_version(&b.version, &a.version));
+    v.first().map(|b| (*b).clone())
+}
+
+/// Pictures are only taken from GitHub: the mod's own repository, or images in its README.
+pub fn image_allowed(page: &str, url: &str) -> bool {
+    let repo = page.trim_end_matches('/').trim_start_matches("https://github.com/");
+    url.starts_with(&format!("https://raw.githubusercontent.com/{repo}/"))
+        || url.starts_with(&format!("https://github.com/{repo}/raw/"))
+        || url.starts_with("https://github.com/user-attachments/assets/")
+        || url.starts_with("https://user-images.githubusercontent.com/")
 }
 
 /// The rules every entry meets before anything is downloaded.
@@ -173,11 +306,17 @@ fn check_entry(e: &Entry, b: &Build) -> Res<()> {
     if b.library.is_empty() && b.beside_exe.is_empty() {
         return Err(format!("{}: la tienda no dice dónde van sus archivos", e.name));
     }
-    if e.requires.iter().any(|r| r == &e.id || r.is_empty()) {
+    if e.requires.iter().any(|r| r.split('|').any(|a| a == e.id || a.is_empty())) {
         return Err(format!("{}: dependencias no válidas", e.name));
     }
     if !e.loader.is_empty() && (e.loader.contains(['/', '\\']) || e.loader.contains("..")) {
         return Err(format!("{}: cargador no válido", e.name));
+    }
+    if e.conflicts.iter().any(|c| c == &e.id || c.is_empty()) {
+        return Err(format!("{}: incompatibilidades no válidas", e.name));
+    }
+    if b.version.is_empty() || b.version.contains(['/', '\\', ':']) {
+        return Err(format!("{}: versión no válida", e.name));
     }
     Ok(())
 }
@@ -223,10 +362,18 @@ pub fn trainer_beside_exe(paths: &Paths) -> Option<String> {
     installed(paths).into_iter().find(|i| i.trainer && i.library_id.is_empty() && !i.placed.is_empty()).map(|i| i.name)
 }
 
+/// A store mod installed here that `e` cannot be installed with (either one says so).
+fn conflict_with<'a>(e: &Entry, mine: &'a [Installed]) -> Option<&'a Installed> {
+    mine.iter().find(|i| i.id != e.id && (e.conflicts.contains(&i.id) || i.conflicts.contains(&e.id)))
+}
+
 fn blocked(paths: &Paths, e: &Entry, mine: &[Installed]) -> String {
+    if let Some(o) = conflict_with(e, mine) {
+        return format!("no funciona junto a {}: quita {} para instalar este", o.name, o.name);
+    }
     for r in &e.requires {
-        if !mine.iter().any(|i| &i.id == r) {
-            return format!("necesita {r} instalado: instálalo antes desde esta misma tienda");
+        if !r.split('|').any(|alt| mine.iter().any(|i| i.id == alt)) {
+            return format!("necesita {} instalado: instálalo antes desde esta misma tienda", r.replace('|', " o "));
         }
     }
     if e.loader.is_empty() {
@@ -246,17 +393,38 @@ fn blocked(paths: &Paths, e: &Entry, mine: &[Installed]) -> String {
 pub fn shop(paths: &Paths, port_name: &str, catalog: Res<Catalog>) -> Shop {
     let kind = port_kind(paths);
     let mine = installed(paths);
-    let mut s = Shop { port_name: port_name.to_string(), port_kind: kind.to_string(), offers: vec![], orphans: vec![], error: String::new() };
+    let mut s = Shop { port_name: port_name.to_string(), port_kind: kind.to_string(), offers: vec![], packs: vec![], orphans: vec![], error: String::new() };
     match catalog {
         Ok(c) => {
-            for e in c.mods {
-                let Some(b) = e.builds.iter().find(|b| b.ports.iter().any(|p| p == kind)).cloned() else { continue };
-                if check_entry(&e, &b).is_err() {
+            for mut e in c.mods {
+                let Some(b) = pick_build(&e, kind, None) else { continue };
+                if check_entry(&e, &b).is_err() || e.builds.iter().filter(|x| x.ports.iter().any(|p| p == kind)).any(|x| check_entry(&e, x).is_err()) {
                     continue;
                 }
+                let page = e.page.clone();
+                e.images.retain(|u| image_allowed(&page, u));
+                if !CATEGORIES.contains(&e.category.as_str()) {
+                    e.category = "tools".into();
+                }
                 let installed = mine.iter().find(|i| i.id == e.id).map(|i| i.version.clone()).unwrap_or_default();
+                let update = !installed.is_empty() && cmp_version(&b.version, &installed) == std::cmp::Ordering::Greater;
+                let mut versions: Vec<String> = e.builds.iter().filter(|x| x.ports.iter().any(|p| p == kind)).map(|x| x.version.clone()).collect();
+                for (v, _) in cached(paths, &e.id) {
+                    if !versions.contains(&v) {
+                        versions.push(v);
+                    }
+                }
+                versions.sort_by(|a, b| cmp_version(b, a));
                 let blocked = blocked(paths, &e, &mine);
-                s.offers.push(Offer { entry: e, build: b, installed, blocked });
+                s.offers.push(Offer { entry: e, build: b, installed, update, versions, blocked });
+            }
+            for p in c.packs {
+                let missing: Vec<String> = p.mods.iter().filter(|m| !s.offers.iter().any(|o| &o.entry.id == *m)).cloned().collect();
+                if missing.len() == p.mods.len() {
+                    continue;
+                }
+                let installed = p.mods.iter().filter(|m| mine.iter().any(|i| &i.id == *m)).count();
+                s.packs.push(PackView { pack: p, missing, installed });
             }
             s.orphans = mine.into_iter().filter(|i| !s.offers.iter().any(|o| o.entry.id == i.id)).collect();
         }
@@ -266,6 +434,201 @@ pub fn shop(paths: &Paths, port_name: &str, catalog: Res<Catalog>) -> Shop {
         }
     }
     s
+}
+
+/// What installing `ids` takes, in order: the store mods they need that are not in yet come first.
+/// Refused when one is not for this port, two of them (or one and an installed mod) cannot be
+/// together, or two use the same loader. The player sees the list and says yes before anything.
+pub fn plan(all: &[Entry], kind: &str, mine: &[Installed], ids: &[String]) -> Res<Vec<String>> {
+    fn visit(id: &str, all: &[Entry], kind: &str, mine: &[Installed], out: &mut Vec<String>, stack: &mut Vec<String>) -> Res<()> {
+        if out.iter().any(|x| x == id) || (mine.iter().any(|i| i.id == id) && !stack.is_empty()) {
+            return Ok(());
+        }
+        if stack.iter().any(|x| x == id) {
+            return Err(format!("la tienda tiene una dependencia circular en {id}"));
+        }
+        let e = all.iter().find(|e| e.id == id).ok_or_else(|| format!("{id} no está en la tienda"))?;
+        pick_build(e, kind, None).ok_or_else(|| format!("{} no funciona con este port", e.name))?;
+        stack.push(id.to_string());
+        for r in &e.requires {
+            let alts: Vec<&str> = r.split('|').collect();
+            if alts.iter().any(|a| out.iter().any(|x| x == a) || mine.iter().any(|i| i.id == *a)) {
+                continue;
+            }
+            // none in yet: the first one listed that this port can load, preferring one that can
+            // sit beside what is installed and what this plan already brings (VISE + ViceHook, not Kerosene)
+            let loads: Vec<&Entry> = alts.iter().filter_map(|a| all.iter().find(|x| x.id == *a && pick_build(x, kind, None).is_some())).collect();
+            let near: Vec<&Entry> = out.iter().chain(stack.iter()).filter_map(|id| all.iter().find(|x| &x.id == id)).collect();
+            let clash = |x: &Entry| {
+                mine.iter().any(|i| x.conflicts.contains(&i.id) || i.conflicts.contains(&x.id) || (!x.loader.is_empty() && x.loader.eq_ignore_ascii_case(&i.loader)))
+                    || near.iter().any(|o| x.conflicts.contains(&o.id) || o.conflicts.contains(&x.id) || (!x.loader.is_empty() && x.loader.eq_ignore_ascii_case(&o.loader)))
+            };
+            let pick = loads.iter().find(|x| !clash(x)).or(loads.first()).map(|x| x.id.as_str()).ok_or_else(|| format!("{} necesita {}, que no funciona con este port", e.name, r.replace('|', " o ")))?;
+            visit(pick, all, kind, mine, out, stack)?;
+        }
+        stack.pop();
+        if !mine.iter().any(|i| i.id == id) || stack.is_empty() {
+            out.push(id.to_string());
+        }
+        Ok(())
+    }
+    let mut out = vec![];
+    for id in ids {
+        visit(id, all, kind, mine, &mut out, &mut vec![])?;
+    }
+    for (n, id) in out.iter().enumerate() {
+        let e = all.iter().find(|e| &e.id == id).unwrap();
+        if let Some(o) = conflict_with(e, mine) {
+            return Err(format!("{} no funciona junto a {}, que tienes instalado", e.name, o.name));
+        }
+        for other in out.iter().skip(n + 1) {
+            let f = all.iter().find(|x| &x.id == other).unwrap();
+            if e.conflicts.contains(other) || f.conflicts.contains(id) {
+                return Err(format!("{} y {} no funcionan juntos", e.name, f.name));
+            }
+            if !e.loader.is_empty() && e.loader.eq_ignore_ascii_case(&f.loader) {
+                return Err(format!("{} y {} usan el mismo cargador ({}): solo puede haber uno", e.name, f.name, e.loader));
+            }
+        }
+        if !e.loader.is_empty() {
+            if let Some(o) = mine.iter().find(|i| &i.id != id && i.loader.eq_ignore_ascii_case(&e.loader)) {
+                return Err(format!("{} usa el mismo cargador ({}) que {}, que tienes instalado", e.name, e.loader, o.name));
+            }
+        }
+    }
+    Ok(out)
+}
+
+// ---------- the versions kept downloaded, and the history ----------
+
+fn cache_dir(paths: &Paths) -> PathBuf {
+    store_dir(paths).join("descargas")
+}
+
+fn cache_key(id: &str, version: &str) -> String {
+    let v: String = version.chars().map(|c| if c.is_ascii_alphanumeric() || ".-_+".contains(c) { c } else { '_' }).collect();
+    format!("{id}@{v}")
+}
+
+#[derive(Serialize, Deserialize)]
+struct Cached {
+    entry: Entry,
+    build: Build,
+}
+
+/// The versions of `id` kept downloaded here: (version, what the catalogue said of it).
+fn cached(paths: &Paths, id: &str) -> Vec<(String, Cached)> {
+    let mut v = vec![];
+    for f in fs::read_dir(cache_dir(paths)).into_iter().flatten().flatten() {
+        let n = f.file_name().to_string_lossy().to_string();
+        if !n.starts_with(&format!("{id}@")) || !n.ends_with(".json") {
+            continue;
+        }
+        if let Some(c) = fs::read_to_string(f.path()).ok().and_then(|s| serde_json::from_str::<Cached>(&s).ok()) {
+            if c.entry.id == id && f.path().with_extension("bin").is_file() {
+                v.push((c.build.version.clone(), c));
+            }
+        }
+    }
+    v.sort_by(|a, b| cmp_version(&b.0, &a.0));
+    v
+}
+
+fn keep_download(paths: &Paths, e: &Entry, b: &Build, archive: &Path) {
+    let dir = cache_dir(paths);
+    if fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let key = cache_key(&e.id, &b.version);
+    if fs::copy(archive, dir.join(format!("{key}.bin"))).is_ok() {
+        let _ = fs::write(dir.join(format!("{key}.json")), serde_json::to_vec_pretty(&Cached { entry: e.clone(), build: b.clone() }).unwrap());
+    }
+    for (v, _) in cached(paths, &e.id).into_iter().skip(KEEP_VERSIONS) {
+        let k = cache_key(&e.id, &v);
+        let _ = fs::remove_file(dir.join(format!("{k}.bin")));
+        let _ = fs::remove_file(dir.join(format!("{k}.json")));
+    }
+}
+
+fn record(paths: &Paths, h: History) {
+    let _ = fs::create_dir_all(store_dir(paths));
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(store_dir(paths).join("historial.jsonl")) {
+        let _ = writeln!(f, "{}", serde_json::to_string(&h).unwrap());
+    }
+}
+
+/// What the store did in this port, newest first.
+pub fn history(paths: &Paths) -> Vec<History> {
+    let text = fs::read_to_string(store_dir(paths).join("historial.jsonl")).unwrap_or_default();
+    let mut v: Vec<History> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    v.reverse();
+    v.truncate(200);
+    v
+}
+
+fn now() -> String {
+    chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
+}
+
+fn sha256_of(p: &Path) -> Option<String> {
+    let mut f = File::open(p).ok()?;
+    let mut h = Sha256::new();
+    std::io::copy(&mut f, &mut h).ok()?;
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn files_under(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            files_under(base, &p, out);
+        } else if let Ok(r) = p.strip_prefix(base) {
+            out.push(r.to_path_buf());
+        }
+    }
+}
+
+/// A picture of a mod, as a data: URL. Only from GitHub (see image_allowed), at most 6 MB, kept in
+/// `cache` so it is downloaded once.
+pub fn image(cache: &Path, page: &str, url: &str) -> Res<String> {
+    use base64::Engine;
+    if !image_allowed(page, url) {
+        return Err("esa imagen no es del GitHub del mod".into());
+    }
+    let key: String = Sha256::digest(url.as_bytes()).iter().take(12).map(|b| format!("{b:02x}")).collect();
+    let file = cache.join(&key);
+    let (bytes, mime) = match (fs::read(&file), fs::read_to_string(file.with_extension("tipo"))) {
+        (Ok(b), Ok(m)) => (b, m),
+        _ => {
+            let c = reqwest::blocking::Client::builder()
+                .user_agent(concat!("Ocaso/", env!("CARGO_PKG_VERSION")))
+                .https_only(true)
+                .timeout(std::time::Duration::from_secs(30))
+                .redirect(reqwest::redirect::Policy::custom(|a| {
+                    let ok = a.url().host_str().is_some_and(|h| h == "github.com" || h.ends_with(".githubusercontent.com"));
+                    if ok && a.previous().len() < 5 { a.follow() } else { a.stop() }
+                }))
+                .build()
+                .map_err(err("preparar la conexión"))?;
+            let r = c.get(url).send().and_then(|r| r.error_for_status()).map_err(err("bajar la imagen"))?;
+            let mime = r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").split(';').next().unwrap_or("").trim().to_string();
+            if !["image/png", "image/jpeg", "image/gif", "image/webp"].contains(&mime.as_str()) {
+                return Err("no es una imagen".into());
+            }
+            if r.content_length().unwrap_or(0) > MAX_IMAGE {
+                return Err("imagen demasiado grande".into());
+            }
+            let b = r.bytes().map_err(err("bajar la imagen"))?;
+            if b.len() as u64 > MAX_IMAGE {
+                return Err("imagen demasiado grande".into());
+            }
+            let _ = fs::create_dir_all(cache);
+            let _ = fs::write(&file, &b);
+            let _ = fs::write(file.with_extension("tipo"), &mime);
+            (b.to_vec(), mime)
+        }
+    };
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 fn download(url: &str, dest: &Path, want: &str, progress: &impl Fn(u64, u64, &str), what: &str) -> Res<()> {
@@ -316,30 +679,63 @@ fn under(name: &str, item: &str) -> bool {
 }
 
 /// Installs (or updates to) the catalogue's build of `e` for this port. Returns a line for the player.
+#[cfg(test)]
 pub fn install(paths: &Paths, e: &Entry, progress: impl Fn(u64, u64, &str)) -> Res<String> {
+    install_version(paths, e, None, progress)
+}
+
+/// Installs version `want` of `e` (None: the newest for this port). An older version comes from
+/// the catalogue or from the copies kept downloaded. Every try goes into the history.
+pub fn install_version(paths: &Paths, e: &Entry, want: Option<&str>, progress: impl Fn(u64, u64, &str)) -> Res<String> {
     crate::util::ensure_no_port_running("instalar un mod")?;
+    crate::crash::restore(paths)?;
     let kind = port_kind(paths);
-    let b = e.builds.iter().find(|b| b.ports.iter().any(|p| p == kind)).ok_or_else(|| format!("{} no es para este port", e.name))?.clone();
+    let kept = want.and_then(|w| cached(paths, &e.id).into_iter().find(|(v, _)| v == w)).map(|(_, c)| c);
+    let (e, b) = match pick_build(e, kind, want) {
+        Some(b) => (e.clone(), b),
+        None => match kept {
+            // An old version no longer in the catalogue, from its kept download (it was checked then).
+            Some(c) if c.build.ports.iter().any(|p| p == kind) => (Entry { builds: vec![c.build.clone()], ..c.entry.clone() }, c.build),
+            _ => return Err(match want { Some(w) => format!("la versión {w} de {} ya no está disponible", e.name), None => format!("{} no es para este port", e.name) }),
+        },
+    };
+    let e = &e;
     check_entry(e, &b)?;
     let mine = installed(paths);
-    let why = blocked(paths, e, &mine);
-    if !why.is_empty() {
-        return Err(why);
-    }
-    let old = mine.into_iter().find(|i| i.id == e.id);
-    static RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let stage = std::env::temp_dir().join(format!("ocaso-tienda-{}-{}-{}-{n}", e.id, std::process::id(), crate::util::stamp()));
-    let _ = fs::remove_dir_all(&stage);
-    fs::create_dir_all(&stage).map_err(err("crear una carpeta temporal"))?;
-    let result = install_staged(paths, e, &b, old, &stage, &progress);
-    let _ = fs::remove_dir_all(&stage);
+    let old = mine.iter().find(|i| i.id == e.id).cloned();
+    let from = old.as_ref().map(|o| o.version.clone()).unwrap_or_default();
+    let action = match &old {
+        None => "instalar",
+        Some(o) if cmp_version(&b.version, &o.version) == std::cmp::Ordering::Less => "volver",
+        Some(_) => "actualizar",
+    };
+    let result = (|| {
+        let why = blocked(paths, e, &mine);
+        if !why.is_empty() {
+            return Err(why);
+        }
+        static RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let stage = std::env::temp_dir().join(format!("ocaso-tienda-{}-{}-{}-{n}", e.id, std::process::id(), crate::util::stamp()));
+        let _ = fs::remove_dir_all(&stage);
+        fs::create_dir_all(&stage).map_err(err("crear una carpeta temporal"))?;
+        let r = install_staged(paths, e, &b, old, &mine, &stage, &progress);
+        let _ = fs::remove_dir_all(&stage);
+        r
+    })();
+    record(paths, History { when: now(), action: action.into(), id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), from, ok: result.is_ok(), error: result.as_ref().err().cloned().unwrap_or_default() });
     result
 }
 
-fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, stage: &Path, progress: &impl Fn(u64, u64, &str)) -> Res<String> {
+fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, mine: &[Installed], stage: &Path, progress: &impl Fn(u64, u64, &str)) -> Res<String> {
     let archive = stage.join("descarga.zip");
-    download(&b.url, &archive, &b.sha256, progress, &format!("descargando {}", e.name))?;
+    let kept = cache_dir(paths).join(format!("{}.bin", cache_key(&e.id, &b.version)));
+    if sha256_of(&kept).is_some_and(|h| h.eq_ignore_ascii_case(&b.sha256)) {
+        // Downloaded before and still the same bytes: no need for the internet.
+        fs::copy(&kept, &archive).map_err(err("leer la copia guardada"))?;
+    } else {
+        download(&b.url, &archive, &b.sha256, progress, &format!("descargando {}", e.name))?;
+    }
     progress(0, 0, &format!("instalando {}", e.name));
     // Everything comes out of the zip into the staging folder first: a bad entry stops it here.
     let lib_stage = stage.join("biblioteca");
@@ -399,6 +795,31 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, s
         return Err(format!("{}: faltan sus archivos en la descarga", e.name));
     }
 
+    // 0. No mod may overwrite another one's file with different content: refused before touching
+    //    anything, naming both (the same file with the same bytes, a shared library, is fine).
+    let dir = exe_dir(paths);
+    for o in mine.iter().filter(|o| o.id != e.id) {
+        for rel in &beside {
+            if b.keep.iter().any(|k| k.eq_ignore_ascii_case(rel)) {
+                continue;
+            }
+            if o.placed.iter().any(|p| p.eq_ignore_ascii_case(rel)) && sha256_of(&dir.join(rel)) != sha256_of(&beside_stage.join(rel)) {
+                return Err(format!("{} y {} traen un archivo distinto con el mismo nombre ({rel}): no pueden estar instalados a la vez", e.name, o.name));
+            }
+        }
+        if !o.library_id.is_empty() && lib_stage.is_dir() {
+            let theirs = crate::mods::library_dir(paths, &o.library_id);
+            let mut ours = vec![];
+            files_under(&lib_stage, &lib_stage, &mut ours);
+            for rel in ours.iter().filter(|r| r.as_path() != Path::new("mod.json")) {
+                let t = theirs.join(rel);
+                if t.is_file() && sha256_of(&t) != sha256_of(&lib_stage.join(rel)) {
+                    return Err(format!("{} y {} traen un archivo distinto con el mismo nombre ({}): no pueden estar instalados a la vez", e.name, o.name, rel.display()));
+                }
+            }
+        }
+    }
+
     // 1. The library mod. On an update, files the mod wrote while playing (its settings, saved
     //    outfits...) come along: whatever the old copy has that the new zip does not.
     let mut library_id = String::new();
@@ -425,7 +846,7 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, s
     // 2. Beside the exe. A file that is ours from the old version is replaced; anything else is
     //    backed up first; settings files in `keep` stay as they are.
     let dir = exe_dir(paths);
-    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone() };
+    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone(), conflicts: e.conflicts.clone(), when: now() };
     let backup_root = paths.backups().join(format!("tienda-{}-{}", e.id, crate::util::stamp()));
     let prior = inst.backups.len();
     let placing = (|| -> Res<()> {
@@ -469,7 +890,9 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, s
         let _ = crate::mods::remove(paths, &o.library_id);
     }
     save_installed(paths, &inst)?;
+    keep_download(paths, e, b, &archive);
     let mut line = match old {
+        Some(o) if cmp_version(&b.version, &o.version) == std::cmp::Ordering::Less => format!("{} vuelve a la versión {} (tenías la {}).", e.name, b.version, o.version),
         Some(o) if o.version != b.version => format!("{} actualizado de {} a {}.", e.name, o.version, b.version),
         Some(_) => format!("{} reinstalado.", e.name),
         None => format!("{} {} instalado.", e.name, b.version),
@@ -533,8 +956,18 @@ fn remove_empty_parents(dir: &Path, rels: &[String]) {
 /// replaced comes back, and its library mod is removed.
 pub fn remove(paths: &Paths, id: &str) -> Res<String> {
     crate::util::ensure_no_port_running("quitar un mod")?;
+    crate::crash::restore(paths)?;
+    let (nm, ver) = installed(paths).into_iter().find(|i| i.id == id).map(|i| (i.name, i.version)).unwrap_or_else(|| (id.to_string(), String::new()));
+    let r = remove_inner(paths, id);
+    record(paths, History { when: now(), action: "quitar".into(), id: id.into(), name: nm, version: ver, from: String::new(), ok: r.is_ok(), error: r.as_ref().err().cloned().unwrap_or_default() });
+    r
+}
+
+fn remove_inner(paths: &Paths, id: &str) -> Res<String> {
     let all = installed(paths);
-    if let Some(d) = all.iter().find(|o| o.requires.iter().any(|r| r == id)) {
+    // needed by an installed mod, unless another of its alternatives is in too
+    let needs = |o: &Installed| o.requires.iter().any(|r| r.split('|').any(|a| a == id) && !r.split('|').any(|a| a != id && all.iter().any(|i| i.id == a)));
+    if let Some(d) = all.iter().find(|o| needs(o)) {
         return Err(format!("{} lo necesita: quita antes {}", d.name, d.name));
     }
     let i = all.into_iter().find(|i| i.id == id).ok_or("ese mod no está instalado desde la tienda")?;
@@ -551,7 +984,7 @@ mod tests {
     use super::*;
 
     fn catalog_file() -> Catalog {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("tienda").join("catalogo-2.json");
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("tienda").join("catalogo-3.json");
         parse_catalog(&fs::read_to_string(p).unwrap()).unwrap()
     }
 
@@ -569,6 +1002,96 @@ mod tests {
         let mut ids: Vec<_> = c.mods.iter().map(|e| &e.id).collect();
         ids.dedup();
         assert_eq!(ids.len(), c.mods.len());
+    }
+
+    #[test]
+    fn the_catalogue_is_complete_for_the_store_page() {
+        let c = catalog_file();
+        for e in &c.mods {
+            assert!(CATEGORIES.contains(&e.category.as_str()), "{}: categoría {}", e.id, e.category);
+            assert!(!e.about_en.is_empty() && !e.about.is_empty(), "{}: descripción", e.id);
+            for i in &e.images {
+                assert!(image_allowed(&e.page, i), "{}: imagen {i}", e.id);
+            }
+            for b in &e.builds {
+                assert!(b.date.len() == 10 && b.size > 0, "{} {}: fecha y tamaño", e.id, b.version);
+            }
+            for r in e.requires.iter().flat_map(|r| r.split('|')).chain(e.conflicts.iter().map(|s| s.as_str())) {
+                assert!(c.mods.iter().any(|x| x.id == r), "{}: {r} no está en la tienda", e.id);
+            }
+        }
+        for p in &c.packs {
+            for m in &p.mods {
+                assert!(c.mods.iter().any(|x| &x.id == m), "pack {}: {m}", p.id);
+            }
+            for kind in ["larpcity", "vodka"] {
+                let ids: Vec<String> = p.mods.iter().filter(|m| c.mods.iter().any(|x| &x.id == *m && pick_build(x, kind, None).is_some())).cloned().collect();
+                if !ids.is_empty() {
+                    plan(&c.mods, kind, &[], &ids).unwrap_or_else(|e| panic!("pack {} en {kind}: {e}", p.id));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        use std::cmp::Ordering::*;
+        assert_eq!(cmp_version("0.10.2", "0.9.9"), Greater);
+        assert_eq!(cmp_version("0.10.2-alpha", "0.10.2"), Less);
+        assert_eq!(cmp_version("v1.1.0", "1.1"), Equal);
+        assert_eq!(cmp_version("0.30.1", "0.26.3"), Greater);
+    }
+
+    fn entry(id: &str, requires: &[&str], conflicts: &[&str], loader: &str) -> Entry {
+        Entry {
+            id: id.into(),
+            name: id.to_uppercase(),
+            requires: requires.iter().map(|s| s.to_string()).collect(),
+            conflicts: conflicts.iter().map(|s| s.to_string()).collect(),
+            loader: loader.into(),
+            builds: vec![Build { ports: vec!["larpcity".into()], version: "1.0".into(), ..Default::default() }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn plan_puts_dependencies_first_and_refuses_conflicts() {
+        let all = vec![
+            entry("kerosene", &[], &[], "xinput1_4.dll"),
+            entry("vise", &[], &[], "xinput1_4.dll"),
+            entry("radio", &["kerosene"], &[], ""),
+            entry("cam", &["radio"], &[], ""),
+            entry("other", &[], &["cam"], ""),
+        ];
+        assert_eq!(plan(&all, "larpcity", &[], &["cam".into()]).unwrap(), ["kerosene", "radio", "cam"]);
+        let mine = vec![Installed { id: "kerosene".into(), name: "Kerosene".into(), loader: "xinput1_4.dll".into(), ..Default::default() }];
+        assert_eq!(plan(&all, "larpcity", &mine, &["cam".into()]).unwrap(), ["radio", "cam"]);
+        assert!(plan(&all, "larpcity", &mine, &["vise".into()]).unwrap_err().contains("cargador"));
+        assert!(plan(&all, "larpcity", &[], &["kerosene".into(), "vise".into()]).unwrap_err().contains("cargador"));
+        assert!(plan(&all, "larpcity", &[], &["cam".into(), "other".into()]).unwrap_err().contains("no funcionan juntos"));
+        assert!(plan(&all, "vodka", &[], &["cam".into()]).unwrap_err().contains("port"));
+        let mut cyc = all.clone();
+        cyc[2].requires.push("cam".into());
+        assert!(plan(&cyc, "larpcity", &[], &["cam".into()]).unwrap_err().contains("circular"));
+        // either one: the first listed when none is in, nothing when one is
+        let mut alt = all.clone();
+        alt.push(entry("vicehook", &[], &["kerosene"], ""));
+        alt.push(entry("guard", &["kerosene|vicehook"], &[], ""));
+        assert_eq!(plan(&alt, "larpcity", &[], &["guard".into()]).unwrap(), ["kerosene", "guard"]);
+        let vh = vec![Installed { id: "vicehook".into(), name: "ViceHook".into(), ..Default::default() }];
+        assert_eq!(plan(&alt, "larpcity", &vh, &["guard".into()]).unwrap(), ["guard"]);
+        // with VISE in, Kerosene would clash: ViceHook is taken instead
+        let vise_in = vec![Installed { id: "vise".into(), name: "VISE".into(), loader: "xinput1_4.dll".into(), ..Default::default() }];
+        assert_eq!(plan(&alt, "larpcity", &vise_in, &["guard".into()]).unwrap(), ["vicehook", "guard"]);
+    }
+
+    #[test]
+    fn pictures_only_from_github() {
+        let page = "https://github.com/a/b";
+        assert!(image_allowed(page, "https://raw.githubusercontent.com/a/b/main/x.png"));
+        assert!(image_allowed(page, "https://github.com/user-attachments/assets/123"));
+        assert!(!image_allowed(page, "https://raw.githubusercontent.com/other/b/main/x.png"));
+        assert!(!image_allowed(page, "https://example.com/x.png"));
     }
 
     #[test]
@@ -600,6 +1123,84 @@ mod tests {
         fs::write(root.join("bin").join("larp.exe"), b"MZ").unwrap();
         let paths = Paths::new(&root.to_string_lossy()).unwrap();
         (root, paths)
+    }
+
+    /// Every mod of the catalogue for real, each in a fresh test LarpCity (and VODKA when it is for
+    /// it): what it needs first, then it; every file where the catalogue says; then everything
+    /// removed and the folders as they were. OCASO_SOLO=id1,id2 limits it to some mods.
+    #[test]
+    #[ignore = "downloads every mod of the catalogue from GitHub"]
+    fn real_every_mod_installs_and_goes() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let c = catalog_file();
+        let only: Vec<String> = std::env::var("OCASO_SOLO").map(|s| s.split(',').map(|x| x.trim().to_string()).collect()).unwrap_or_default();
+        let mut failed = vec![];
+        for e in c.mods.iter().filter(|e| only.is_empty() || only.contains(&e.id)) {
+            for kind in ["larpcity", "vodka"] {
+                if pick_build(e, kind, None).is_none() {
+                    continue;
+                }
+                let tag = format!("{}-{kind}", e.id);
+                let root = std::env::temp_dir().join(format!("ocaso-todos-{tag}-{}", std::process::id()));
+                let _ = fs::remove_dir_all(&root);
+                if kind == "vodka" {
+                    fs::create_dir_all(root.join("shader-replace")).unwrap();
+                    fs::write(root.join("vodka.exe"), b"MZ").unwrap();
+                } else {
+                    fs::create_dir_all(root.join("bin")).unwrap();
+                    fs::create_dir_all(root.join("data")).unwrap();
+                    fs::write(root.join("bin").join("larp.exe"), b"MZ").unwrap();
+                }
+                let paths = Paths::new(&root.to_string_lossy()).unwrap();
+                assert_eq!(paths.vodka, kind == "vodka");
+                let before = { let mut v = vec![]; files_under(&root, &root, &mut v); v.sort(); v };
+                let r = (|| -> Res<()> {
+                    let order = plan(&c.mods, kind, &[], &[e.id.clone()])?;
+                    for id in &order {
+                        let x = c.mods.iter().find(|m| &m.id == id).unwrap();
+                        install(&paths, x, |_, _, _| ())?;
+                    }
+                    for i in installed(&paths) {
+                        for p in &i.placed {
+                            if !exe_dir(&paths).join(p).is_file() {
+                                return Err(format!("{}: falta {p} junto al exe", i.id));
+                            }
+                        }
+                        if !i.library_id.is_empty() {
+                            let mut files = vec![];
+                            let d = crate::mods::library_dir(&paths, &i.library_id);
+                            files_under(&d, &d, &mut files);
+                            if files.iter().filter(|f| f.as_path() != Path::new("mod.json")).count() == 0 {
+                                return Err(format!("{}: su biblioteca está vacía", i.id));
+                            }
+                        }
+                    }
+                    if !history(&paths).iter().all(|h| h.ok) {
+                        return Err("el historial tiene un fallo".into());
+                    }
+                    for id in order.iter().rev() {
+                        remove(&paths, id)?;
+                    }
+                    let mut after = vec![];
+                    files_under(&root, &root, &mut after);
+                    after.retain(|f| !f.starts_with("enhanced"));
+                    after.sort();
+                    if after != before {
+                        return Err(format!("quedan archivos tras quitarlo: {:?}", after.iter().filter(|f| !before.contains(f)).collect::<Vec<_>>()));
+                    }
+                    Ok(())
+                })();
+                match &r {
+                    Ok(()) => println!("ok    {tag}"),
+                    Err(x) => {
+                        println!("FALLO {tag}: {x}");
+                        failed.push(format!("{tag}: {x}"));
+                    }
+                }
+                let _ = fs::remove_dir_all(&root);
+            }
+        }
+        assert!(failed.is_empty(), "{failed:#?}");
     }
 
     /// Kerosene for real, into a test LarpCity: library mod, loader in bin\, never co-op; another

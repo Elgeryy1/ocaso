@@ -382,7 +382,15 @@ pub fn any_port_running() -> Option<String> {
     })
 }
 
+/// Tests that install into a test folder set this: the player's own game may be open meanwhile.
+#[cfg(test)]
+pub static TEST_IGNORE_RUNNING_GAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn ensure_no_port_running(what: &str) -> Res<()> {
+    #[cfg(test)]
+    if TEST_IGNORE_RUNNING_GAME.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
     if let Some(n) = any_port_running() {
         return Err(format!("el juego está abierto ({n}): ciérralo antes de {what}"));
     }
@@ -390,6 +398,10 @@ pub fn ensure_no_port_running(what: &str) -> Res<()> {
 }
 
 pub fn ensure_not_running(what: &str) -> Res<()> {
+    #[cfg(test)]
+    if TEST_IGNORE_RUNNING_GAME.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(());
+    }
     if larp_running().is_some() {
         return Err(format!("el juego está abierto: ciérralo antes de {what}"));
     }

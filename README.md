@@ -36,7 +36,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 |---|---|
 | 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
 | 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
-| 🛒 **Tienda de mods** | Solo los mods que funcionan con tu port (Kerosene, VISE…), bajados de su propio GitHub y comprobados con su SHA-256. Se quitan igual de fácil y los menús de trucos nunca entran en el co-op. El catálogo está en [`tienda/`](tienda/). |
+| 🛒 **Tienda de mods** | Casi 50 mods de código abierto por categorías, con ficha, buscador, favoritos y packs listos (Vanilla Plus, Realismo, Cine…). Solo enseña los que funcionan con tu port, los baja de su propio GitHub, comprueba su SHA-256, instala antes lo que necesitan, avisa de los que no van juntos y deja volver a una versión anterior. Se quitan igual de fácil y los menús de trucos nunca entran en el co-op. El catálogo y sus reglas están en [`tienda/`](tienda/). |
 | 🧩 **Los mejores ports, en un clic** | LarpCity, VODKA, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
 | 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
 | 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |

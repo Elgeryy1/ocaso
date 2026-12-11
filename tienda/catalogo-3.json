@@ -1,0 +1,2277 @@
+{
+  "version": 3,
+  "mods": [
+    {
+      "id": "kerosene",
+      "name": "Kerosene",
+      "author": "ACDevkit",
+      "page": "https://github.com/ACDevkit/Kerosene",
+      "license": "MIT",
+      "about": "Menú para el modo historia: todos los coches y personajes del juego, armas, ropa, hora y clima, cámara libre y jugar como cualquier persona de la calle. Solo sin conexión.",
+      "how": "En el juego, abre su menú con F4.",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "category": "menus",
+      "experimental": false,
+      "about_en": "Story-mode menu: every car and character in the game, weapons, clothes, time and weather, free camera and playing as anyone on the street. Offline only.",
+      "how_en": "In game, open its menu with F4.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.10.2-alpha",
+          "date": "2026-12-10",
+          "changelog": "Vehicle mods (live custom paint and nitrous), every controller supported, simpler installer.",
+          "url": "https://github.com/ACDevkit/Kerosene/releases/download/v0.10.2-alpha/Kerosene-0.10.2-alpha-larp.zip",
+          "sha256": "09f676c91e06bfd9a51e638588f7f458307cdb94a07adc0d8b2ce0551d1b7c2b",
+          "size": 3977108,
+          "library": "mods",
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/"
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "vise",
+      "name": "VISE",
+      "author": "letilav0",
+      "page": "https://github.com/letilav0/VISE",
+      "license": "MIT",
+      "about": "Cargador de mods y scripts (Luau y .asi) con su propio menú: coches, personajes, armas, ropa, cámara libre y primera persona. Muchos mods de esta tienda lo necesitan. Solo sin conexión.",
+      "how": "En el juego, abre su menú con F4 o Insert.",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "category": "frameworks",
+      "experimental": false,
+      "about_en": "Mod and script loader (Luau and .asi) with its own menu: cars, characters, weapons, clothes, free camera and first person. Many mods in this store need it. Offline only.",
+      "how_en": "In game, open its menu with F4 or Insert.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.4.0",
+          "date": "2026-12-11",
+          "changelog": "Runner bundle 0.4.0 for Windows: core, menu, Luau scripts and mouse-and-keyboard plugins.",
+          "url": "https://github.com/letilav0/VISE/releases/download/v0.4.0/VISE-Runner-Bundle-0.4.0-windows-x64.zip",
+          "sha256": "63ff34f61f2b126630fc43480197d867b86408a5a78d6c2753c1d1d8a7e20e6e",
+          "size": 4385860,
+          "beside_exe": [
+            "VISE-Runner-Bundle-0.4.0-windows-x64/xinput1_4.dll",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/vise_core.dll",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/vise.ini",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/vise-bundle.json",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-luau.asi",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-menu.asi",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-mnk.asi",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-vfs.asi",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/profiles/",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/scripts/lib/",
+            "VISE-Runner-Bundle-0.4.0-windows-x64/licenses/"
+          ],
+          "beside_base": "VISE-Runner-Bundle-0.4.0-windows-x64/",
+          "keep": [
+            "vise.ini"
+          ]
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "spotify-radio",
+      "name": "Spotify Radio",
+      "author": "Yannam-Builds",
+      "page": "https://github.com/Yannam-Builds/spotify-radio-kerosene",
+      "license": "MIT",
+      "about": "Con la radio del coche apagada suena la música de tu PC (Spotify, YouTube, VLC…) y sale en pantalla con su carátula.",
+      "how": "Actívalo en el menú de Kerosene: Addons, Spotify Radio.",
+      "requires": [
+        "kerosene"
+      ],
+      "category": "sound",
+      "experimental": false,
+      "about_en": "With the car radio off, your PC's music (Spotify, YouTube, VLC...) plays and shows on screen with its cover.",
+      "how_en": "Turn it on in Kerosene's menu: Addons, Spotify Radio.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.7",
+          "date": "2026-12-10",
+          "changelog": "Your PC's music in cars with the radio off, for LarpCity and VODKA.",
+          "url": "https://github.com/Yannam-Builds/spotify-radio-kerosene/releases/download/v0.7/SpotifyRadio-0.7-larp-vodka-Kerosene-addon.zip",
+          "sha256": "8930d0777da2d42e488232421b817d395ef1fa05b1893d2e9fdd3cac96170bd5",
+          "size": 154030,
+          "library": "SpotifyRadio-0.7",
+          "library_only": [
+            "SpotifyRadio-0.7/SpotifyRadio.asi"
+          ]
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "imz-map-editor",
+      "name": "IMZ Map Editor",
+      "author": "TheImZguy",
+      "page": "https://github.com/TheImZguy/IMZMapEditor",
+      "license": "MIT",
+      "about": "Editor de mapa dentro del juego: coloca, mueve y guarda objetos, coches y personas.",
+      "how": "En el juego, ábrelo con F1.",
+      "requires": [
+        "kerosene"
+      ],
+      "category": "maps",
+      "experimental": false,
+      "about_en": "In-game map editor: place, move and save objects, cars and people.",
+      "how_en": "In game, open it with F1.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "1.0.2",
+          "date": "2026-12-10",
+          "changelog": "Select and edit the game's own props, vehicles and people already in the world.",
+          "url": "https://github.com/TheImZguy/IMZMapEditor/releases/download/v1.0.2/IMZMapEditor-v1.0.2.zip",
+          "sha256": "af7c5bb0e35dcda178db5151721158d3e5fc57b175d43af65a232249b40fffca",
+          "size": 530461,
+          "library": ".",
+          "library_only": [
+            "IMZMapEditor.asi",
+            "IMZMapEditor/"
+          ]
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "simplecamera-kerosene",
+      "name": "Simple Camera (con Kerosene)",
+      "author": "crxhvrd",
+      "page": "https://github.com/crxhvrd/simplecameraVI",
+      "license": "MIT",
+      "about": "Cámara libre para volar por el mapa, congelar el mundo y grabar movimientos de cámara para vídeos.",
+      "how": "En el juego, ábrela con F1.",
+      "requires": [
+        "kerosene"
+      ],
+      "category": "cameras",
+      "experimental": false,
+      "about_en": "Free camera to fly around the map, freeze the world and record camera moves for videos.",
+      "how_en": "In game, open it with F1.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.3.0",
+          "date": "2026-12-10",
+          "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
+          "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
+          "size": 732203,
+          "library": "ViceHook"
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "simplecamera-vise",
+      "name": "Simple Camera (con VISE)",
+      "author": "crxhvrd",
+      "page": "https://github.com/crxhvrd/simplecameraVI",
+      "license": "MIT",
+      "about": "Cámara libre para volar por el mapa, congelar el mundo y grabar movimientos de cámara para vídeos.",
+      "how": "En el juego, ábrela con F1.",
+      "requires": [
+        "vise"
+      ],
+      "category": "cameras",
+      "experimental": false,
+      "about_en": "Free camera to fly around the map, freeze the world and record camera moves for videos.",
+      "how_en": "In game, open it with F1.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.3.0",
+          "date": "2026-12-10",
+          "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
+          "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
+          "size": 732203,
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
+          "beside_base": "VISE/",
+          "beside_dir": "plugins/"
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "lightbar",
+      "name": "Lightbar",
+      "author": "keiranross",
+      "page": "https://github.com/keiranross/lightbar",
+      "license": "GPL-3.0",
+      "about": "El botón de la sirena de los coches de emergencia va en tres pasos: solo luces, luces y sirena, y apagado.",
+      "how": "Usa el botón de la sirena del juego, con mando o teclado.",
+      "requires": [
+        "vise"
+      ],
+      "category": "vehicles",
+      "experimental": false,
+      "about_en": "The siren button on emergency vehicles cycles in three steps: lights only, lights and siren, and off.",
+      "how_en": "Use the game's siren button, on pad or keyboard.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0",
+          "date": "2026-12-10",
+          "changelog": "Emergency lights and siren in stages on the siren button.",
+          "url": "https://github.com/keiranross/lightbar/releases/download/v1.1.0/lightbar.luau",
+          "sha256": "16179b19b6a19d4a44fc5567b41cc4ee3a34f48d3f10eb99447d5db6fc44f374",
+          "size": 12430,
+          "beside_exe": [
+            "lightbar.luau"
+          ],
+          "beside_dir": "scripts/"
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "flying-cars",
+      "name": "Flying Cars",
+      "author": "iMex6K",
+      "page": "https://github.com/iMex6K/FlyingCarsGTAVI",
+      "license": "MIT",
+      "about": "Coches que vuelan, activados con combinaciones de teclas o del mando.",
+      "how": "Las combinaciones están en su página de GitHub.",
+      "trainer": true,
+      "requires": [
+        "vise"
+      ],
+      "category": "vehicles",
+      "experimental": false,
+      "about_en": "Cars that fly, turned on with key or pad combinations.",
+      "how_en": "The combinations are on its GitHub page.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0",
+          "date": "2026-12-10",
+          "changelog": "The flying cars cheat from San Andreas: call it from the phone or type it.",
+          "url": "https://github.com/iMex6K/FlyingCarsGTAVI/releases/download/v1.1.0/FlyingCars-1.1.0.zip",
+          "sha256": "ba80684e4321fce36447d1eedc117f7ec23ce5ca7b0d1e10660232e2ed00b40d",
+          "size": 171075,
+          "beside_exe": [
+            "bin/plugins/",
+            "bin/scripts/FlyingCars.luau"
+          ],
+          "beside_base": "bin/",
+          "keep": [
+            "plugins/FlyingCars/FlyingCars.ini"
+          ]
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "quicksilver",
+      "name": "Quicksilver",
+      "author": "ApolloVulpez",
+      "page": "https://github.com/ApolloVulpez/QuicksilverVI",
+      "license": "MIT",
+      "about": "Poderes de velocista: el mundo va a cámara lenta mientras tú te mueves normal.",
+      "how": "En el juego, actívalo con E; T, G e Y cambian la velocidad.",
+      "requires": [
+        "vise"
+      ],
+      "category": "gameplay",
+      "experimental": false,
+      "about_en": "Speedster powers: the world goes slow motion while you move at normal speed.",
+      "how_en": "In game, turn it on with E; T, G and Y change the speed.",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-09",
+          "changelog": "First release: slow-motion toggle and speed keys, all set in quicksilver.ini.",
+          "url": "https://github.com/ApolloVulpez/QuicksilverVI/releases/download/v0.1.0/QuicksilverVI-0.1.0.zip",
+          "sha256": "b67c22a5153c517d11f7686c9732348f02b1430a4060b9b47b78db39c48de64f",
+          "size": 207295,
+          "beside_exe": [
+            "plugins/quicksilver.asi",
+            "quicksilver.ini"
+          ],
+          "keep": [
+            "quicksilver.ini"
+          ]
+        }
+      ],
+      "featured": false
+    },
+    {
+      "id": "modmee",
+      "name": "Modmee Character Editor",
+      "author": "Modmee",
+      "page": "https://github.com/Modmee/modmee-character-editor",
+      "license": "GPL-3.0",
+      "about": "Editor de personaje dentro del juego: cuerpo, cara, ropa y pelo, con colores.",
+      "how": "En el juego, ábrelo con F5 (o RB y cruceta derecha).",
+      "requires": [
+        "vise"
+      ],
+      "category": "characters",
+      "experimental": false,
+      "about_en": "In-game character editor: body, face, clothes and hair, with colours.",
+      "how_en": "In game, open it with F5 (or RB and d-pad right).",
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.30.1",
+          "date": "2026-12-11",
+          "changelog": "Import and export characters, wardrobe pictures about 7x faster, colour wheel and body swap fixes.",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.30.1/ModmeeCharacterEditor-0.30.1.zip",
+          "sha256": "4d764aed15611eea7c3d45ef7016d5f6bc79b3fff42d7340bca692fa81110a66",
+          "size": 3937202,
+          "beside_exe": [
+            "plugins/"
+          ]
+        }
+      ],
+      "featured": true
+    },
+    {
+      "id": "vicehook",
+      "name": "ViceHook",
+      "author": "0x000NULL",
+      "page": "https://github.com/0x000NULL/vicehook",
+      "license": "MIT",
+      "category": "frameworks",
+      "featured": false,
+      "experimental": false,
+      "about": "Cargador de plugins .asi con su propio menú de trucos (ViceMenu, F4). Algunos mods de la tienda lo necesitan si no tienes Kerosene, que ya lo trae.",
+      "about_en": "Loader for .asi plugins with its own cheat menu (ViceMenu, F4). Some mods in this store need it if you do not have Kerosene, which already ships it.",
+      "how": "En el juego, ViceMenu se abre con F4.",
+      "how_en": "In game, ViceMenu opens with F4.",
+      "trainer": true,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "kerosene"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.6.0",
+          "date": "2026-12-10",
+          "changelog": "Latest ViceHook release for story mode under VIctory-family layers (see release page).",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.6.0/ViceHook-0.6.0-windows-x64.zip",
+          "sha256": "717fa1bf4f202a6151f2bfa63db7b0345f272ff5436de17c91b3b4b40eaae1f8",
+          "size": 1070030,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "persistent-bodyguard",
+      "name": "Persistent Bodyguards",
+      "author": "affifuddin-hazam",
+      "page": "https://github.com/affifuddin-hazam/persistent-bodyguard",
+      "license": "GPL-3.0",
+      "category": "gameplay",
+      "featured": true,
+      "experimental": true,
+      "about": "Contrata hasta 7 guardaespaldas que te siguen, suben a tu coche, luchan por ti y siguen contigo al cargar la partida. También puedes dejarlos de guardia en un sitio.",
+      "about_en": "Hire up to 7 bodyguards who follow you, ride in your car, fight for you and are remembered across loads; you can also post guards at a spot.",
+      "how": "F3 abre su menú. Con un guardaespaldas elegido: T se queda, G te sigue, Y saca o guarda el arma, H vuelve a su puesto.",
+      "how_en": "Press F3 for the menu; while locked on to a guard, T/G/Y/H give orders (stay, follow, holster/arm, back to post). Keys are set in PersistentBodyguards.ini.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [
+        "https://raw.githubusercontent.com/affifuddin-hazam/persistent-bodyguard/main/art/bodyguard-logo.png"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.2",
+          "date": "2026-12-11",
+          "changelog": "Persistent Bodyguard 1.0.2 (see CHANGELOG.md in the zip).",
+          "url": "https://github.com/affifuddin-hazam/persistent-bodyguard/releases/download/v1.0.2/PersistentBodyguard-v1.0.2.zip",
+          "sha256": "48aa023dfa0616c81e50434a3be07076addce3c9ab5c260d0e6c7acd9d9df00f",
+          "size": 973980,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "pool-plus",
+      "name": "Pool+",
+      "author": "jayem1427",
+      "page": "https://github.com/jayem1427/pool-plus",
+      "license": "MIT",
+      "category": "gameplay",
+      "featured": true,
+      "experimental": false,
+      "about": "Cámara cenital en las mesas de billar y partidas de bola 9 contra la máquina, con dificultad a elegir.",
+      "about_en": "Overhead camera at pool tables (R3) and 9-ball against the computer with adjustable difficulty.",
+      "how": "En una mesa de billar, R3 (o la tecla B) para la vista desde arriba; eliges 8 o 9 bolas antes del saque. Ajustes en PoolPlus.ini.",
+      "how_en": "At a pool table press R3 (or B) for the overhead view; pick 8-ball or 9-ball before the break. Settings in PoolPlus.ini.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [
+        "https://raw.githubusercontent.com/jayem1427/pool-plus/main/docs/screenshots/overhead.jpg"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "3.0.0",
+          "date": "2026-12-11",
+          "changelog": "Pool+ replaces PoolOverhead and NineBall: overhead camera plus 9-ball vs computer with difficulty and ball highlight.",
+          "url": "https://github.com/jayem1427/pool-plus/releases/download/v3.0.0/PoolPlus-3.0.0.zip",
+          "sha256": "c9c0f8397811b0554faeadf7c276172e6ea898f98796626e0ee66f81f76c1f27",
+          "size": 287130,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/",
+            "scripts/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/PoolPlus.ini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "open-all-interiors",
+      "name": "Open All Interiors",
+      "author": "AvixWinner",
+      "page": "https://github.com/AvixWinner/open-all-interiors",
+      "license": "GPL-3.0",
+      "category": "maps",
+      "featured": false,
+      "experimental": true,
+      "about": "Abre puertas al acercarte y desbloquea 733 sitios que la historia tiene cerrados; puedes ir a un interior por su nombre. Cambia lo que la historia permite: úsalo con una partida aparte, mejor en el sandbox.",
+      "about_en": "Unlocks doors as you walk up and clears the story \"unavailable\" flag on 733 places; teleport to interiors by name and keep weapons out indoors.",
+      "how": "Menú de VISE (F4) > Extensions > Open Access. Ctrl+Mayús+O lo enciende o apaga, Ctrl+Mayús+N va al siguiente interior, Ctrl+Mayús+B vuelve.",
+      "how_en": "With VISE open its menu (F4) > Extensions > Open Access. Ctrl+Shift+O toggles, Ctrl+Shift+N next interior, Ctrl+Shift+B back.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1",
+          "date": "2026-12-09",
+          "changelog": "First release V1: open doors, clear unavailable flag on 733 places, named-interior teleport menu.",
+          "url": "https://github.com/AvixWinner/open-all-interiors/releases/download/v1/open-all-interiors-v1.zip",
+          "sha256": "bf6f4ebe4f73bd7a102a0ad9119f931e6eea29174aee8e2a65a65690a1293f0e",
+          "size": 68887,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "open-all-interiors-v1/scripts/"
+          ],
+          "beside_base": "open-all-interiors-v1/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "protagonist-swap",
+      "name": "Protagonist Swap",
+      "author": "Sweet-Victory",
+      "page": "https://github.com/Sweet-Victory/protagonist-swap-mod",
+      "license": "GPL-3.0",
+      "category": "characters",
+      "featured": false,
+      "experimental": true,
+      "about": "Juega la historia con cualquiera de 312 personajes en lugar de Lucía o Jason, con su cara, cuerpo y ropa. El teléfono, las misiones y las escenas no cambian.",
+      "about_en": "Play the story as any of 312 story characters in place of Lucia or Jason, with their own face, body and outfits; phone, missions and cutscenes stay unchanged.",
+      "how": "F5 en el juego (mando: RB + cruceta derecha): eliges quién hace de Lucía y de Jason; después guarda y carga la partida una vez.",
+      "how_en": "Press F5 in game (pad: RB + d-pad right), choose who plays Lucia and Jason, then save and load that save once.",
+      "trainer": false,
+      "loader": "winmm.dll",
+      "requires": [],
+      "conflicts": [
+        "kerosene"
+      ],
+      "images": [
+        "https://raw.githubusercontent.com/Sweet-Victory/protagonist-swap-mod/main/images/vicki-and-raul-story-scene.jpg"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "alpha-2.1",
+          "date": "2026-12-09",
+          "changelog": "Own-body option, Jason/Lucia moves with any body, outfit flicker fixes.",
+          "url": "https://github.com/Sweet-Victory/protagonist-swap-mod/releases/download/alpha-2.1/ProtagonistSwapMod-alpha2.1.zip",
+          "sha256": "cc582ac94aa2c1ad7f4bfa4858c7f8a3db2293895cb5a1453632c19a5d38f430",
+          "size": 499239,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "for-CNF/winmm.dll"
+          ],
+          "beside_base": "for-CNF/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "x3gps",
+      "name": "x3GPS",
+      "author": "Alexr03",
+      "page": "https://github.com/Alexr03/x3GPS",
+      "license": "MIT",
+      "category": "interface",
+      "featured": true,
+      "experimental": false,
+      "about": "El GPS busca un camino con sentido hasta tu marca (respeta el sentido de las calles, llega por el lado bueno) y deja ajustar el zoom del minimapa.",
+      "about_en": "Makes the GPS take a sensible route to your waypoint (wrong-way roads, better side of the pin, shortest distance) and sets minimap zoom.",
+      "how": "Inicio abre su menú en el juego; eliges una forma de calcular la ruta.",
+      "how_en": "Press Home in game for its menu; pick a preset (Default, Smart, Shortest, Legal).",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [
+        "https://raw.githubusercontent.com/Alexr03/x3GPS/main/docs/x3gps-cover.png"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-09",
+          "changelog": "First release of x3GPS.",
+          "url": "https://github.com/Alexr03/x3GPS/releases/download/v0.1.0/x3GPS-v0.1.0.zip",
+          "sha256": "4572c3e3e5193301840d0fb25f1150ccf66a51a7950def45f3ccf8bae29b026e",
+          "size": 111326,
+          "library": ".",
+          "library_only": [
+            "x3GPS.dll",
+            "x3gps.ini"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "larp-freemode",
+      "name": "Free Mode",
+      "author": "traidy2222",
+      "page": "https://github.com/traidy2222/larp-freemode",
+      "license": "GPL-3.0",
+      "category": "gameplay",
+      "featured": false,
+      "experimental": true,
+      "about": "Modo libre: salta la introducción, no deja empezar las misiones de la historia y te suelta en el mundo abierto. Solo funciona con LarpCity que tenga la API de mods 3; si no, no hace nada. Mejor en el sandbox.",
+      "about_en": "Free roam: cuts the intro, refuses story missions and leaves you loose in the open world.",
+      "how": "Arranca el juego: a los pocos segundos sale el aviso «Free mode». Quítalo para volver a la historia.",
+      "how_en": "Copy to the mods folder and start LarpCity with mods on; about 5 s later a \"Free mode\" notice appears. Delete the DLL to get the story back.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.2",
+          "date": "2026-12-06",
+          "changelog": "Removes the first mission marker (pink D) on map and minimap in free roam.",
+          "url": "https://github.com/traidy2222/larp-freemode/releases/download/v0.1.2/larp_freemode.dll",
+          "sha256": "dfeb9e6643cdec9da38bae44bf82f4f409cb7f8e6247d1256ca87ef2165ed711",
+          "size": 164352,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "bettermoneytransfer",
+      "name": "Better Money Transfer",
+      "author": "neocromicon",
+      "page": "https://github.com/neocromicon/BetterMoneyTransfer",
+      "license": "MIT",
+      "category": "gameplay",
+      "featured": false,
+      "experimental": false,
+      "about": "En los cajeros escribes la cantidad exacta (teclado, teclado numérico o un teclado en pantalla para mando) en vez de mantener pulsado. No da dinero.",
+      "about_en": "At ATMs, type the exact amount with keyboard, numpad or an on-screen controller keypad instead of holding a button.",
+      "how": "Abre un cajero, elige ingresar o retirar y escribe la cantidad.",
+      "how_en": "Open an ATM, choose Deposit or Withdraw and type the amount. Not a money cheat.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [
+        "https://raw.githubusercontent.com/neocromicon/BetterMoneyTransfer/main/screenshots/controller-keypad.png"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.2.2",
+          "date": "2026-12-09",
+          "changelog": "BetterMoneyTransfer 0.2.2.",
+          "url": "https://github.com/neocromicon/BetterMoneyTransfer/releases/download/v0.2.2/BetterMoneyTransfer-v0.2.2.zip",
+          "sha256": "5db4f952b9e970888e057a87959892e412b7e4f1ce8fb5f933deafdb2078e393",
+          "size": 139381,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "simple-playtime-tracker",
+      "name": "Playtime Tracker",
+      "author": "AsTroNoMiK-YT",
+      "page": "https://github.com/AsTroNoMiK-YT/Simple-Playtime-Tracker",
+      "license": "GPL-3.0",
+      "category": "interface",
+      "featured": false,
+      "experimental": true,
+      "about": "Cuenta el tiempo de la sesión y el total jugado, con un panel en pantalla.",
+      "about_en": "Tracks session and total playtime with an in-game HUD and log files.",
+      "how": "F8 cambia el panel (tarjeta, píldora u oculto); F6 lo mueve de esquina.",
+      "how_en": "F8 cycles the HUD (card, pill, hidden); F6 moves it between the 4 corners.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "2.0",
+          "date": "2026-12-08",
+          "changelog": "v2.0 in-game Direct3D 12 HUD edition.",
+          "url": "https://github.com/AsTroNoMiK-YT/Simple-Playtime-Tracker/releases/download/v2.0/playtime.dll",
+          "sha256": "981e7c55b0239fe20bd3cf4f2148aa3a129bb54c850aef457e342f3b5878da6c",
+          "size": 319488,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "extendedshops",
+      "name": "Extended Shops",
+      "author": "iMex6K",
+      "page": "https://github.com/iMex6K/ExtendedShops",
+      "license": "GPL-3.0",
+      "category": "clothing",
+      "featured": true,
+      "experimental": false,
+      "about": "Las tiendas de ropa venden 1.630 peinados, tatuajes y complementos que antes solo llevaban los transeúntes.",
+      "about_en": "Adds 1,630 NPC-only hairstyles, tattoos, piercings and make-up to the clothing shops for Jason and Lucia.",
+      "how": "Compra los estilos nuevos en las tiendas del juego; los ajustes están en el menú F4 de VISE (vise-menu) o en el .ini.",
+      "how_en": "Buy the new styles in the in-game shops; settings are in the VISE F4 menu (vise-menu) or the .ini.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.10.0",
+          "date": "2026-12-10",
+          "changelog": "Release 0.10.0 of Extended Shops.",
+          "url": "https://github.com/iMex6K/ExtendedShops/releases/download/v0.10.0/ExtendedShops-0.10.0.zip",
+          "sha256": "ee3d248675e894f53f6d317dcca20d961e4dc5e5d84dd7f091af3c6cd6da48d0",
+          "size": 371447,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "bin/plugins/"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": [
+            "plugins/ExtendedShops/ExtendedShops.ini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spooner-kerosene",
+      "name": "Spooner (Kerosene)",
+      "author": "Kyuhl",
+      "page": "https://github.com/Kyuhl/spooner-kerosene",
+      "license": "MIT",
+      "category": "tools",
+      "featured": false,
+      "experimental": false,
+      "about": "Complemento de Kerosene al estilo Menyoo: cámara libre para colocar, arrastrar y unir objetos, coches y personas.",
+      "about_en": "A Kerosene add-on in the style of Menyoo Object Spooner: free camera to place, drag and attach objects, vehicles and peds.",
+      "how": "En el juego pulsa F2 para el modo Spooner; ajustes en Kerosene > Addons > Spooner.",
+      "how_en": "In game press F2 for Spooner mode; settings in Kerosene > Addons > Spooner.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene"
+      ],
+      "conflicts": [
+        "vise"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.2.0",
+          "date": "2026-12-11",
+          "changelog": "Spooner 0.2.0.",
+          "url": "https://github.com/Kyuhl/spooner-kerosene/releases/download/v0.2.0/Spooner-0.2.0.zip",
+          "sha256": "1819b318deb9b97b0abf2d552df6cb2bff5f2d8f3d6ff2cf8d026082fa841e36",
+          "size": 225675,
+          "library": ".",
+          "library_only": [
+            "Spooner.asi"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "gta6-tr-yama",
+      "name": "Traducción al turco (TR Yama)",
+      "author": "emretascii",
+      "page": "https://github.com/emretascii/gta6-tr-yama",
+      "license": "MIT",
+      "category": "interface",
+      "featured": false,
+      "experimental": false,
+      "about": "Traduce al turco menús, mensajes y subtítulos sin tocar el ejecutable.",
+      "about_en": "Turkish translation of menus, messages and subtitles (572,462 lines) without modifying the exe.",
+      "how": "Se aplica solo al arrancar el juego.",
+      "how_en": "Install and start the game; the translation applies automatically.",
+      "trainer": false,
+      "loader": "winmm.dll",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.1",
+          "date": "2026-11-29",
+          "changelog": "v1.0.1 of the Turkish patch.",
+          "url": "https://github.com/emretascii/gta6-tr-yama/releases/download/v1.0.1/GTA6-TR-Yama.zip",
+          "sha256": "9b645c2f6634a0e7833ec6e8c6b43323d2d343c06bb5be8e6ec65a5de3394fbe",
+          "size": 12597967,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "winmm.dll",
+            "tr_yama/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "tr_yama/tr_yama.ini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nofilter",
+      "name": "No Filter",
+      "author": "keiranross",
+      "page": "https://github.com/keiranross/nofilter",
+      "license": "GPL-3.0",
+      "category": "graphics",
+      "featured": false,
+      "experimental": false,
+      "about": "Quita el oscurecimiento de las esquinas y el tinte amarillo verdoso de la imagen.",
+      "about_en": "Removes the dark vignette and yellow-green tint with one Luau script.",
+      "how": "Se aplica solo; qué quita se elige con los true/false del principio de nofilter.luau.",
+      "how_en": "Loads automatically; edit the true/false flags at the top of the .luau.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-10",
+          "changelog": "Initial release.",
+          "url": "https://github.com/keiranross/nofilter/releases/download/v1.0.0/nofilter.luau",
+          "sha256": "47f89606b9300943b028f3b5bf1adf1f21942a0dc77ea65db5d40464314df885",
+          "size": 9120,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "nofilter.luau"
+          ],
+          "beside_base": "",
+          "beside_dir": "scripts/",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "screenfx",
+      "name": "ScreenFX",
+      "author": "crakebro",
+      "page": "https://github.com/crakebro/screenfx",
+      "license": "GPL-3.0",
+      "category": "graphics",
+      "featured": true,
+      "experimental": false,
+      "about": "Quita el oscurecimiento de las esquinas y el tinte amarillo, y añade brillo, contraste, saturación y ajustes guardados con un menú en el juego. Apaga antes la opción de viñeta de LarpCity.",
+      "about_en": "Removes vignette and yellow tint, with brightness, contrast, saturation, presets and an in-game menu.",
+      "how": "F1 abre su menú.",
+      "how_en": "F1 opens the menu.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "nofilter"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0",
+          "date": "2026-12-11",
+          "changelog": "v1.1.0 of ScreenFX.",
+          "url": "https://github.com/crakebro/screenfx/releases/download/v1.1.0/ScreenFX-1.1.0.zip",
+          "sha256": "c6665df9f9bf7de21e0bea627d6937216824175a8fb1633ee0628c0aed19fce6",
+          "size": 156764,
+          "library": "ScreenFX-1.1.0/mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "sunburn",
+      "name": "SunBurn",
+      "author": "SunBurnOffical",
+      "page": "https://github.com/SunBurnOffical/SunBurn",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": false,
+      "about": "Menú de trucos para el modo historia, con coches, personas, armas, sitios y escenas. Lleva su propio ViceHook, así que no va junto a Kerosene, VISE ni ViceHook.",
+      "about_en": "Offline story-mode trainer menu built on ViceHook.",
+      "how": "F5 abre el menú.",
+      "how_en": "F5 opens the menu on larp.",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "kerosene",
+        "vise",
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.4.5",
+          "date": "2026-12-10",
+          "changelog": "v1.4.5 larp build.",
+          "url": "https://github.com/SunBurnOffical/SunBurn/releases/download/v1.4.5/SunBurn-1.4.5-larp.zip",
+          "sha256": "1ae4b13a434fc200094dccf40c5477d69756dd9f3806ac0ff0844f745fa22790",
+          "size": 1665649,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "kickback",
+      "name": "Kickback",
+      "author": "zro-zro-zro-zro",
+      "page": "https://github.com/zro-zro-zro-zro/Kickback",
+      "license": "MIT",
+      "category": "controllers",
+      "featured": false,
+      "experimental": false,
+      "about": "Gatillos adaptativos del DualSense en cada coche: resistencia del acelerador y del freno, y golpes al derrapar.",
+      "about_en": "DualSense adaptive triggers per car: throttle/brake resistance and skid kicks.",
+      "how": "Conduce con un mando DualSense. Ajustes en Kickback.ini.",
+      "how_en": "Just drive with a DualSense; tune Kickback.ini.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.5.3",
+          "date": "2026-12-11",
+          "changelog": "v1.5.3 of Kickback.",
+          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.5.3/Kickback-1.5.3.zip",
+          "sha256": "bc9d09d22046ffb2c670622440a1c9a2df19bf54f225201142f12d3dd43f99e1",
+          "size": 169997,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/Kickback.ini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nocompilebar",
+      "name": "No Compile Bar",
+      "author": "zro-zro-zro-zro",
+      "page": "https://github.com/zro-zro-zro-zro/NoCompileBar",
+      "license": "MIT",
+      "category": "interface",
+      "featured": false,
+      "experimental": true,
+      "about": "Oculta la barra «Compiling pipelines» de LarpCity mientras juegas.",
+      "about_en": "Hides larp Compiling pipelines bar.",
+      "how": "Funciona solo.",
+      "how_en": "Works automatically.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-11",
+          "changelog": "First release.",
+          "url": "https://github.com/zro-zro-zro-zro/NoCompileBar/releases/download/v1.0.0/NoCompileBar-1.0.0.zip",
+          "sha256": "acc5353ea0e70e4ec442a1c82a63a061601f90f3d95869e6b6d2eb49ef2e6176",
+          "size": 96227,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "window-title",
+      "name": "Window Title",
+      "author": "zro-zro-zro-zro",
+      "page": "https://github.com/zro-zro-zro-zro/Window-Title",
+      "license": "MIT",
+      "category": "interface",
+      "featured": false,
+      "experimental": true,
+      "about": "Cambia el título de la ventana del juego a «Grand Theft Auto VI».",
+      "about_en": "Keeps the window titled Grand Theft Auto VI.",
+      "how": "Funciona solo.",
+      "how_en": "Automatic.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.2.0",
+          "date": "2026-12-09",
+          "changelog": "v1.2.0.",
+          "url": "https://github.com/zro-zro-zro-zro/Window-Title/releases/download/v1.2.0/window-title.asi",
+          "sha256": "03623884fd3ee46651e79168bdb78d6c05ae46c431a4e1be62c3d6e482079cf3",
+          "size": 178688,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "window-title.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "larp-presence",
+      "name": "Larp Presence",
+      "author": "thatmint123",
+      "page": "https://github.com/thatmint123/larp-presence",
+      "license": "GPL-3.0",
+      "category": "tools",
+      "featured": false,
+      "experimental": false,
+      "about": "Enseña en tu perfil de Discord a quién llevas, dónde estás y qué haces (misión, coche, pesca…). Solo si tienes Discord abierto.",
+      "about_en": "Shows on your Discord profile who you play, where you are and what you do (mission, driving, fishing...).",
+      "how": "Abre Discord en el PC y arranca el juego; no tiene menú ni teclas.",
+      "how_en": "With the Discord desktop app open, start the game; no menu or keys.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [
+        "https://raw.githubusercontent.com/thatmint123/larp-presence/main/assets/lucia.png"
+      ],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.2.0",
+          "date": "2026-12-07",
+          "changelog": "larp-presence 0.2.0.",
+          "url": "https://github.com/thatmint123/larp-presence/releases/download/v0.2.0/larp-presence-0.2.0.zip",
+          "sha256": "e00a2167758ace71748733e53ef407fdb96ba92cf8f6f55462a4149141844cbb",
+          "size": 364193,
+          "library": ".",
+          "library_only": [
+            "larp-presence.dll",
+            "larp-presence.ini"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "larpfpv",
+      "name": "LarpFPV",
+      "author": "Printathan",
+      "page": "https://github.com/Printathan/LarpFPV",
+      "license": "GPL-3.0",
+      "category": "vehicles",
+      "featured": true,
+      "experimental": true,
+      "about": "Vuela un dron FPV con física de Betaflight por la ciudad, con tu emisora o con mando. La gente reacciona al dron y los coches lo golpean.",
+      "about_en": "Fly a real FPV drone (Betaflight-simulated) through the city with an FPV radio or a gamepad. Pedestrians react and cars knock it around.",
+      "how": "F2 empieza a volar (mantener: dron nuevo), F3 le da la vuelta, F1 cambia la cámara, F4 abre sus ajustes.",
+      "how_en": "F2 starts flying (hold = fresh drone), F3 flips it upright, F1 switches camera, F4 opens settings (radio, rates, OSD).",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.8",
+          "date": "2026-12-11",
+          "changelog": "Runs on Vodka as well as Larp (same zip); better drone collisions with floors and cars.",
+          "url": "https://github.com/Printathan/LarpFPV/releases/download/v0.8/LarpFPV-v0.8.zip",
+          "sha256": "aa3119042dc4524a5d7a81985088d79609a16d4663e1d90c236f0ddb174e11db",
+          "size": 4703100,
+          "library": "Larp/mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "noclip-fpv-drone",
+      "name": "Noclip FPV Drone",
+      "author": "noclipfpv",
+      "page": "https://github.com/noclipfpv/noclip-fpv-drone",
+      "license": "GPL-3.0",
+      "category": "vehicles",
+      "featured": false,
+      "experimental": true,
+      "about": "Dron FPV acrobático con física y OSD de Betaflight; vuela libre o toma el dron de las carreras del juego. Lleva su propio cargador, así que no va junto a Kerosene, VISE ni SunBurn. Al actualizar LarpCity hay que reinstalarlo.",
+      "about_en": "Acro FPV quad with real Betaflight physics and OSD; fly free or take over the game race drone. Use an FPV radio or a gamepad.",
+      "how": "Ctrl+F6 saca el dron y pone la vista FPV; Ctrl+F8 abre sus ajustes.",
+      "how_en": "Ctrl+F6 spawns the drone and goes FPV; Ctrl+F8 opens the settings menu. Set up your radio once with the bundled libfpv\\fpv_standalone.exe.",
+      "trainer": false,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "kerosene",
+        "vise",
+        "sunburn"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.1",
+          "date": "2026-12-07",
+          "changelog": "First public release of the plain package (keeps the game race drone model).",
+          "url": "https://github.com/noclipfpv/noclip-fpv-drone/releases/download/v1.0.1/Noclip-FPV-Drone-v1.0.1.zip",
+          "sha256": "d5feab87a6418175becd912f17f02f43ea10332b169d2e4c415d38653fe8a935",
+          "size": 5201985,
+          "library": "Noclip FPV Drone/larp/mods",
+          "library_only": [],
+          "beside_exe": [
+            "Noclip FPV Drone/larp/bin/xinput1_4.dll"
+          ],
+          "beside_base": "Noclip FPV Drone/larp/bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "vicemon",
+      "name": "ViceMon",
+      "author": "PEVsufferer",
+      "page": "https://github.com/PEVsufferer/ViceMon",
+      "license": "GPL-3.0",
+      "category": "performance",
+      "featured": false,
+      "experimental": false,
+      "about": "Marcador de rendimiento ligero: FPS, 1 % más lentos, tiempo por fotograma, memoria de vídeo y registro de pruebas.",
+      "about_en": "Lightweight DX12 performance overlay: FPS, 1% lows, frametime, VRAM, and a FrameView-compatible benchmark logger.",
+      "how": "Ctrl+F1 cambia el marcador, Ctrl+F2 empieza o corta una prueba, Ctrl+F3 pone a cero, Ctrl+F4 lo cambia de esquina.",
+      "how_en": "Ctrl+F1 cycles HUD mode, Ctrl+F2 starts/aborts a benchmark, Ctrl+F3 resets stats, Ctrl+F4 moves the corner.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0",
+          "date": "2026-12-10",
+          "changelog": "Release v1.1.0 (GitHub release notes only link the full changelog).",
+          "url": "https://github.com/PEVsufferer/ViceMon/releases/download/v1.1.0/ViceMon-v1.1.0-win64.zip",
+          "sha256": "bd2802b2c6d72ed215ddce983c8f14717ee838143564267df313eec20ad77525",
+          "size": 496148,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceMon.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "vicecam",
+      "name": "ViceCam",
+      "author": "PEVsufferer",
+      "page": "https://github.com/PEVsufferer/ViceCam",
+      "license": "GPL-3.0",
+      "category": "cameras",
+      "featured": false,
+      "experimental": false,
+      "about": "Cámara libre con recorridos por puntos y menú con mando o teclado. Puede llevar al personaje a donde está la cámara.",
+      "about_en": "DX12 freecam with player teleport, waypoint tours for benchmarks and a menu usable with controller or keyboard.",
+      "how": "F2 enciende la cámara libre, F3 o Insert abre el menú, T lleva al personaje a la cámara; WASD para volar.",
+      "how_en": "F2 toggles freecam, F3 or Insert opens the menu, T teleports the player to the camera; WASD flies. Settings in ViceCam.ini.",
+      "trainer": true,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0",
+          "date": "2026-12-10",
+          "changelog": "Release v1.1.0 (GitHub release notes only link the full changelog).",
+          "url": "https://github.com/PEVsufferer/ViceCam/releases/download/v1.1.0/ViceCam-v1.1.0-win64.zip",
+          "sha256": "0e02ff9475f79a728328038aba61d53d49a5e004f0c9b384136485433b63d652",
+          "size": 556765,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceCam.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "larp-achievements",
+      "name": "Achievements",
+      "author": "Sumo1433",
+      "page": "https://github.com/Sumo1433/larp-achievements",
+      "license": "MIT",
+      "category": "interface",
+      "featured": false,
+      "experimental": false,
+      "about": "Logros al estilo Xbox: sale una placa al conseguir uno y hay una lista con tu progreso.",
+      "about_en": "Xbox-style achievements: a toast with sound when the game awards one, and a list with progress and global percentages.",
+      "how": "Carga la partida; F11 abre la lista de logros.",
+      "how_en": "Load your save; toasts appear on unlock. F11 opens the list.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "meritline"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "2.1.0",
+          "date": "2026-12-10",
+          "changelog": "Data now goes where larp keeps its saves (LARP_DATA_DIR) and old progress moves over once.",
+          "url": "https://github.com/Sumo1433/larp-achievements/releases/download/v2.1.0/Achievements.zip",
+          "sha256": "8e39cd8daced51213393d952fc69f246a135942e4d5b831573d45bbd3c41bcb6",
+          "size": 248601,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "meritline",
+      "name": "Meritline",
+      "author": "iamdopamine",
+      "page": "https://github.com/iamdopamine/Meritline",
+      "license": "MIT",
+      "category": "interface",
+      "featured": false,
+      "experimental": true,
+      "about": "Logros al estilo consola: 54 logros con su progreso y avisos con sonido; funciona también con el DualSense. Su autor lo marca como versión de prueba.",
+      "about_en": "Console-style achievement overlay: 54 achievements (1000 Gamerscore), progress tracking, sound notifications and native DualSense support.",
+      "how": "Ctrl+Mayús+F8 o el botón central del mando abre la lista; B la cierra.",
+      "how_en": "Ctrl+Shift+F8 or the Xbox button opens the list; Page Up/Down or the d-pad turn pages; B closes.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "larp-achievements"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.2.0",
+          "date": "2026-12-11",
+          "changelog": "Native PlayStation controller support, a theme system and general UI improvements.",
+          "url": "https://github.com/iamdopamine/Meritline/releases/download/v1.2.0/Achievements.dll",
+          "sha256": "7fa89602a9791eb199d73d695c37e94c2b52741172a310eaa9491a5d0a9c8241",
+          "size": 2459648,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "x3vice",
+      "name": "x3Vice",
+      "author": "Alexr03",
+      "page": "https://github.com/Alexr03/x3Vice",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": true,
+      "about": "Menú de trucos para el modo historia, hijo de Menyoo: personaje, coches, armas, teletransporte, mundo y un editor para colocar objetos. Solo sin conexión.",
+      "about_en": "In-game DX12 mod menu and trainer, one DLL and one folder: player, vehicles, weapons, teleport, world and spooner.",
+      "how": "AvPág abre el menú; RePág activa el vuelo libre.",
+      "how_en": "Press Page Down in game (Page Up toggles no-clip). Change open_key in x3viceStuff/x3viceConfig.ini.",
+      "trainer": true,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.4.1",
+          "date": "2026-12-08",
+          "changelog": "**Full Changelog**: https://github.com/Alexr03/x3Vice/compare/v0.4.0...v0.4.1",
+          "url": "https://github.com/Alexr03/x3Vice/releases/download/v0.4.1/x3Vice-v0.4.1.zip",
+          "sha256": "73a9d233aade74fc1efcd670cf8fb739852d4936568bd7761471387cdef1edae",
+          "size": 4862789,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "palmline",
+      "name": "Palmline",
+      "author": "Raxu14",
+      "page": "https://github.com/Raxu14/palmline",
+      "license": "GPL-3.0",
+      "category": "menus",
+      "featured": false,
+      "experimental": true,
+      "about": "Menú de trucos para el modo historia con pestañas, ajustes guardados y búsqueda, en cinco idiomas. Solo sin conexión.",
+      "about_en": "In-game mod menu with tabs, one-key presets and search, in 5 languages.",
+      "how": "F8 abre el menú (mando: RB + cruceta izquierda); Q y E cambian de pestaña.",
+      "how_en": "Press F8 (or RB + d-pad left) to open; Q/E switch tabs.",
+      "trainer": true,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-07",
+          "changelog": "First Palmline release. ## Download Pick **one**: - **`palmline-v0.1.0.zip`**: unpack it into the launcher's folder; the files land in the right place. - **The two DLLs**: put them",
+          "url": "https://github.com/Raxu14/palmline/releases/download/v0.1.0/palmline-v0.1.0.zip",
+          "sha256": "c22a0694b309635b7306d256965e5f21455c0f80f253b594da860152499187ff",
+          "size": 1079234,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "scripthook-vi",
+      "name": "ScriptHook VI",
+      "author": "modpapi",
+      "page": "https://github.com/modpapi/scripthook-vi",
+      "license": "GPL-3.0",
+      "category": "frameworks",
+      "featured": false,
+      "experimental": true,
+      "about": "Gancho de scripts con su SDK para C y C++ y un menú de ejemplo. Lleva su propio cargador, así que no va junto a Kerosene, VISE ni los menús basados en ellos.",
+      "about_en": "Script hook with a C/C++ SDK, typed NativeDB and a sample trainer (F4). Plugins (.asi) go in shvi\\plugins.",
+      "how": "F4 abre el menú de ejemplo. Otros plugins .asi van en la carpeta shvi\\plugins.",
+      "how_en": "Press F4 in game for the trainer.",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-11",
+          "changelog": "The first release. Pre-alpha: story mode only, stay offline. Target: GTA VI Xbox Series exe 1.0.2.1 (PE timestamp 1794606036) on Windows under a VIctory-based layer, and the PS5 ga",
+          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.1.0/scripthook-vi-0.1.0-runner.zip",
+          "sha256": "a4b0d80f3358ce38572110cadbc290707c349d482645962357a73bb38b0173c5",
+          "size": 10326850,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "runner/"
+          ],
+          "beside_base": "runner/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "riptide",
+      "name": "Riptide",
+      "author": "Dev-gu",
+      "page": "https://github.com/Dev-gu/Riptide",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": false,
+      "about": "Menú todo en uno para el modo historia: constructor, aparición de coches y personas con vista previa, superpoderes y teletransportes. Lleva su propio ViceHook junto al juego: no va junto a Kerosene, VISE ni otros menús.",
+      "about_en": "All-in-one story-mode mod menu: builder mode, spawner with live previews, superhuman, teleports, ESP and world effects.",
+      "how": "F4 abre el menú (mando: RB + cruceta izquierda); RePág abre el constructor y F11 el modo fantasma.",
+      "how_en": "Open the menu with the key shown in the start notification (Page Up = builder mode).",
+      "trainer": true,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "kerosene",
+        "vise",
+        "vicehook",
+        "sunburn",
+        "leonidatools",
+        "cookie-trainer",
+        "kerosene-story-extensions",
+        "kerosene-zh",
+        "scripthook-vi"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.5.6",
+          "date": "2026-12-10",
+          "changelog": "- **Keep Professional Profile** replaces Keep Perfect Stats on the Player page: Jason's and Lucia's Criminal Profile stays at Professional whatever you do, checked twice a second. ",
+          "url": "https://github.com/Dev-gu/Riptide/releases/download/v1.5.6/Riptide-1.5.6-larp.zip",
+          "sha256": "e54f071698dd9f06e663f2c41c6a4268ca42ec8634590df35af4606c60bd36f5",
+          "size": 2234634,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/ViceHook.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "leonidatools",
+      "name": "LeonidaTools",
+      "author": "rdj415",
+      "page": "https://github.com/rdj415/LeonidaTools",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": false,
+      "about": "Menú de trucos para el modo historia basado en Kerosene, con tema Solar Chrome. Lleva su propio cargador: no va junto a Kerosene, VISE ni otros menús.",
+      "about_en": "Story-mode trainer on ViceHook with the Solar Chrome theme.",
+      "how": "F5 abre el menú (mando: RB + cruceta izquierda).",
+      "how_en": "F5 opens the menu under larp (pad: RB + d-pad left).",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.9.1-leonida.7",
+          "date": "2026-12-07",
+          "changelog": "## Leonida Tools 0.9.1-leonida.7 - **Experimental Body & Physique submenu** (`Character & Vitals > Body & Physique [EXP]`): preset proportions (`Athletic / Broad`, `Muscular / Body",
+          "url": "https://github.com/rdj415/LeonidaTools/releases/download/v0.9.1-leonida.7/LeonidaTools-0.9.1-leonida.7-larp.zip",
+          "sha256": "0c5db0c2a339d6bc95f8e2e4589af6c9bb940e24fe1bca35a68e330d11e17ee2",
+          "size": 7708039,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "cookie-trainer",
+      "name": "Cookie Trainer",
+      "author": "sn7d",
+      "page": "https://github.com/sn7d/Cookie-Trainer",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": true,
+      "about": "Menú del modo historia basado en Kerosene: coches, personas, armas, 1.400 sitios a los que ir, ropa, cámara libre y siete temas. Lleva su propio cargador: no va junto a Kerosene, VISE ni otros menús.",
+      "about_en": "Story-mode menu built on Kerosene: vehicles, peds, weapons, 1,400+ teleports, wardrobe, freecam and 7 themes.",
+      "how": "F5 abre el menú (mando: RB + cruceta izquierda).",
+      "how_en": "F5 opens the menu under larp (pad: RB + d-pad left).",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0-alpha",
+          "date": "2026-12-09",
+          "changelog": "**Kerosene 0.10.0, merged.** Everything Kerosene 0.10.0-alpha added and fixed is now in Cookie Trainer, under Cookie Trainer's names and themes. Kerosene's full notes are kept belo",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.1.0-alpha/CookieTrainer-1.1.0-alpha-larp.zip",
+          "sha256": "d1f1ceeba59888de1b9ac973b6b13dd23ee463e7e7f38e3f9d36072ac878ef75",
+          "size": 4254702,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "kerosene-story-extensions",
+      "name": "Kerosene Story Extensions",
+      "author": "weikiboy-tech",
+      "page": "https://github.com/weikiboy-tech/kerosene-story-extensions",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": true,
+      "about": "Versión de Kerosene con extras: quitar el rastreador, coche al máximo, borrar la búsqueda y viajar a la marca. Escrita para otra versión de LarpCity. Sustituye a Kerosene: no van juntos.",
+      "about_en": "Community variant of Kerosene with extras: tracker removal, Car Max, clear wanted effects and teleport to mark.",
+      "how": "F5 abre el menú (mando: R1 + cruceta izquierda).",
+      "how_en": "F5 opens the menu (DualShock: R1 + d-pad left).",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-08",
+          "changelog": "Windows-Paket für LARP AMD 4.6.1. Installationsanleitung liegt im ZIP. SHA-256: 3d55a530f971f6daf55ecd04e247f4d1c0b195ad5f390f9a917fea55b01a24d5",
+          "url": "https://github.com/weikiboy-tech/kerosene-story-extensions/releases/download/v1.0.0/Kerosene-Story-Extensions-1.0.0-LARP.zip",
+          "sha256": "3d55a530f971f6daf55ecd04e247f4d1c0b195ad5f390f9a917fea55b01a24d5",
+          "size": 1892116,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "kerosene-zh",
+      "name": "Kerosene (chino)",
+      "author": "woq",
+      "page": "https://github.com/woq/Kerosene-zh",
+      "license": "MIT",
+      "category": "menus",
+      "featured": false,
+      "experimental": true,
+      "about": "Versión de Kerosene en chino simplificado, con una página de lo más usado y que recuerda lo que dejaste encendido. Sustituye a Kerosene: no van juntos.",
+      "about_en": "Community fork of Kerosene: Simplified Chinese UI, a Frequently Used page and remembered toggles.",
+      "how": "F5 abre el menú (mando: RB + cruceta izquierda).",
+      "how_en": "F5 under larp, F4 under Vodka (pad: RB + d-pad left).",
+      "trainer": true,
+      "loader": "xinput1_4.dll",
+      "requires": [],
+      "conflicts": [
+        "vicehook"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "9.10.3-zh",
+          "date": "2026-12-11",
+          "changelog": "## Kerosene-zh 9.10.3-zh Community fork of [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene), aligned with upstream 0.10.2-alpha: Simplified Chinese by default, **Frequentl",
+          "url": "https://github.com/woq/Kerosene-zh/releases/download/v9.10.3-zh/Kerosene-9.10.3-zh-larp.zip",
+          "sha256": "0eb8acc0cf6db15f005f79c15bd3d8081e07c40264d4edc93a6c5fd09cfa36fe",
+          "size": 3997940,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "cookie-addons",
+      "name": "Cookie Addons",
+      "author": "sn7d",
+      "page": "https://github.com/sn7d/Cookie-Trainer",
+      "license": "MIT",
+      "category": "tools",
+      "featured": false,
+      "experimental": true,
+      "about": "Complemento de Kerosene con funciones de Cookie Trainer: garaje, extras y daños del coche, conducción automática, tiendas y campo de visión.",
+      "about_en": "Kerosene add-on with Cookie Trainer features: garage, vehicle extras/damage, auto-drive, shops and field of view.",
+      "how": "Abre Kerosene y entra en Addons > Cookie Addons.",
+      "how_en": "Open Kerosene and go to Addons > Cookie Addons.",
+      "trainer": true,
+      "loader": "",
+      "requires": [
+        "kerosene"
+      ],
+      "conflicts": [
+        "cookie-trainer"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.0-alpha",
+          "date": "2026-12-09",
+          "changelog": "**Kerosene 0.10.0, merged.** Everything Kerosene 0.10.0-alpha added and fixed is now in Cookie Trainer, under Cookie Trainer's names and themes. Kerosene's full notes are kept belo",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.1.0-alpha/CookieAddons-1.1.0-alpha-addon.zip",
+          "sha256": "5e442c4769ecc4e9bb3a81f762a16424392dc51fa7f1eaa97837fa3bacb691ca",
+          "size": 166399,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "nocrashcam",
+      "name": "No Crash Cam",
+      "author": "AzaelMew",
+      "page": "https://github.com/AzaelMew/nocrashcam",
+      "license": "GPL-3.0",
+      "category": "cameras",
+      "featured": false,
+      "experimental": true,
+      "about": "Quita la cámara lenta al chocar con un vehículo. Su autor ya no lo actualiza.",
+      "about_en": "Removes the crash camera and crash slow-motion while in a vehicle.",
+      "how": "Funciona solo.",
+      "how_en": "Works automatically once installed; delete the file to remove it.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-09",
+          "changelog": "First release. Drop `nocrashcam.asi` into larp's `mods\\\\` folder (next to `larp.exe`). Build 1.0.2.1 only. See the README for what it logs and its known limits.",
+          "url": "https://github.com/AzaelMew/nocrashcam/releases/download/v0.1.0/nocrashcam.asi",
+          "sha256": "a2a317ce2b324e0eef337c86b38de3be9627ab45104b1b652b7dc148aa8e90bd",
+          "size": 227328,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "rhaihook",
+      "name": "RhaiHook",
+      "author": "itimoreo",
+      "page": "https://github.com/itimoreo/rhaihook",
+      "license": "GPL-3.0",
+      "category": "frameworks",
+      "featured": false,
+      "experimental": true,
+      "about": "Gancho de scripts en Rhai que se recargan sin cerrar el juego, con miles de funciones del juego, marcador en pantalla y un menú de trucos de ejemplo.",
+      "about_en": "Script hook for larp with hot-reloaded Rhai scripts, ~6,800 natives, overlay and a full trainer.",
+      "how": "Los scripts van en mods\\RhaiHook\\scripts; las teclas están en la página del proyecto.",
+      "how_en": "Scripts live in mods\\RhaiHook\\scripts; see the README for the trainer key.",
+      "trainer": true,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-09",
+          "changelog": "First release of RhaiHook: a Rhai script hook for an Xbox Series game (build 1.0.2.1) running under [larp](https://github.com/gamingwithhomie/larp). Nothing to compile: one `.asi` ",
+          "url": "https://github.com/itimoreo/rhaihook/releases/download/v0.1.0/RhaiHook-0.1.0.zip",
+          "sha256": "58ed15b1a1362551fd0bee69d5f214e922bbca1c79f83de94f1114cfd937b00c",
+          "size": 1693982,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "viloader",
+      "name": "VILoader",
+      "author": "Qubovskyy",
+      "page": "https://github.com/Qubovskyy/VILoader",
+      "license": "MIT",
+      "category": "frameworks",
+      "featured": false,
+      "experimental": true,
+      "about": "Cargador de mods en DLL con su propia API y un menú que enseña el estado de cada mod. Usa winmm.dll, así que no va junto a otros mods que también lo usan.",
+      "about_en": "Mod loader and API for GTA VI: mods are plain DLLs; F7 menu shows the state of every mod.",
+      "how": "F7 enseña los mods cargados.",
+      "how_en": "Press F7 in game to see loaded mods.",
+      "trainer": false,
+      "loader": "winmm.dll",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.5.1",
+          "date": "2026-12-09",
+          "changelog": "See the release page.",
+          "url": "https://github.com/Qubovskyy/VILoader/releases/download/0.5.1/VILoader-0.5.1.zip",
+          "sha256": "3b2ad0c5a18297696c4013d9659000cebec31ba8f4cfe7bd4594faff005e87c3",
+          "size": 347413,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "winmm.dll",
+            "VILoader/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "vi-spectator-cam",
+      "name": "VI Spectator Cam",
+      "author": "CaullenOmdahl",
+      "page": "https://github.com/CaullenOmdahl/vi-spectator-cam",
+      "license": "MIT",
+      "category": "cameras",
+      "featured": false,
+      "experimental": true,
+      "about": "Cámara libre de espectador para grabar: imagen limpia sin interfaz, cámara lenta y control de la hora y el clima.",
+      "about_en": "Free-roam 6-DoF spectator camera: clean capture mode with no HUD, slow motion and time/weather helpers.",
+      "how": "Las teclas están en la página del proyecto.",
+      "how_en": "See the project README for the keys.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.1.0",
+          "date": "2026-12-09",
+          "changelog": "Initial release for GTA VI 1.0.2.1 via VISE ABI 1.1. Drop `vi-spectator-cam.asi` (Windows) or `vi-spectator-cam.so` (Linux) into your VISE `plugins/` folder. Toggle with `F7` or `L",
+          "url": "https://github.com/CaullenOmdahl/vi-spectator-cam/releases/download/v0.1.0/vi-spectator-cam.asi",
+          "sha256": "aa6e4866dd4e9049811efba66ad0fd11776a2d75e42e81bb452f73fb7483f828",
+          "size": 1086976,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "vi-spectator-cam.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "car-controls",
+      "name": "Car Controls",
+      "author": "sebastttt",
+      "page": "https://github.com/sebastttt/CarControls",
+      "license": "GPL-3.0",
+      "category": "controllers",
+      "featured": false,
+      "experimental": false,
+      "about": "Controles de coche de GTA V en PC y atajos de teclado para las funciones nuevas de los coches de GTA VI. Solo al volante.",
+      "about_en": "GTA V PC driving controls and keyboard shortcuts for GTA VI vehicle features. Only while driving.",
+      "how": "Funciona solo al conducir; Q mantenido abre la rueda de radio.",
+      "how_en": "",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-09",
+          "changelog": "Primera versión.",
+          "url": "https://github.com/sebastttt/CarControls/releases/download/v1.0.0/CarControls.asi",
+          "sha256": "3b01ba2ccd779314b549a3f514f2c2727ac2c8163548db565c9d2fdacfc07bca",
+          "size": 37178,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "no-vignette",
+      "name": "No Vignette",
+      "author": "sebastttt",
+      "page": "https://github.com/sebastttt/NoVignette",
+      "license": "GPL-3.0",
+      "category": "graphics",
+      "featured": false,
+      "experimental": false,
+      "about": "Quita el oscurecimiento de las esquinas, el tinte de los bordes y los degradados oscuros de la pantalla.",
+      "about_en": "Removes the radial vignette, edge tint and dark screen borders.",
+      "how": "Funciona solo.",
+      "how_en": "",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-09",
+          "changelog": "Primera versión.",
+          "url": "https://github.com/sebastttt/NoVignette/releases/download/v1.0.0/NoVignette.asi",
+          "sha256": "13f55140fe426727de0f5538800237447429ad7303041321ce31539a4c5809d6",
+          "size": 33427,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "flight-controls",
+      "name": "Flight Controls",
+      "author": "sebastttt",
+      "page": "https://github.com/sebastttt/FlightControls",
+      "license": "GPL-3.0",
+      "category": "controllers",
+      "featured": false,
+      "experimental": false,
+      "about": "Controles de avión, helicóptero y dirigible como en GTA V en PC.",
+      "about_en": "GTA V PC controls for planes, helicopters and blimps.",
+      "how": "Funciona solo al pilotar; con el bloqueo numérico apagado usa I, K, J y L.",
+      "how_en": "",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-09",
+          "changelog": "Primera versión.",
+          "url": "https://github.com/sebastttt/FlightControls/releases/download/v1.0.0/FlightControls.asi",
+          "sha256": "6d9975ba28eed8541f47e997fd5a04627f315bf33d4994f1260584568ad2bf5e",
+          "size": 34914,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "camera-view-cycle",
+      "name": "Camera View Cycle",
+      "author": "sebastttt",
+      "page": "https://github.com/sebastttt/CameraViewCycle",
+      "license": "GPL-3.0",
+      "category": "cameras",
+      "featured": false,
+      "experimental": false,
+      "about": "Cambia la distancia de la cámara con una sola tecla, como en GTA V: cerca, media, lejos y primera persona, a pie y en coche.",
+      "about_en": "GTA V-style single-key camera cycling: close, medium, far and first person, on foot and in vehicles.",
+      "how": "V cambia de cámara.",
+      "how_en": "",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-09",
+          "changelog": "Primera versión.",
+          "url": "https://github.com/sebastttt/CameraViewCycle/releases/download/v1.0.0/CameraViewCycle.asi",
+          "sha256": "70a2c4bb5d0981a310fd4e8b260c7b9f3f5e07176311e4750509033e444ab3cb",
+          "size": 34361,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "no-vehicle-auto-center",
+      "name": "No Vehicle Auto-Center",
+      "author": "sebastttt",
+      "page": "https://github.com/sebastttt/NoVehicleAutoCenter",
+      "license": "GPL-3.0",
+      "category": "cameras",
+      "featured": false,
+      "experimental": false,
+      "about": "La cámara del coche deja de volver sola al centro: la mueves libremente con el ratón.",
+      "about_en": "The vehicle camera stops re-centering, for a free 360-degree mouse camera.",
+      "how": "Funciona solo.",
+      "how_en": "",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "kerosene|vicehook"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.0",
+          "date": "2026-12-09",
+          "changelog": "Primera versión.",
+          "url": "https://github.com/sebastttt/NoVehicleAutoCenter/releases/download/v1.0.0/NoVehicleAutoCenter.asi",
+          "sha256": "5c1452e04c12e0f1f80bb1d922d1e232c4b587189b6ecf336f690b2946c9d6e9",
+          "size": 31498,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    }
+  ],
+  "packs": [
+    {
+      "id": "vanilla-plus",
+      "name": "Vanilla Plus",
+      "name_en": "Vanilla Plus",
+      "about": "Mejoras pequeñas que respetan el juego: un GPS con más sentido, billar mejorado, más ropa en las tiendas y logros.",
+      "about_en": "Small improvements that respect the game: a smarter GPS, better pool, more clothes in shops and achievements.",
+      "mods": [
+        "vise",
+        "x3gps",
+        "pool-plus",
+        "extendedshops",
+        "larp-achievements"
+      ]
+    },
+    {
+      "id": "realism",
+      "name": "Realismo",
+      "name_en": "Realism",
+      "about": "Imagen sin el filtro amarillo, sirenas por pasos, rutas que respetan el sentido de las calles y sin cámara lenta al chocar.",
+      "about_en": "Picture without the yellow filter, step-by-step sirens, routes that follow one-way streets and no slow motion on crashes.",
+      "mods": [
+        "vise",
+        "vicehook",
+        "nofilter",
+        "lightbar",
+        "x3gps",
+        "nocrashcam"
+      ]
+    },
+    {
+      "id": "ultimate-sandbox",
+      "name": "Sandbox total",
+      "name_en": "Ultimate Sandbox",
+      "about": "Kerosene con su editor de objetos, el editor de mapa, más funciones de coche y guardaespaldas. Para el sandbox, sin conexión.",
+      "about_en": "Kerosene with its object editor, the map editor, more car features and bodyguards. For the sandbox, offline.",
+      "mods": [
+        "kerosene",
+        "spooner-kerosene",
+        "imz-map-editor",
+        "cookie-addons",
+        "persistent-bodyguard",
+        "simplecamera-kerosene"
+      ]
+    },
+    {
+      "id": "cinematic",
+      "name": "Cine",
+      "name_en": "Cinematic",
+      "about": "Cámaras libres para grabar, imagen sin interfaz y ajustes de color.",
+      "about_en": "Free cameras for filming, a clean picture without HUD and colour controls.",
+      "mods": [
+        "vise",
+        "vicecam",
+        "simplecamera-vise",
+        "vi-spectator-cam",
+        "screenfx"
+      ]
+    },
+    {
+      "id": "chaos",
+      "name": "Caos",
+      "name_en": "Chaos",
+      "about": "Coches que vuelan y poderes de velocista para liarla en el modo historia o el sandbox.",
+      "about_en": "Flying cars and speedster powers to cause trouble in story mode or the sandbox.",
+      "mods": [
+        "vise",
+        "flying-cars",
+        "quicksilver"
+      ]
+    },
+    {
+      "id": "controller",
+      "name": "Con mando",
+      "name_en": "Controller Experience",
+      "about": "Gatillos adaptativos del DualSense en cada coche y logros que se abren con el mando.",
+      "about_en": "DualSense adaptive triggers for every car and achievements you open with the controller.",
+      "mods": [
+        "vise",
+        "kickback",
+        "meritline"
+      ]
+    },
+    {
+      "id": "exploration",
+      "name": "Exploración",
+      "name_en": "Exploration",
+      "about": "Interiores abiertos, un dron para recorrer la ciudad desde el aire, un GPS mejor y cámara libre. Usa una partida aparte.",
+      "about_en": "Open interiors, a drone to see the city from the air, a better GPS and a free camera. Use a separate save.",
+      "mods": [
+        "vise",
+        "open-all-interiors",
+        "larpfpv",
+        "x3gps",
+        "vicecam"
+      ]
+    }
+  ]
+}

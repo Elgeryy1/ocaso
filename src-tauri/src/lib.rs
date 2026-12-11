@@ -826,12 +826,12 @@ async fn shop(state: State<'_, AppState>) -> Res<tienda::Shop> {
 }
 
 #[tauri::command]
-async fn shop_install(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> Res<String> {
+async fn shop_install(app: tauri::AppHandle, state: State<'_, AppState>, id: String, version: Option<String>) -> Res<String> {
     let p = paths(&state)?;
     blocking(move || {
         let c = tienda::fetch_catalog()?;
         let e = c.mods.into_iter().find(|e| e.id == id).ok_or("ese mod ya no está en la tienda")?;
-        tienda::install(&p, &e, move |done, total, stage| {
+        tienda::install_version(&p, &e, version.as_deref(), move |done, total, stage| {
             let _ = app.emit("shop-progress", (done, total, stage.to_string()));
         })
     })
@@ -842,6 +842,31 @@ async fn shop_install(app: tauri::AppHandle, state: State<'_, AppState>, id: Str
 async fn shop_remove(state: State<'_, AppState>, id: String) -> Res<String> {
     let p = paths(&state)?;
     blocking(move || tienda::remove(&p, &id)).await
+}
+
+/// What installing these mods (or a pack) takes, dependencies first, for the player to say yes.
+#[tauri::command]
+async fn shop_plan(state: State<'_, AppState>, ids: Vec<String>) -> Res<Vec<String>> {
+    let p = paths(&state)?;
+    blocking(move || {
+        let c = tienda::fetch_catalog()?;
+        let kind = if p.vodka { "vodka" } else { "larpcity" };
+        tienda::plan(&c.mods, kind, &tienda::installed(&p), &ids)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn shop_history(state: State<'_, AppState>) -> Res<Vec<tienda::History>> {
+    let p = paths(&state)?;
+    blocking(move || Ok(tienda::history(&p))).await
+}
+
+/// A mod's picture from its GitHub, as a data: URL (the page itself never loads outside images).
+#[tauri::command]
+async fn shop_image(state: State<'_, AppState>, page: String, url: String) -> Res<String> {
+    let cache = state.local_dir.join("tienda-imagenes");
+    blocking(move || tienda::image(&cache, &page, &url)).await
 }
 
 // ---------- system / performance / diagnostics ----------
@@ -1737,7 +1762,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             overview, set_config, launch_plan, play, cache_status, sessions, get_settings, set_settings, get_options, set_options,
             get_controls, set_controls, list_slots, list_backups, backup_now, restore_backup, delete_backup, inspect_import, import_saves,
-            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
+            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, shop_plan, shop_history, shop_image, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
             ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, xbox_cloud_slots, xbox_upload, inapp_site,

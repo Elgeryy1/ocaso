@@ -1,3 +1,4 @@
+import catalogo from "../tienda/catalogo-3.json";
 // Development preview only: lets the UI render in a plain browser (vite dev) for design checks.
 // The values are what the backend returned for this PC's real install on 2026-12-09.
 // The production build never loads this file (see api.ts).
@@ -150,14 +151,19 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
     { version: "2.1.9", beta: false, date: "11/12/2026", notes: "" },
     { version: "2.1.8", beta: false, date: "11/12/2026", notes: "" },
   ] }),
-  shop: () => ({
-    port_name: "LarpCity", port_kind: "larpcity", error: "", orphans: [],
-    offers: [
-      { id: "kerosene", name: "Kerosene", author: "ACDevkit", page: "https://github.com/ACDevkit/Kerosene", license: "MIT", about: "Menú para el modo historia: todos los coches y personajes del juego, armas, ropa, hora y clima, cámara libre y jugar como cualquier persona de la calle. Solo sin conexión.", how: "En el juego, abre su menú con F4.", trainer: true, loader: "xinput1_4.dll", build: { ports: ["larpcity", "vodka"], version: "0.10.2-alpha", url: "", sha256: "", size: 3977108 }, installed: "0.10.1-alpha", blocked: "" },
-      { id: "vise", name: "VISE", author: "letilav0", page: "https://github.com/letilav0/VISE", license: "MIT", about: "Cargador de mods y scripts (Luau y .asi) con su propio menú: coches, personajes, armas, ropa, cámara libre y primera persona. Solo sin conexión.", how: "", trainer: true, loader: "xinput1_4.dll", build: { ports: ["larpcity"], version: "0.4.0", url: "", sha256: "", size: 4385860 }, installed: "", blocked: "usa el mismo cargador (xinput1_4.dll) que Kerosene: quita Kerosene para instalar este" },
-    ],
-  }),
-  pipeline_count: () => 83488,
+  shop: () => {
+    // the real catalogue, as the LarpCity player sees it (Kerosene installed, one update pending)
+    const offers = catalogo.mods.filter((m) => m.builds.some((b) => b.ports.includes("larpcity"))).map((m) => {
+      const b = m.builds.find((x) => x.ports.includes("larpcity"))!;
+      const installed = m.id === "kerosene" ? "0.10.1-alpha" : m.id === "spotify-radio" ? b.version : "";
+      const blocked = m.loader === "xinput1_4.dll" && m.id !== "kerosene" ? "usa el mismo cargador (xinput1_4.dll) que Kerosene: quita Kerosene para instalar este" : "";
+      return { ...m, how: m.how ?? "", how_en: m.how_en ?? "", loader: m.loader ?? "", requires: m.requires ?? [], conflicts: m.conflicts ?? [], images: m.images ?? [], featured: !!m.featured, experimental: !!m.experimental, build: { ...b, date: b.date ?? "", changelog: b.changelog ?? "" }, installed, update: installed !== "" && installed !== b.version, versions: m.builds.map((x) => x.version), blocked };
+    });
+    const packs = (catalogo.packs ?? []).map((p) => ({ ...p, missing: [], installed: p.mods.filter((id) => offers.some((o) => o.id === id && o.installed)).length }));
+    return { port_name: "LarpCity", port_kind: "larpcity", error: "", orphans: [], offers, packs };
+  },  shop_plan: (a) => (a.ids as string[]).includes("lightbar") ? ["vise", "lightbar"] : a.ids,
+  shop_history: () => [{ when: "2026-12-11 18:20", action: "actualizar", id: "kerosene", name: "Kerosene", version: "0.10.1-alpha", from: "0.10.0-alpha", ok: true, error: "" }],
+  shop_image: () => Promise.reject("sin imagen en la vista previa"),  pipeline_count: () => 83488,
   set_coop: (a) => { (overview.config as unknown as Record<string, unknown>).coop = a.coop; return overview.config; },
   coop_new_code: () => overview.config,
   coop_status: () => null,
