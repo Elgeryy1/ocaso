@@ -576,7 +576,8 @@ pub fn places(cfg: &crate::util::LauncherConfig) -> Vec<Place> {
         let exists = td.is_dir();
         v.push(Place { id, label, stories: if exists { count_stories(&td) } else { 0 }, title_dir: td.to_string_lossy().into_owned(), exists, writable });
     };
-    for p in cfg.ports.iter().filter(|p| p.kind == "larpcity") {
+    // VODKA keeps LarpCity's layout (data\7952987A) in its own folder.
+    for p in cfg.ports.iter().filter(|p| matches!(p.kind.as_str(), "larpcity" | "vodka")) {
         let Ok(paths) = crate::util::Paths::new(&p.root) else { continue };
         for (prof, what) in [(crate::util::Profile::Main, "historia"), (crate::util::Profile::Sandbox, "sandbox"), (crate::util::Profile::Coop, "co-op")] {
             let data = paths.data_dir(prof);
@@ -585,10 +586,6 @@ pub fn places(cfg: &crate::util::LauncherConfig) -> Vec<Place> {
             }
             push(format!("larp:{}:{}", p.id, prof.key()), format!("{}, {what}", p.name), data, true);
         }
-    }
-    // VODKA keeps LarpCity's layout in its own folder's data\ (Ocaso starts it with LARP_DATA_DIR).
-    for p in cfg.ports.iter().filter(|p| p.kind == "vodka") {
-        push(format!("vodka:{}", p.id), p.name.clone(), Path::new(&p.root).join("data"), true);
     }
     let la = local_appdata();
     let has = |k: &str| cfg.ports.iter().any(|p| p.kind == k);

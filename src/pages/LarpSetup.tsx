@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import { api, errText, GameCheck, LarpSetupState } from "../api";
 import { Button, Notice } from "../ui";
 
@@ -16,6 +17,7 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  const [stage, setStage] = useState("");
   const report = useRef(onChange);
   report.current = onChange;
 
@@ -39,6 +41,15 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
     }
   };
 
+  useEffect(() => {
+    if (busy !== "parts") return;
+    const un = listen<[number, number, string]>("port-progress", (e) => {
+      const [done, total, what] = e.payload;
+      setStage(total ? `${what}: ${Math.round((done / total) * 100)} %` : what);
+    }).catch(() => () => undefined);
+    return () => { setStage(""); un.then((f) => f()); };
+  }, [busy]);
+
   const search = () => run("search", async () => { const n = await api.larpSetup(id, true); setSearched(true); return n; });
 
   useEffect(() => {
@@ -58,9 +69,11 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
     if (typeof dir === "string") await useDir(dir);
   };
 
-  if (!s) return err ? <Notice tone="error">{err}</Notice> : <p className="muted">Mirando cómo está LarpCity…</p>;
+  if (!s) return err ? <Notice tone="error">{err}</Notice> : <p className="muted">Mirando cómo está…</p>;
 
   const askGame = !s.game?.ok || changing;
+  const who = s.vodka ? "VODKA" : "LarpCity";
+  const parts = s.parts_missing ?? [];
   const why = (g: GameCheck) => (g.ok ? (g.notes[0] ?? "Completa: tiene el juego, sus archivos .rpf y sus gráficos.") : g.problems.join(". "));
 
   return (
@@ -69,13 +82,13 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
         <h3 id={`setup-game-${s.id}`}>1. Dónde está el juego</h3>
         {!askGame && s.game ? (
           <>
-            <Notice tone="ok">LarpCity usa el juego de {s.game.dir}.</Notice>
+            <Notice tone="ok">{who} usa el juego de {s.game.dir}.</Notice>
             {s.game.notes.map((n) => <Notice key={n} tone="warn">{n}</Notice>)}
             <div className="row"><Button kind="quiet" onClick={() => setChanging(true)}>cambiar de carpeta</Button></div>
           </>
         ) : (
           <>
-            <p className="muted">La carpeta del juego de Xbox, la que tiene <code>game_scarlett_master.exe</code>. Ocaso no la modifica: solo le dice a LarpCity dónde está.</p>
+            <p className="muted">La carpeta del juego de Xbox, la que tiene <code>game_scarlett_master.exe</code>. Ocaso no la modifica: solo le dice a {who} dónde está.</p>
             {s.game && !s.game.ok ? <Notice tone="warn">Ahora apunta a {s.game.dir}, que no vale: {s.game.problems.join(". ")}.</Notice> : null}
             {s.candidates.length ? (
               <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }} disabled={busy !== null}>
@@ -101,7 +114,23 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
         )}
       </section>
 
-      {s.heap.nvidia ? (
+      {s.vodka ? (
+        <section className="stack" aria-labelledby={`setup-parts-${s.id}`}>
+          <h3 id={`setup-parts-${s.id}`}>2. Lo que VODKA necesita</h3>
+          {parts.length === 0 ? (
+            <Notice tone="ok">Tiene todo: Direct3D 12, SDL3, DLSS, FSR y Streamline, comprobados uno a uno.</Notice>
+          ) : (
+            <>
+              <p className="muted">Le falta: {parts.join(", ")}. Ocaso lo baja de Microsoft, NVIDIA, AMD y SDL y comprueba cada archivo antes de ponerlo (unos 200 MB).</p>
+              <div className="row">
+                <Button kind="primary" onClick={() => run("parts", () => api.vodkaParts(s.id))} busy={busy === "parts"} disabled={busy !== null && busy !== "parts"}>bajarlo</Button>
+              </div>
+              {busy === "parts" ? <p className="muted" role="status">{stage || "Empezando la descarga…"}</p> : null}
+            </>
+          )}
+          {!s.heap.nvidia ? <Notice tone="warn">No veo una gráfica NVIDIA: VODKA está hecho para NVIDIA RTX y puede no arrancar.</Notice> : null}
+        </section>
+      ) : s.heap.nvidia ? (
         <section className="stack" aria-labelledby={`setup-heap-${s.id}`}>
           <h3 id={`setup-heap-${s.id}`}>2. Memoria de shaders de NVIDIA</h3>
           {s.heap.ok ? (
@@ -123,7 +152,7 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
         </section>
       ) : null}
 
-      {s.ready && s.heap.ok && !changing ? (
+      {s.ready && (s.vodka || s.heap.ok) && !changing ? (
         <section className="stack" aria-label="Todo listo">
           <Notice tone="ok"><strong>Todo listo: no tienes que hacer nada más.</strong> {playButton ? "Ya puedes jugar." : ""}</Notice>
           {playButton ? <div className="row"><Button kind="primary" onClick={() => { window.location.hash = "jugar"; }}>ir a jugar</Button></div> : null}

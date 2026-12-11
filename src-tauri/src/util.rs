@@ -155,23 +155,39 @@ fn guess_root() -> Option<PathBuf> {
     candidates.pop()
 }
 
+/// A VODKA folder, as its zip unpacks: vodka.exe beside its shader-replace folder.
+pub fn is_vodka_root(p: &Path) -> bool {
+    p.join("vodka.exe").is_file() && p.join("shader-replace").is_dir()
+}
+
+/// A folder "jugar" can start: LarpCity or VODKA, which shares its layout.
+pub fn is_game_root(p: &Path) -> bool {
+    is_larp_root(p) || is_vodka_root(p)
+}
+
 pub struct Paths {
     pub root: PathBuf,
+    /// VODKA (vodka.exe at the top) rather than LarpCity (bin\larp.exe).
+    pub vodka: bool,
 }
 
 impl Paths {
     pub fn new(root: &str) -> Res<Paths> {
         let root = PathBuf::from(root);
-        if !is_larp_root(&root) {
-            return Err(format!(
-                "{} no es una carpeta de LarpCity (falta bin\\larp.exe con data\\, cache\\ o game-dir.txt)",
-                root.display()
-            ));
+        if is_larp_root(&root) {
+            return Ok(Paths { root, vodka: false });
         }
-        Ok(Paths { root })
+        if is_vodka_root(&root) {
+            return Ok(Paths { root, vodka: true });
+        }
+        Err(format!(
+            "{} no es una carpeta de LarpCity ni de VODKA (falta bin\\larp.exe con data\\, cache\\ o game-dir.txt, o vodka.exe con shader-replace\\)",
+            root.display()
+        ))
     }
+    /// What "jugar" starts: bin\larp.exe, or VODKA's vodka.exe.
     pub fn larp_exe(&self) -> PathBuf {
-        self.root.join("bin").join("larp.exe")
+        if self.vodka { self.root.join("vodka.exe") } else { self.root.join("bin").join("larp.exe") }
     }
     pub fn cache(&self) -> PathBuf {
         self.root.join("cache")
@@ -209,7 +225,7 @@ impl Paths {
     }
     pub fn game_dir(&self) -> Res<PathBuf> {
         let raw = fs::read(self.root.join("game-dir.txt"))
-            .map_err(|_| "no hay game-dir.txt: ejecuta configure.cmd de LarpCity".to_string())?;
+            .map_err(|_| "Ocaso aún no sabe dónde está el juego: en «ports», pulsa «configurar»".to_string())?;
         let text = decode_text(&raw);
         let line = text.lines().next().unwrap_or("").trim().trim_matches('"').to_string();
         if line.is_empty() {
@@ -334,7 +350,7 @@ pub fn larp_running() -> Option<u32> {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     sys.processes()
         .values()
-        .find(|p| p.name().to_string_lossy().eq_ignore_ascii_case("larp.exe"))
+        .find(|p| { let n = p.name().to_string_lossy(); n.eq_ignore_ascii_case("larp.exe") || n.eq_ignore_ascii_case("vodka.exe") })
         .map(|p| p.pid().as_u32())
 }
 

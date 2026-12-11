@@ -194,9 +194,18 @@ pub fn pipeline_count(paths: &Paths) -> u64 {
 
 pub fn diagnose(paths: &Paths, deep: bool) -> Vec<Check> {
     let mut v = vec![];
-    // 1. larp.exe matches BUILD.txt
+    // 1. larp.exe matches BUILD.txt (VODKA: vodka.exe and the runtimes Ocaso installs for it)
     let (line, sha) = build_info(paths);
-    match fs::read(paths.larp_exe()) {
+    if paths.vodka {
+        let missing = crate::vodka::missing(&paths.root);
+        if !paths.larp_exe().is_file() {
+            v.push(check("larp", "VODKA", "fail", "falta vodka.exe: vuelve a instalar VODKA desde «ports».".into(), Some("open_root")));
+        } else if !missing.is_empty() {
+            v.push(check("larp", "VODKA", "fail", format!("faltan componentes: {}. En «ports», «configurar» en VODKA.", missing.iter().map(|p| p.title).collect::<Vec<_>>().join(", ")), None));
+        } else {
+            v.push(check("larp", "VODKA", "ok", "vodka.exe y sus componentes (Direct3D 12, SDL3, DLSS, FSR y Streamline) comprobados con su SHA-256.".into(), None));
+        }
+    } else { match fs::read(paths.larp_exe()) {
         Ok(bytes) => {
             let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
             if !sha.is_empty() && got == sha {
@@ -208,11 +217,11 @@ pub fn diagnose(paths: &Paths, deep: bool) -> Vec<Check> {
             }
         }
         Err(e) => v.push(check("larp", "LarpCity", "fail", format!("no se puede leer larp.exe: {e}"), Some("open_root"))),
-    }
+    } }
     // 2. game folder
     match paths.game_dir() {
         Ok(d) if d.join(TITLE_EXE).is_file() => v.push(check("game", "Carpeta del juego", "ok", format!("{} con {TITLE_EXE}.", d.display()), None)),
-        Ok(d) => v.push(check("game", "Carpeta del juego", "fail", format!("{} no tiene {TITLE_EXE}. Vuelve a ejecutar configure.cmd.", d.display()), Some("open_root"))),
+        Ok(d) => v.push(check("game", "Carpeta del juego", "fail", format!("{} no tiene {TITLE_EXE}. En «ports», pulsa «configurar» y elige la carpeta del juego.", d.display()), Some("open_root"))),
         Err(e) => v.push(check("game", "Carpeta del juego", "fail", e, Some("open_root"))),
     }
     // 3. cache
@@ -313,6 +322,9 @@ pub fn zip_logs(paths: &Paths) -> Res<String> {
 
 /// Sets the shader heap LarpCity recommends for this card, elevated; Windows asks the user.
 pub fn nv_profile(paths: &Paths) -> Res<()> {
+    if paths.vodka {
+        return Err("VODKA pone su perfil de NVIDIA él solo, antes de cada partida".into());
+    }
     let mb = crate::setup::recommended_heap(nvidia_smi().iter().map(|g| g.vram_mb).max().unwrap_or(0));
     crate::setup::set_heap(&paths.larp_exe(), mb)
 }

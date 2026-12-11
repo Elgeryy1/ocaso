@@ -133,7 +133,8 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           <div className="cards">
             {st.ports.map((p) => {
               const o = offerOf(p.kind);
-              const behind = !p.managed && o?.latest && p.installed !== o.latest;
+              const own = !p.managed || p.kind === "vodka";
+              const behind = own && o?.latest && p.installed !== o.latest;
               return (
                 <article key={p.id} className={"card" + (p.active ? " card--active" : "")} aria-label={p.name}>
                   <div className="row">
@@ -163,7 +164,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     {p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>usar este</Button> : null}
                     {p.managed && (p.ok || p.needs_setup) ? <Button kind={p.needs_setup ? "primary" : "quiet"} onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>configurar</Button> : null}
                     {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>abrir</Button> : null}
-                    {!p.managed && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? `actualizar a ${o!.latest}` : "buscar actualización"}</Button> : null}
+                    {own && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? `actualizar a ${o!.latest}` : "buscar actualización"}</Button> : null}
                     {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.scripted ? "elegir el juego" : "carpeta del juego"}</Button> : null}
                     {editing !== p.id ? <Button kind="quiet" onClick={() => { setEditing(p.id); setName(p.name); }}>cambiar nombre</Button> : null}
                     <Button kind="quiet" onClick={() => remove(p)} busy={busy === `rm-${p.id}`} disabled={running}>quitar de la lista</Button>
@@ -173,7 +174,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             })}
           </div>
         )}
-        {st?.ports.some((p) => !p.managed) ? <p className="muted">Los gráficos, controles, mods, partidas y co-op de Ocaso son para LarpCity. Darner, ReVIctory y VODKA se ajustan desde su propio menú.</p> : null}
+        {st?.ports.some((p) => !p.managed) ? <p className="muted">Los controles y el co-op de Ocaso son solo para LarpCity. Darner y ReVIctory se ajustan desde su propio menú.</p> : null}
       </section>
 
       <section className="stack" aria-labelledby="cat-h">

@@ -53,7 +53,7 @@ Ocaso solo trae proyectos con descargas que se pueden comprobar. Cada archivo se
 | Port | Cómo lo lleva Ocaso | Para quién |
 |---|---|---|
 | [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo configura él mismo, sin `configure.cmd`: busca tu juego y comprueba que esté completo, y prepara el driver de NVIDIA. Después lo controla del todo: gráficos, controles, mods, partidas y co-op. | El más usado. Recomendado para casi todos. |
-| [**VODKA**](https://github.com/skuza-oss/vodka) | Una versión de LarpCity para sacar más fps. Lo descarga (comprobado con su SHA-256), lo instala aparte y abre su propio programa, con sus partidas y su caché en su carpeta: ni el juego ni tu LarpCity se tocan. | Gráficas NVIDIA RTX. |
+| [**VODKA**](https://github.com/skuza-oss/vodka) | Una versión de LarpCity para sacar más fps. Lo descarga (comprobado con su SHA-256), lo instala aparte, le baja lo que necesita (Direct3D 12, SDL3, DLSS, FSR y Streamline, cada archivo comprobado) y lo juegas desde «jugar», sin su programa. Sus partidas y su caché van en su carpeta: ni el juego ni tu LarpCity se tocan. | Gráficas NVIDIA RTX. |
 | [**Darner**](https://github.com/tyr0nsur/Darner) | Un solo `darner.exe`: lo instala aparte, lo abre con tu juego y lo mantiene al día. Se ajusta desde su propio menú. | Quien quiere probar una alternativa. |
 | [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Lo instala aparte y lo abre con tu juego. Se ajusta desde su propio menú. | Sobre todo gráficas AMD. |
 

@@ -99,12 +99,12 @@ pub const KINDS: &[PortKind] = &[
         kind: "vodka",
         name: "VODKA",
         repo: "skuza-oss/vodka",
-        about: "Una versión de LarpCity hecha para sacar más fps, con su propio programa para ajustarlo y jugar. Muy activo: a veces varias versiones al día. Ocaso lo instala aparte y lo abre.",
+        about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.",
         best_for: "Para gráficas NVIDIA GeForce RTX. No vale para AMD ni Intel.",
-        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Para traer tus partidas de LarpCity, usa su página «PC Setup» (guarda antes las suyas).",
+        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». El co-op y los controles de Ocaso son solo para LarpCity.",
         how: "install",
         asset: "vodka-win64.zip",
-        managed: false,
+        managed: true,
     },
 ];
 
@@ -154,7 +154,7 @@ fn exe_of(p: &Port) -> PathBuf {
         "darner" if is_darner_package(root) => root.join("bin").join("darner.exe"),
         "darner" => root.join("darner.exe"),
         "revictory" => root.join("victory.exe"),
-        "vodka" => root.join(VODKA_LAUNCHER),
+        "vodka" => root.join("vodka.exe"),
         _ => root.join("bin").join("larp.exe"),
     }
 }
@@ -173,7 +173,16 @@ fn darner_game_dir(root: &Path) -> Option<PathBuf> {
 fn game_dir_of(p: &Port) -> Option<PathBuf> {
     match p.kind.as_str() {
         "darner" if is_darner_package(Path::new(&p.root)) => darner_game_dir(Path::new(&p.root)),
-        "darner" | "revictory" | "vodka" => (!p.game_dir.is_empty()).then(|| PathBuf::from(&p.game_dir)),
+        "darner" | "revictory" => (!p.game_dir.is_empty()).then(|| PathBuf::from(&p.game_dir)),
+        // Ocaso 2.1.7 kept VODKA's game in its own list; "jugar" reads game-dir.txt like LarpCity's.
+        // Written once from the list, so a VODKA added then plays without asking again.
+        "vodka" => {
+            let root = Path::new(&p.root);
+            if !root.join("game-dir.txt").is_file() && Path::new(&p.game_dir).join(TITLE_EXE).is_file() {
+                let _ = crate::setup::write_game_dir(root, &p.game_dir);
+            }
+            Paths::new(&p.root).ok()?.game_dir().ok()
+        }
         _ => Paths::new(&p.root).ok()?.game_dir().ok(),
     }
 }
@@ -182,7 +191,7 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
     cfg.ports
         .iter()
         .map(|p| {
-            let managed = p.kind == "larpcity";
+            let managed = matches!(p.kind.as_str(), "larpcity" | "vodka");
             let scripted = p.kind == "darner" && is_darner_package(Path::new(&p.root));
             let mut v = PortView { port: p.clone(), active: p.id == cfg.active_port, ok: false, error: String::new(), installed: p.version.clone(), game_ok: false, managed, scripted, needs_setup: false, has_cache: false, missing_drive: String::new() };
             // A disk unplugged or asleep: say so, instead of «falta configurar» or «no encuentro».
@@ -196,8 +205,10 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
                 match Paths::new(&p.root) {
                     Ok(paths) => {
                         v.ok = true;
-                        let (line, _) = crate::system::build_info(&paths);
-                        v.installed = crate::system::version_of(&line);
+                        if !paths.vodka {
+                            let (line, _) = crate::system::build_info(&paths);
+                            v.installed = crate::system::version_of(&line);
+                        }
                     }
                     Err(_) if exe_of(p).is_file() => v.error = "falta configurarlo: decirle dónde está el juego".into(),
                     Err(e) => v.error = e,
@@ -220,7 +231,10 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
                     }
                 }
             }
-            v.needs_setup = managed && exe_of(p).is_file() && !v.game_ok;
+            v.needs_setup = managed && exe_of(p).is_file() && (!v.game_ok || (p.kind == "vodka" && !crate::vodka::present(Path::new(&p.root))));
+            if p.kind == "vodka" && v.game_ok && v.needs_setup {
+                v.error = "le faltan componentes (Direct3D 12, DLSS...): pulsa «configurar»".into();
+            }
             v
         })
         .collect()
@@ -279,7 +293,7 @@ fn add_found(cfg: &mut LauncherConfig, kind: &str, root: &Path, name: Option<Str
         if version.is_empty() { label.to_string() } else { format!("{label} {version}") }
     });
     // A new ReVIctory or Darner starts with the game folder the active LarpCity already uses.
-    let game_dir = if kind == "revictory" || kind == "vodka" || (kind == "darner" && !is_darner_package(root)) {
+    let game_dir = if kind == "revictory" || (kind == "darner" && !is_darner_package(root)) {
         Paths::new(&cfg.larp_root).ok().and_then(|p| p.game_dir().ok()).filter(|d| d.join(TITLE_EXE).is_file()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
     } else {
         String::new()
@@ -303,10 +317,10 @@ fn add_found(cfg: &mut LauncherConfig, kind: &str, root: &Path, name: Option<Str
 
 pub fn activate(cfg: &mut LauncherConfig, id: &str) -> Res<()> {
     let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
-    if p.kind != "larpcity" {
+    if !matches!(p.kind.as_str(), "larpcity" | "vodka") {
         return Err(format!("{} se abre con su propio menú: pulsa «abrir» en su tarjeta", p.name));
     }
-    if !is_larp_root(Path::new(&p.root)) {
+    if !crate::util::is_game_root(Path::new(&p.root)) {
         return Err(format!("{} ya no está en {}: vuelve a añadirlo desde su carpeta nueva", p.name, p.root));
     }
     cfg.active_port = p.id;
@@ -324,7 +338,7 @@ pub fn remove(cfg: &mut LauncherConfig, id: &str) -> Res<()> {
     if cfg.active_port == id {
         cfg.active_port.clear();
         cfg.larp_root.clear();
-        let next = cfg.ports.iter().find(|p| p.kind == "larpcity" && is_larp_root(Path::new(&p.root))).map(|p| p.id.clone());
+        let next = cfg.ports.iter().find(|p| matches!(p.kind.as_str(), "larpcity" | "vodka") && crate::util::is_game_root(Path::new(&p.root))).map(|p| p.id.clone());
         if let Some(n) = next {
             activate(cfg, &n)?;
         }
@@ -741,7 +755,7 @@ fn start_script(root: &Path, script: &str) -> Res<()> {
 pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) -> Res<String> {
     let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?.clone();
     match p.kind.as_str() {
-        "revictory" | "vodka" | "darner" if !is_darner_package(Path::new(&p.root)) => {
+        "revictory" | "darner" if !is_darner_package(Path::new(&p.root)) => {
             let dir = PathBuf::from(dir.unwrap_or_default().trim().trim_matches('"'));
             if !dir.join(TITLE_EXE).is_file() {
                 return Err(format!("en {} no está {TITLE_EXE}: elige la carpeta del juego", dir.display()));
@@ -760,7 +774,7 @@ pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) ->
             start_script(&root, "configure.cmd")?;
             Ok("Se abre el configurador de Darner: elige ahí la carpeta del juego.".into())
         }
-        _ => Err("la carpeta del juego de LarpCity se cambia en ayuda o en ajustes".into()),
+        _ => Err(format!("la carpeta del juego de {} se cambia con «configurar» en su tarjeta", p.name)),
     }
 }
 

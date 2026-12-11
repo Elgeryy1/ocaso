@@ -146,6 +146,9 @@ fn pick_asset(assets: &[Asset]) -> Option<Asset> {
 }
 
 pub fn check(paths: &Paths) -> Res<UpdateInfo> {
+    if paths.vodka {
+        return Err("con VODKA elegido, esto es para LarpCity: VODKA se actualiza en «ports», en su tarjeta".into());
+    }
     let (line, _) = crate::system::build_info(paths);
     let current = crate::system::version_of(&line);
     latest_release(&current)

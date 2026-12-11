@@ -157,26 +157,31 @@ pub struct Setup {
     /// Game folders Ocaso knows or found, checked, for the player to pick from.
     pub candidates: Vec<GameCheck>,
     pub heap: Heap,
-    /// The game folder is set and complete: LarpCity can start.
+    /// VODKA only: its runtime files still to download (Direct3D 12, DLSS...).
+    pub parts_missing: Vec<String>,
+    /// VODKA rather than LarpCity.
+    pub vodka: bool,
+    /// The game folder is set and complete (and, for VODKA, its runtimes are in): it can start.
     pub ready: bool,
 }
 
 /// Where the setup stands for a LarpCity port. `search` also walks the disks for the game.
 pub fn state(cfg: &LauncherConfig, id: &str, search: bool) -> Res<Setup> {
     let p = cfg.ports.iter().find(|p| p.id == id).ok_or("ese port ya no está en la lista")?;
-    if p.kind != "larpcity" {
+    if !matches!(p.kind.as_str(), "larpcity" | "vodka") {
         return Err(format!("{} se configura con su propio menú", p.name));
     }
     let root = PathBuf::from(&p.root);
-    let exe = root.join("bin").join("larp.exe");
+    let vodka = p.kind == "vodka";
+    let exe = if vodka { root.join("vodka.exe") } else { root.join("bin").join("larp.exe") };
     if !exe.is_file() {
-        return Err(format!("no encuentro bin\\larp.exe en {}", p.root));
+        return Err(format!("no encuentro {} en {}", if vodka { "vodka.exe" } else { "bin\\larp.exe" }, p.root));
     }
     let game = game_dir_of(&root).map(|d| check_game(&d));
     // The game folders the other ports already use come first: it is the same game.
     let mut dirs: Vec<PathBuf> = vec![];
     for q in cfg.ports.iter().filter(|q| q.id != id) {
-        let d = if q.kind == "larpcity" { game_dir_of(Path::new(&q.root)) } else { (!q.game_dir.is_empty()).then(|| PathBuf::from(&q.game_dir)) };
+        let d = if matches!(q.kind.as_str(), "larpcity" | "vodka") { game_dir_of(Path::new(&q.root)) } else { (!q.game_dir.is_empty()).then(|| PathBuf::from(&q.game_dir)) };
         dirs.extend(d);
     }
     if search {
@@ -192,8 +197,11 @@ pub fn state(cfg: &LauncherConfig, id: &str, search: bool) -> Res<Setup> {
         seen.push(key);
         candidates.push(check_game(&canonical(&d)));
     }
-    let ready = game.as_ref().is_some_and(|g| g.ok);
-    Ok(Setup { id: p.id.clone(), name: p.name.clone(), root: p.root.clone(), game, candidates, heap: heap(&exe), ready })
+    // VODKA sets NVIDIA's profile for vodka.exe itself before each game (vodka::nvprofile).
+    let heap = if vodka { let hw = crate::system::hardware(); Heap { nvidia: hw.nvidia, ok: true, ..Default::default() } } else { heap(&exe) };
+    let parts_missing: Vec<String> = if vodka { crate::vodka::missing(&root).iter().map(|p| p.title.to_string()).collect() } else { vec![] };
+    let ready = game.as_ref().is_some_and(|g| g.ok) && parts_missing.is_empty();
+    Ok(Setup { id: p.id.clone(), name: p.name.clone(), root: p.root.clone(), game, candidates, heap, parts_missing, vodka, ready })
 }
 
 /// For a LarpCity Ocaso has just installed: point it at the game the active LarpCity uses (the
@@ -201,7 +209,7 @@ pub fn state(cfg: &LauncherConfig, id: &str, search: bool) -> Res<Setup> {
 /// one starts configured. Returns what it did, in plain words.
 pub fn carry_over(cfg: &LauncherConfig, new_root: &Path) -> Vec<String> {
     let mut done = vec![];
-    let Some(old) = cfg.ports.iter().find(|p| p.id == cfg.active_port && p.kind == "larpcity") else { return done };
+    let Some(old) = cfg.ports.iter().find(|p| p.id == cfg.active_port && matches!(p.kind.as_str(), "larpcity" | "vodka")) else { return done };
     let old_root = PathBuf::from(&old.root);
     if game_dir_of(new_root).is_none() {
         if let Some(d) = game_dir_of(&old_root).filter(|d| check_game(d).ok) {
@@ -210,8 +218,9 @@ pub fn carry_over(cfg: &LauncherConfig, new_root: &Path) -> Vec<String> {
             }
         }
     }
+    // controls.ini is LarpCity's format; VODKA keeps its own keys.
     let (from, to) = (old_root.join("controls.ini"), new_root.join("controls.ini"));
-    if from.is_file() && !to.exists() && fs::copy(&from, &to).is_ok() {
+    if crate::util::is_larp_root(new_root) && from.is_file() && !to.exists() && fs::copy(&from, &to).is_ok() {
         done.push(format!("trae tus controles de {}", old.name));
     }
     done

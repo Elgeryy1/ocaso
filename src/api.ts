@@ -68,7 +68,7 @@ export interface TransferState { places: SavePlace[]; backups: { place: string; 
 export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string; installed?: string; carried?: string[] }
 export interface GameCheck { dir: string; ok: boolean; problems: string[]; notes: string[] }
 export interface HeapState { nvidia: boolean; vram_mb: number; current_mb: number | null; recommended_mb: number; ok: boolean }
-export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; ready: boolean }
+export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; parts_missing?: string[]; vodka?: boolean; ready: boolean }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
 export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[] }
@@ -227,6 +227,7 @@ export const api = {
   larpSetup: (id: string | null, search: boolean) => invoke<LarpSetupState>("larp_setup", { id, search }),
   larpSetupGame: (id: string | null, dir: string, activate: boolean) => invoke<LarpSetupState>("larp_setup_game", { id, dir, activate }),
   larpSetupHeap: (id: string | null, mb: number) => invoke<LarpSetupState>("larp_setup_heap", { id, mb }),
+  vodkaParts: (id: string) => invoke<LarpSetupState>("vodka_parts", { id }),
   coopModState: () => invoke<CoopModState>("coop_mod_state"),
   coopModImport: (files: string[]) => invoke<CoopModState>("coop_mod_import", { files }),
   initCoopFrom: (from: "main" | "sandbox" | "none") => invoke<string>("init_coop_from", { from }),

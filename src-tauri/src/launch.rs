@@ -68,6 +68,21 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
     }
     // The co-op mod stays asleep unless LARP_MOD_PROFILE names the profile: it is what wakes its
     // network worker (port, status file, coop-mod.log). Only the co-op profile gets it.
+    if paths.vodka {
+        if matches!(req.profile, crate::util::Profile::Coop) {
+            return Err("el co-op funciona con LarpCity: elige un LarpCity en «ports» para jugar en co-op".into());
+        }
+        let missing = crate::vodka::missing(&paths.root);
+        if !missing.is_empty() {
+            return Err(format!("a VODKA le faltan componentes ({}): en «ports», pulsa «configurar» en VODKA", missing.iter().map(|p| p.title).collect::<Vec<_>>().join(", ")));
+        }
+        if !paths.root.join("shader-replace").is_dir() {
+            return Err("a VODKA le falta su carpeta shader-replace: vuelve a instalarlo desde «ports»".into());
+        }
+        // Its own switches replace LarpCity's: paths under VODKA's folder, its launcher's defaults.
+        env.retain(|(k, _)| !matches!(k.as_str(), "LARP_DLSS_PATH" | "LARP_FSR_PATH" | "LARP_DS_TRIGGERS" | "LARP_TRAINER"));
+        env.extend(crate::vodka::env(&paths.root, &game_dir));
+    }
     if matches!(req.profile, crate::util::Profile::Coop) {
         env.push(("LARP_MOD_PROFILE".to_string(), "coop".to_string()));
         // Player 2 is a ped of their model, never the story's own Jason/Lucia: in chapters where
@@ -78,6 +93,10 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
     if req.series_s {
         args.push("--console".into());
         args.push("series-s".into());
+    } else if paths.vodka {
+        // VODKA's own default is Series S: say Series X when that is what was chosen.
+        args.push("--console".into());
+        args.push("series-x".into());
     }
     if opts.stream_budget != "default" {
         args.push("--stream-budget".into());
@@ -102,7 +121,7 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
 /// player was told this LarpCity has no shader cache yet and chose to build one (a new install).
 pub fn spawn(paths: &Paths, plan: &LaunchPlan, new_cache: bool) -> Res<std::process::Child> {
     if let Some(pid) = larp_running() {
-        return Err(format!("LarpCity ya está en marcha (proceso {pid})"));
+        return Err(format!("el juego ya está en marcha (proceso {pid})"));
     }
     if !crate::util::cache_built(&paths.root) {
         // Never without asking: a missing cache can mean a wrong folder, and a first build takes
@@ -128,7 +147,7 @@ pub fn spawn(paths: &Paths, plan: &LaunchPlan, new_cache: bool) -> Res<std::proc
         cmd.env(k, v);
     }
     cmd.args(&plan.args).current_dir(&paths.root).stdout(out).stderr(errf);
-    cmd.spawn().map_err(err("arrancar larp.exe"))
+    cmd.spawn().map_err(err(if paths.vodka { "arrancar vodka.exe" } else { "arrancar larp.exe" }))
 }
 
 /// What launch.ps1 does after the game ends: stderr goes after stdout in play.log.

@@ -10,6 +10,7 @@ mod perf;
 mod power;
 mod ports;
 mod ps5;
+mod vodka;
 mod transfer;
 mod saves;
 mod setup;
@@ -251,7 +252,7 @@ async fn cache_status(state: State<'_, AppState>) -> Res<CacheStatus> {
         } else {
             cfg.ports
                 .iter()
-                .filter(|q| q.kind == "larpcity" && q.id != cfg.active_port && util::is_larp_root(std::path::Path::new(&q.root)))
+                .filter(|q| matches!(q.kind.as_str(), "larpcity" | "vodka") && q.id != cfg.active_port && util::is_game_root(std::path::Path::new(&q.root)))
                 .filter_map(|q| {
                     let files = util::count_files(&std::path::Path::new(&q.root).join("cache").join("pipelines"));
                     (files > 0).then(|| OtherCache { id: q.id.clone(), name: q.name.clone(), files })
@@ -322,6 +323,15 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
         })
         .await?
     };
+    // VODKA, like its own launcher does before every game: NVIDIA's shader-heap profile for
+    // vodka.exe (Windows asks once if it needs administrator rights).
+    let mut power_note = power_note;
+    if p.vodka {
+        let (exe, root) = (p.larp_exe(), p.root.clone());
+        if let Some(n) = blocking(move || Ok(vodka::nvprofile(&exe, &root))).await? {
+            power_note = Some(power_note.map(|x| format!("{x} {n}")).unwrap_or(n));
+        }
+    }
     let mut child = launch::spawn(&p, &plan, new_cache.unwrap_or(false))?;
     let pid = child.id();
     let now = chrono::Local::now();
@@ -950,8 +960,46 @@ async fn ports_install(app: tauri::AppHandle, state: State<'_, AppState>, kind: 
         return Ok(st);
     }
     let k2 = kind.clone();
-    let (folder, tag) = blocking(move || ports::install_exe(&k2, std::path::Path::new(&parent), progress)).await?;
+    let progress2 = progress.clone();
+    let (folder, tag) = blocking(move || ports::install_exe(&k2, std::path::Path::new(&parent), progress2)).await?;
+    if kind == "vodka" {
+        // Played from Ocaso: the same game as the active port, and the runtime files it needs,
+        // downloaded now and checked one by one. Not picked yet: the player chooses it.
+        let cfg = state.cfg.lock().unwrap().clone();
+        let f2 = folder.clone();
+        let mut carried = blocking(move || Ok(setup::carry_over(&cfg, &f2))).await?;
+        let f3 = folder.clone();
+        let parts = blocking(move || vodka::install(&f3, progress)).await;
+        match parts {
+            Ok(p) if !p.is_empty() => carried.push("se ha bajado lo que necesita (Direct3D 12, SDL3, DLSS, FSR y Streamline), comprobado".into()),
+            Ok(_) => {}
+            Err(e) => carried.push(format!("faltan sus componentes ({e}): pulsa «configurar» para bajarlos")),
+        }
+        let mut id = String::new();
+        let mut st = ports_change(&state, |c| {
+            id = ports::add_installed(c, &kind, &folder, tag)?.id;
+            Ok(())
+        })?;
+        st.installed = id;
+        st.carried = carried;
+        return Ok(st);
+    }
     ports_change(&state, |c| ports::add_installed(c, &kind, &folder, tag).map(|_| ()))
+}
+
+/// Downloads what VODKA needs that is missing (Direct3D 12, SDL3, DLSS, FSR, Streamline).
+#[tauri::command]
+async fn vodka_parts(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> Res<setup::Setup> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    let p = cfg.ports.iter().find(|p| p.id == id && p.kind == "vodka").cloned().ok_or("ese VODKA ya no está en la lista")?;
+    let app2 = app.clone();
+    blocking(move || {
+        vodka::install(std::path::Path::new(&p.root), move |done, total, stage| {
+            let _ = app2.emit("port-progress", (done, total, stage.to_string()));
+        })?;
+        setup::state(&cfg, &id, false)
+    })
+    .await
 }
 
 /// What each port has published, read live from GitHub.
@@ -1029,7 +1077,7 @@ async fn larp_setup_game(state: State<'_, AppState>, id: Option<String>, dir: St
     blocking(move || setup::write_game_dir(std::path::Path::new(&root), &dir).map(|_| ())).await?;
     let active_ok = {
         let c = state.cfg.lock().unwrap();
-        !c.active_port.is_empty() && util::is_larp_root(std::path::Path::new(&c.larp_root))
+        !c.active_port.is_empty() && util::is_game_root(std::path::Path::new(&c.larp_root))
     };
     if activate || !active_ok {
         let id2 = id.clone();
@@ -1450,7 +1498,7 @@ pub fn run() {
             }
             let coop_dir = coop_files_dir(app);
             if console::is_console() {
-                if !util::is_larp_root(std::path::Path::new(&cfg.larp_root)) {
+                if !util::is_game_root(std::path::Path::new(&cfg.larp_root)) {
                     if let Some(m) = console::machine_config() {
                         cfg.larp_root = m.larp_root;
                     }
@@ -1491,7 +1539,7 @@ pub fn run() {
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
             ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, inapp_site,
-            game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap,coop_mod_state, coop_mod_import, init_coop_from
+            game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap, vodka_parts,coop_mod_state, coop_mod_import, init_coop_from
         ])
         .build(tauri::generate_context!())
         .expect("error al arrancar Ocaso")
