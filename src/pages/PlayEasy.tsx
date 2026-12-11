@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errText, fmt1, fmtStamp, IniOption, LogReport, Overview, PortsState, PROFILE_LABEL, ProfileKey, Slot } from "../api";
+import { t } from "../i18n";
 import { PRESETS } from "../labels";
 import { Button, Notice, Readout } from "../ui";
 import { CrashCard } from "./CrashCard";
@@ -11,7 +12,7 @@ function presetName(settings: IniOption[] | null): string | null {
   if (!settings) return null;
   const v = (k: string) => settings.find((o) => o.key === k)?.value;
   const p = PRESETS.find((x) => ["upscaler_mode", "texture_detail"].every((k) => v(k) === x.values[k]));
-  return p ? p.name : "a tu manera";
+  return p ? t(p.name) : t("a tu manera");
 }
 
 export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void }) {
@@ -30,7 +31,7 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
   }, [running]);
 
   // «Abriendo el juego…» is only true until the game shows its first frames, or until it closes.
-  const OPENING = "Abriendo el juego…";
+  const OPENING = t("Abriendo el juego…");
   const wasRunning = useRef(false);
   const power = useRef("");
   const settle = (m: { tone: "ok" | "error" | "info"; text: string } | null) => (m?.text.startsWith(OPENING) ? (power.current ? { tone: "info" as const, text: power.current } : null) : m);
@@ -46,8 +47,8 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     if (!running) { setLive(null); return; }
     const poll = () => api.perfReport().then(setLive).catch(() => undefined);
     poll();
-    const t = window.setInterval(poll, 3000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(poll, 3000);
+    return () => window.clearInterval(timer);
   }, [running]);
 
   const play = async (profile: ProfileKey, safe = false) => {
@@ -56,10 +57,10 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     try {
       const r = await api.play(profile, safe);
       power.current = r.power ?? "";
-      setMsg({ tone: "ok", text: `${OPENING}${safe ? " Sin mods, solo esta vez." : ""} La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
+      setMsg({ tone: "ok", text: `${OPENING}${safe ? ` ${t("Sin mods, solo esta vez.")}` : ""} ${t("La ventana tarda unos segundos en aparecer.")}${r.power ? ` ${t(r.power)}` : ""}` });
       refresh();
     } catch (e) {
-      setMsg({ tone: "error", text: errText(e) });
+      setMsg({ tone: "error", text: t(errText(e)) });
     } finally {
       setBusy(null);
     }
@@ -70,10 +71,10 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     setMsg(null);
     try {
       await api.initSandbox(true);
-      setMsg({ tone: "ok", text: "Sandbox creado con una copia de tus partidas. Tu historia no se toca." });
+      setMsg({ tone: "ok", text: t("Sandbox creado con una copia de tus partidas. Tu historia no se toca.") });
       refresh();
     } catch (e) {
-      setMsg({ tone: "error", text: errText(e) });
+      setMsg({ tone: "error", text: t(errText(e)) });
     } finally {
       setBusy(null);
     }
@@ -88,14 +89,14 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     <div className="page">
       <section className="hero" aria-labelledby="play-title">
         <div className="hero__sun" aria-hidden="true" />
-        <h1 id="play-title" tabIndex={-1}>{running ? "Estás jugando" : lastSave ? "Sigue donde lo dejaste" : "Empieza tu partida"}</h1>
+        <h1 id="play-title" tabIndex={-1}>{running ? t("Estás jugando") : lastSave ? t("Sigue donde lo dejaste") : t("Empieza tu partida")}</h1>
         <p className="lead">
           {running
-            ? `${PROFILE_LABEL[ov.session?.profile ?? "main"]}, ${minutes} min.`
-            : lastSave ? <>Último guardado: <strong>{lastSave.name || lastSave.id}</strong>, {fmtStamp(lastSave.modified)}.</> : "Aún no hay partidas guardadas: empezarás desde el principio."}
+            ? `${t(PROFILE_LABEL[ov.session?.profile ?? "main"])}, ${minutes} min.`
+            : lastSave ? <>{t("Último guardado:")} <strong>{lastSave.name || lastSave.id}</strong>, {fmtStamp(lastSave.modified)}.</> : t("Aún no hay partidas guardadas: empezarás desde el principio.")}
         </p>
         <div className="hero__actions">
-          <Button kind="primary" big onClick={() => play("main")} busy={busy === "main"} disabled={running || busy !== null}>jugar</Button>
+          <Button kind="primary" big onClick={() => play("main")} busy={busy === "main"} disabled={running || busy !== null}>{t("jugar")}</Button>
         </div>
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       </section>
@@ -103,48 +104,48 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
       <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
 
       {running ? (
-        <dl className="readouts" aria-label="Cómo va">
-          <Readout label="fps del juego" value={sample ? fmt1(sample.fps) : "esperando"} live />
-          <Readout label="uso de la gráfica" value={sample?.gpu_busy != null ? `${Math.round(sample.gpu_busy)} %` : "esperando"} />
-          <Readout label="memoria de la gráfica" value={sample?.vram_used ? `${fmt1(sample.vram_used / 1024)} de ${fmt1((sample.vram_budget ?? 0) / 1024)} GB` : "esperando"} />
+        <dl className="readouts" aria-label={t("Cómo va")}>
+          <Readout label={t("fps del juego")} value={sample ? fmt1(sample.fps) : t("esperando")} live />
+          <Readout label={t("uso de la gráfica")} value={sample?.gpu_busy != null ? `${Math.round(sample.gpu_busy)} %` : t("esperando")} />
+          <Readout label={t("memoria de la gráfica")} value={sample?.vram_used ? `${fmt1(sample.vram_used / 1024)} de ${fmt1((sample.vram_budget ?? 0) / 1024)} GB` : t("esperando")} />
         </dl>
       ) : null}
 
       <section aria-labelledby="ways-h" className="stack">
-        <h2 id="ways-h">otras formas de jugar</h2>
+        <h2 id="ways-h">{t("otras formas de jugar")}</h2>
         <div className="cards">
           <div className="card">
-            <span className="card__title">Sandbox</span>
-            <span className="card__line">Una copia aparte de tus partidas para hacer el loco con mods sin miedo a romper tu historia.</span>
+            <span className="card__title">{t("Sandbox")}</span>
+            <span className="card__line">{t("Una copia aparte de tus partidas para hacer el loco con mods sin miedo a romper tu historia.")}</span>
             <div className="card__actions">
               {ov.sandbox_ready
-                ? <Button onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null}>jugar en sandbox</Button>
-                : <Button onClick={makeSandbox} busy={busy === "mk-sandbox"} disabled={running || busy !== null}>crear mi sandbox</Button>}
+                ? <Button onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null}>{t("jugar en sandbox")}</Button>
+                : <Button onClick={makeSandbox} busy={busy === "mk-sandbox"} disabled={running || busy !== null}>{t("crear mi sandbox")}</Button>}
             </div>
           </div>
           <div className="card">
-            <span className="card__title">Sin mods</span>
-            <span className="card__line">Una partida con todos los mods apagados, sin desinstalar nada. Si el juego falla, así sabes si es por un mod.</span>
+            <span className="card__title">{t("Sin mods")}</span>
+            <span className="card__line">{t("Una partida con todos los mods apagados, sin desinstalar nada. Si el juego falla, así sabes si es por un mod.")}</span>
             <div className="card__actions">
-              <Button onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null}>jugar sin mods</Button>
+              <Button onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null}>{t("jugar sin mods")}</Button>
             </div>
           </div>
           <a className="card" href="#coop">
-            <span className="card__title">Co-op con un amigo</span>
-            <span className="card__line">Dos jugadores, cada uno en su PC. Uno monta la partida y el otro se une.</span>
-            <span className="card__meta">ir a co-op</span>
+            <span className="card__title">{t("Co-op con un amigo")}</span>
+            <span className="card__line">{t("Dos jugadores, cada uno en su PC. Uno monta la partida y el otro se une.")}</span>
+            <span className="card__meta">{t("ir a co-op")}</span>
           </a>
         </div>
       </section>
 
       <section className="group" aria-labelledby="setup-h">
         <div className="group__head">
-          <h2 id="setup-h">cómo está puesto</h2>
-          <div className="row"><a className="btn btn--quiet" href="#ayuda"><span>me va lento o se ve mal</span></a></div>
+          <h2 id="setup-h">{t("cómo está puesto")}</h2>
+          <div className="row"><a className="btn btn--quiet" href="#ayuda"><span>{t("me va lento o se ve mal")}</span></a></div>
         </div>
         <dl className="readouts">
-          <Readout label="consola" value={`Xbox Series ${ov.config.console.toUpperCase()}`} />
-          <Readout label="gráficos" value={presetName(settings) ?? (ov.main_settings ? "…" : "se crean al jugar")} />
+          <Readout label={t("consola")} value={`Xbox Series ${ov.config.console.toUpperCase()}`} />
+          <Readout label={t("gráficos")} value={presetName(settings) ?? (ov.main_settings ? "…" : t("se crean al jugar"))} />
           <Readout label="port" value={active ? `${active.name}` : ov.version ? `LarpCity ${ov.version}` : "…"} />
         </dl>
       </section>

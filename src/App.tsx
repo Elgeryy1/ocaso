@@ -25,24 +25,25 @@ import { UpdateBanner, useSelfUpdate } from "./selfupdate";
 import { Button, Notice, Skeleton } from "./ui";
 import mark from "./assets/mark.svg";
 import { CacheAsk } from "./cacheAsk";
+import { t } from "./i18n";
 
 type Page = { id: string; label: string; expert?: boolean; console?: boolean };
 const PAGES: Page[] = [
-  { id: "inicio", label: "inicio", console: true },
-  { id: "jugar", label: "jugar" },
-  { id: "coop", label: "co-op" },
-  { id: "traer", label: "traer partida" },
-  { id: "ports", label: "ports" },
-  { id: "tienda", label: "tienda" },
-  { id: "ayuda", label: "ayuda" },
-  { id: "graficos", label: "gráficos", expert: true },
-  { id: "controles", label: "controles", expert: true },
-  { id: "mods", label: "mods", expert: true },
-  { id: "partidas", label: "partidas", expert: true },
-  { id: "rendimiento", label: "rendimiento", expert: true },
-  { id: "diagnostico", label: "diagnóstico", expert: true },
-  { id: "actualizar", label: "actualizar LarpCity", expert: true },
-  { id: "ajustes", label: "ajustes" },
+  { id: "inicio", label: t("inicio"), console: true },
+  { id: "jugar", label: t("jugar") },
+  { id: "coop", label: t("co-op") },
+  { id: "traer", label: t("traer partida") },
+  { id: "ports", label: t("ports") },
+  { id: "tienda", label: t("tienda") },
+  { id: "ayuda", label: t("ayuda") },
+  { id: "graficos", label: t("gráficos"), expert: true },
+  { id: "controles", label: t("controles"), expert: true },
+  { id: "mods", label: t("mods"), expert: true },
+  { id: "partidas", label: t("partidas"), expert: true },
+  { id: "rendimiento", label: t("rendimiento"), expert: true },
+  { id: "diagnostico", label: t("diagnóstico"), expert: true },
+  { id: "actualizar", label: t("actualizar LarpCity"), expert: true },
+  { id: "ajustes", label: t("ajustes") },
 ];
 // Old links (#launcher) still land somewhere sensible.
 const ALIASES: Record<string, string> = { launcher: "ajustes" };
@@ -75,7 +76,7 @@ export default function App() {
 
   useEffect(() => {
     refresh();
-    const t = window.setInterval(refresh, 4000);
+    const iv = window.setInterval(refresh, 4000);
     const onHash = () => {
       setPage(hashPage());
       window.scrollTo(0, 0);
@@ -85,12 +86,12 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     const un1 = listen("game-started", refresh).catch(() => () => undefined);
     const un2 = listen("game-exited", refresh).catch(() => () => undefined);
-    const un3 = listen<number>("gpu-hot", (e) => setAlert(`Tu gráfica está a ${Math.round(e.payload)} °C. Si el portátil va justo, prueba el perfil rendimiento o un sitio más fresco.`)).catch(() => () => undefined);
-    const un4 = listen<string>("discord-join", () => { setAlert("Un amigo te ha invitado desde Discord: su invitación ya está puesta. Pulsa jugar en co-op."); window.location.hash = "coop"; refresh(); }).catch(() => () => undefined);
+    const un3 = listen<number>("gpu-hot", (e) => setAlert(t("Tu gráfica está a {temp} °C. Si el portátil va justo, prueba el perfil rendimiento o un sitio más fresco.", { temp: Math.round(e.payload) }))).catch(() => () => undefined);
+    const un4 = listen<string>("discord-join", () => { setAlert(t("Un amigo te ha invitado desde Discord: su invitación ya está puesta. Pulsa jugar en co-op.")); window.location.hash = "coop"; refresh(); }).catch(() => () => undefined);
     return () => {
       un3.then((f) => f());
       un4.then((f) => f());
-      window.clearInterval(t);
+      window.clearInterval(iv);
       window.removeEventListener("hashchange", onHash);
       un1.then((f) => f());
       un2.then((f) => f());
@@ -127,17 +128,17 @@ export default function App() {
     <div className="shell">
       <CacheAsk />
       <aside className="rail">
-        <a className="wordmark" href={home} aria-label="Ocaso, inicio">
+        <a className="wordmark" href={home} aria-label={t("Ocaso, inicio")}>
           <img className="wordmark__mark" src={mark} width={44} height={44} alt="" />
           <span className="wordmark__text">
             <span className="wordmark__name">ocaso</span>
-            <span className="wordmark__sub">{ov?.version ? `LarpCity ${ov.version}` : "para LarpCity"}</span>
+            <span className="wordmark__sub">{ov?.version ? `LarpCity ${ov.version}` : t("para LarpCity")}</span>
           </span>
         </a>
-        <nav className="rail__nav" aria-label="Secciones">
+        <nav className="rail__nav" aria-label={t("Secciones")}>
           {visible.map((p, n) => (
             <div key={p.id} style={{ display: "contents" }}>
-              {p.expert && !visible[n - 1]?.expert ? <span className="rail__label">experto</span> : null}
+              {p.expert && !visible[n - 1]?.expert ? <span className="rail__label">{t("experto")}</span> : null}
               <a href={`#${p.id}`} className="rail__link" aria-current={page === p.id ? "page" : undefined}>
                 <Icon name={p.id} />
                 <span>{p.label}</span>
@@ -148,28 +149,28 @@ export default function App() {
         <div className="rail__foot">
           <div className="rail__status" role="status">
             {running ? (
-              <span className="state state--live">● en juego{ov?.session ? `, ${PROFILE_LABEL[ov.session.profile] ?? "historia"}` : ""}</span>
+              <span className="state state--live">{ov?.session ? t("● en juego, {profile}", { profile: t(PROFILE_LABEL[ov.session.profile] ?? "historia") }) : t("● en juego")}</span>
             ) : (
-              <span className="state">juego cerrado</span>
+              <span className="state">{t("juego cerrado")}</span>
             )}
           </div>
-          {consoleMode ? <Button kind="quiet" onClick={() => setPowerOpen(true)}>apagar o salir</Button> : null}
+          {consoleMode ? <Button kind="quiet" onClick={() => setPowerOpen(true)}>{t("apagar o salir")}</Button> : null}
         </div>
       </aside>
 
       <main className="stage" id="contenido">
         {ov ? <UpdateBanner su={su} running={running} /> : null}
-        {alert ? <Notice tone="warn"><span>{alert}</span> <Button kind="quiet" onClick={() => setAlert(null)}>vale</Button></Notice> : null}
-        {ovError ? <Notice tone="error">No se pudo leer el estado de Ocaso: {ovError}</Notice> : null}
+        {alert ? <Notice tone="warn"><span>{alert}</span> <Button kind="quiet" onClick={() => setAlert(null)}>{t("vale")}</Button></Notice> : null}
+        {ovError ? <Notice tone="error">{t("No se pudo leer el estado de Ocaso: {err}", { err: t(ovError) })}</Notice> : null}
         {!ov ? (
           <Skeleton rows={6} />
         ) : needsRoot ? (
           <div className="empty">
-            <h1 tabIndex={-1}>Falta LarpCity</h1>
-            <p>{ov.root_error || "Ocaso no encuentra el programa que hace funcionar el juego."} Te lo puedo encontrar o descargar.</p>
+            <h1 tabIndex={-1}>{t("Falta LarpCity")}</h1>
+            <p>{t(ov.root_error || "Ocaso no encuentra el programa que hace funcionar el juego.")} {t("Te lo puedo encontrar o descargar.")}</p>
             <div className="row">
-              <Button kind="primary" onClick={() => setWizard(true)}>arreglarlo con el asistente</Button>
-              <a className="btn btn--secondary" href="#ports"><span>ir a ports</span></a>
+              <Button kind="primary" onClick={() => setWizard(true)}>{t("arreglarlo con el asistente")}</Button>
+              <a className="btn btn--secondary" href="#ports"><span>{t("ir a ports")}</span></a>
             </div>
           </div>
         ) : (

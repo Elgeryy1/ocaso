@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, OcasoRelease } from "./api";
 import { Button } from "./ui";
+import { t } from "./i18n";
 
 // Ocaso updates itself from its GitHub releases, on the channel the player chose (estable or
 // beta), and can install any published version (selfup.rs). Each installer is signed: one that is
@@ -87,13 +88,13 @@ export function UpdateBanner({ su, running }: { su: SelfUpdate; running: boolean
   return (
     <div className="banner" role="status">
       <p>
-        <strong>Hay una versión nueva de Ocaso: {su.update.version}{su.update.beta ? " (beta)" : ""}.</strong>{" "}
-        {su.installing ? `Descargando${pct !== null ? ` (${pct} %)` : ""}… se reiniciará sola.` : running ? "Se instala cuando cierres el juego." : "Tarda unos segundos y se vuelve a abrir sola."}
-        {su.error ? ` No se pudo instalar: ${su.error}` : ""}
+        <strong>{t("Hay una versión nueva de Ocaso: {version}.", { version: su.update.version + (su.update.beta ? " (beta)" : "") })}</strong>{" "}
+        {su.installing ? (pct !== null ? t("Descargando ({pct} %)… se reiniciará sola.", { pct }) : t("Descargando… se reiniciará sola.")) : running ? t("Se instala cuando cierres el juego.") : t("Tarda unos segundos y se vuelve a abrir sola.")}
+        {su.error ? " " + t("No se pudo instalar: {err}", { err: t(su.error) }) : ""}
       </p>
       <div className="row">
-        <Button kind="primary" onClick={su.install} busy={!!su.installing} disabled={running}>actualizar ahora</Button>
-        {!su.installing ? <Button kind="quiet" onClick={() => setHidden(true)}>luego</Button> : null}
+        <Button kind="primary" onClick={su.install} busy={!!su.installing} disabled={running}>{t("actualizar ahora")}</Button>
+        {!su.installing ? <Button kind="quiet" onClick={() => setHidden(true)}>{t("luego")}</Button> : null}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { valueLabel } from "./labels";
+import { t } from "./i18n";
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
   return (
@@ -24,7 +25,7 @@ export function Select({
       <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {opts.map((o) => (
           <option key={o} value={o} disabled={unavailable?.has(o)}>
-            {lab(o)}{unavailable?.has(o) ? " (no disponible)" : ""}
+            {lab(o)}{unavailable?.has(o) ? t(" (no disponible)") : ""}
           </option>
         ))}
       </select>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api, ConsoleSetupState, errText, GHelperState } from "../api";
 import { Button, Field, Notice, Readout, Select } from "../ui";
+import { t } from "../i18n";
 
 /** Install, enter and remove Console Mode from the normal Windows account. */
 export function ConsoleSetupSection({ running }: { running: boolean }) {
@@ -30,7 +31,7 @@ export function ConsoleSetupSection({ running }: { running: boolean }) {
   async function run(action: "install" | "reboot" | "remove") {
     setMsg(null);
     if (action === "reboot") {
-      const yes = await ask("El PC se reiniciará y entrará directamente en la cuenta Consola con Ocaso a pantalla completa. Guarda lo que tengas abierto. ¿Reiniciar ahora?", { title: "Reiniciar en modo consola", kind: "warning", okLabel: "Reiniciar", cancelLabel: "Cancelar" });
+      const yes = await ask(t("El PC se reiniciará y entrará directamente en la cuenta Consola con Ocaso a pantalla completa. Guarda lo que tengas abierto. ¿Reiniciar ahora?"), { title: t("Reiniciar en modo consola"), kind: "warning", okLabel: t("Reiniciar"), cancelLabel: t("Cancelar") });
       if (!yes) return;
     }
     try {
@@ -38,53 +39,53 @@ export function ConsoleSetupSection({ running }: { running: boolean }) {
       setMsg({
         tone: "ok",
         text: action === "install"
-          ? "Se ha abierto una ventana de PowerShell con permisos de administrador: escribe allí la contraseña para la cuenta Consola."
-          : action === "reboot" ? "Acepta los permisos de Windows: el script prepara el inicio automático y reinicia."
-          : "Se ha abierto la ventana para quitar el modo consola: confirma allí.",
+          ? t("Se ha abierto una ventana de PowerShell con permisos de administrador: escribe allí la contraseña para la cuenta Consola.")
+          : action === "reboot" ? t("Acepta los permisos de Windows: el script prepara el inicio automático y reinicia.")
+          : t("Se ha abierto la ventana para quitar el modo consola: confirma allí."),
       });
-    } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    } catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
   }
 
-  if (!st) return loadErr ? <Notice tone="error">No se pudo leer el estado del modo consola: {loadErr}</Notice> : null;
+  if (!st) return loadErr ? <Notice tone="error">{t("No se pudo leer el estado del modo consola: {err}", { err: t(loadErr) })}</Notice> : null;
   return (
     <section className="group" aria-labelledby="ls-console">
-      <h2 id="ls-console">modo consola</h2>
+      <h2 id="ls-console">{t("modo consola")}</h2>
       <p className="group__line">
-        Una cuenta de Windows aparte, «Consola», que arranca directamente en Ocaso a pantalla completa, sin escritorio ni programas de fondo, y se maneja con el mando.
-        Tu cuenta, tus partidas y la caché de shaders de LarpCity no cambian. Se quita entero desde aquí: Windows pide permiso y se borra la cuenta Consola.
-        La primera partida en Consola puede dar algún tirón mientras el driver de NVIDIA prepara su propia caché para esa cuenta.
+        {t("Una cuenta de Windows aparte, «Consola», que arranca directamente en Ocaso a pantalla completa, sin escritorio ni programas de fondo, y se maneja con el mando.")}{" "}
+        {t("Tu cuenta, tus partidas y la caché de shaders de LarpCity no cambian. Se quita entero desde aquí: Windows pide permiso y se borra la cuenta Consola.")}{" "}
+        {t("La primera partida en Consola puede dar algún tirón mientras el driver de NVIDIA prepara su propia caché para esa cuenta.")}
       </p>
-      {!st.available ? <Notice tone="error">Faltan los scripts del modo consola en esta instalación de Ocaso.</Notice> : null}
+      {!st.available ? <Notice tone="error">{t("Faltan los scripts del modo consola en esta instalación de Ocaso.")}</Notice> : null}
       <dl className="readouts">
-        <Readout label="estado" value={st.installed ? `instalado, cuenta ${st.user}` : "sin instalar"} />
-        {st.installed ? <Readout label="desde" value={st.installed_at} /> : null}
-        {gh?.installed ? <Readout label="G-Helper" value={`${gh.performance}, gráfica ${gh.gpu}${gh.running ? "" : " (cerrado)"}`} /> : null}
+        <Readout label={t("estado")} value={st.installed ? t("instalado, cuenta {user}", { user: st.user }) : t("sin instalar")} />
+        {st.installed ? <Readout label={t("desde")} value={st.installed_at} /> : null}
+        {gh?.installed ? <Readout label="G-Helper" value={gh.running ? t("{perf}, gráfica {gpu}", { perf: t(gh.performance), gpu: t(gh.gpu) }) : t("{perf}, gráfica {gpu} (cerrado)", { perf: t(gh.performance), gpu: t(gh.gpu) })} /> : null}
       </dl>
-      {st.autologon_pending ? <Notice tone="ok">El próximo arranque entra en modo consola.</Notice> : null}
+      {st.autologon_pending ? <Notice tone="ok">{t("El próximo arranque entra en modo consola.")}</Notice> : null}
       {gh?.installed && gh.gpu === "eco" ? (
-        <Notice tone="warn">G-Helper tiene la gráfica en modo Eco: la RTX está apagada. Ponla en Estándar u Ultimate en G-Helper antes de reiniciar.</Notice>
+        <Notice tone="warn">{t("G-Helper tiene la gráfica en modo Eco: la RTX está apagada. Ponla en Estándar u Ultimate en G-Helper antes de reiniciar.")}</Notice>
       ) : null}
       {st.installed && gh?.installed ? (
-        <Field label="Modo de rendimiento en consola" htmlFor="ls-perf"
-          hint={gh.gpu === "ultimate" ? "La gráfica ya está en Ultimate: la RTX dibuja la pantalla directamente." : "Para algo más de rendimiento, pon la gráfica en Ultimate en G-Helper: pide reiniciar, y este reinicio ya vale."}>
+        <Field label={t("Modo de rendimiento en consola")} htmlFor="ls-perf"
+          hint={gh.gpu === "ultimate" ? t("La gráfica ya está en Ultimate: la RTX dibuja la pantalla directamente.") : t("Para algo más de rendimiento, pon la gráfica en Ultimate en G-Helper: pide reiniciar, y este reinicio ya vale.")}>
           <Select id="ls-perf" value={perf} options={["turbo", "equilibrado", "silencioso"]} onChange={(v) => { picked.current = true; setPerf(v); }} />
         </Field>
       ) : null}
       <div className="row">
         {st.installed ? (
           <>
-            <Button kind="primary" onClick={() => run("reboot")} disabled={running || !st.available}>reiniciar en modo consola</Button>
-            <Button onClick={() => run("install")} disabled={!st.available}>reparar o cambiar contraseña</Button>
-            <Button kind="quiet" onClick={() => run("remove")} disabled={!st.available}>quitar modo consola</Button>
+            <Button kind="primary" onClick={() => run("reboot")} disabled={running || !st.available}>{t("reiniciar en modo consola")}</Button>
+            <Button onClick={() => run("install")} disabled={!st.available}>{t("reparar o cambiar contraseña")}</Button>
+            <Button kind="quiet" onClick={() => run("remove")} disabled={!st.available}>{t("quitar modo consola")}</Button>
           </>
         ) : (
-          <Button kind="primary" onClick={() => run("install")} disabled={!st.available}>instalar modo consola</Button>
+          <Button kind="primary" onClick={() => run("install")} disabled={!st.available}>{t("instalar modo consola")}</Button>
         )}
       </div>
-      {running ? <p className="field__hint">Cierra el juego antes de reiniciar.</p> : null}
+      {running ? <p className="field__hint">{t("Cierra el juego antes de reiniciar.")}</p> : null}
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       <p className="field__hint">
-        Para salir del modo consola: botón Start del mando, «volver a Windows». También se entra eligiendo la cuenta Consola en la pantalla de inicio. Ctrl+Alt+Supr funciona siempre.
+        {t("Para salir del modo consola: botón Start del mando, «volver a Windows». También se entra eligiendo la cuenta Consola en la pantalla de inicio. Ctrl+Alt+Supr funciona siempre.")}
       </p>
     </section>
   );

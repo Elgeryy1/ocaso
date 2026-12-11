@@ -1314,4 +1314,65 @@ mod tests {
         assert!(remove(&paths, "kerosene").is_err());
         let _ = fs::remove_dir_all(&root);
     }
+
+    /// Ocaso Música desde su ficha local, con la instalación real de la tienda, en un LarpCity
+    /// de prueba que ya tiene Kerosene y Spotify Radio. El zip va a la carpeta de descargas de
+    /// Ocaso (el mismo camino que una descarga: se comprueba su SHA-256). Comprueba que convive,
+    /// que no entra en co-op, que no toca las partidas y que al quitarlo todo queda como estaba.
+    /// OCASO_FICHA_LOCAL=ficha.json OCASO_ZIP_LOCAL=OcasoMusica-x.zip
+    #[test]
+    #[ignore = "baja Kerosene y Spotify Radio de GitHub; necesita la ficha y el zip locales"]
+    fn real_ocaso_musica_local() {
+        let ficha = std::env::var("OCASO_FICHA_LOCAL").expect("OCASO_FICHA_LOCAL");
+        let zip = std::env::var("OCASO_ZIP_LOCAL").expect("OCASO_ZIP_LOCAL");
+        let om: Entry = serde_json::from_str(&fs::read_to_string(ficha).unwrap()).unwrap();
+        let b = om.builds[0].clone();
+        check_entry(&om, &b).unwrap();
+        let c = catalog_file();
+        let get = |id: &str| c.mods.iter().find(|e| e.id == id).unwrap().clone();
+        let (root, paths) = fake_larp("ocaso-musica");
+        fs::write(root.join("data").join("partida-de-prueba.sav"), b"partida").unwrap();
+        install(&paths, &get("kerosene"), |_, _, _| ()).unwrap();
+        install(&paths, &get("spotify-radio"), |_, _, _| ()).unwrap();
+        fn foto(base: &Path) -> Vec<(String, String)> {
+            let mut v = vec![];
+            files_under(base, base, &mut v);
+            let mut out: Vec<(String, String)> = v
+                .into_iter()
+                .map(|p| (p.to_string_lossy().replace('\\', "/"), sha256_of(&base.join(&p)).unwrap_or_default()))
+                .filter(|(r, _)| !r.contains("tienda/historial.jsonl") && !r.contains("tienda/descargas/"))
+                .collect();
+            out.sort();
+            out
+        }
+        let antes = foto(&root);
+        // Un zip con otro hash no se instala (intentaría bajarlo de su GitHub, que no existe).
+        let mut mal = om.clone();
+        mal.builds[0].sha256 = "0".repeat(64);
+        fs::create_dir_all(cache_dir(&paths)).unwrap();
+        fs::copy(&zip, cache_dir(&paths).join(format!("{}.bin", cache_key(&om.id, &b.version)))).unwrap();
+        assert!(install(&paths, &mal, |_, _, _| ()).is_err(), "un SHA-256 distinto se rechaza");
+        assert_eq!(foto(&root), antes, "un rechazo no deja nada");
+        println!("{}", install(&paths, &om, |_, _, _| ()).unwrap());
+        let i = installed(&paths).into_iter().find(|i| i.id == "ocaso-musica").unwrap();
+        let lib = crate::mods::library_dir(&paths, &i.library_id);
+        let mut en_lib: Vec<String> = lib.read_dir().unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        en_lib.sort();
+        assert_eq!(en_lib, ["OcasoMusica.asi", "mod.json"]);
+        assert!(crate::mods::enabled_in(&paths, &i.library_id, crate::util::Profile::Main));
+        assert!(!crate::mods::enabled_in(&paths, &i.library_id, crate::util::Profile::Coop), "nunca en co-op");
+        assert!(remove(&paths, "kerosene").is_err(), "Kerosene no se puede quitar mientras Ocaso Música lo necesita");
+        // Al jugar, Ocaso lo pone en mods\ junto a Kerosene.asi y SpotifyRadio.asi.
+        crate::mods::sync(&paths, crate::util::Profile::Main).unwrap();
+        for f in ["OcasoMusica.asi", "Kerosene.asi", "SpotifyRadio.asi", "ViceHook.dll"] {
+            assert!(root.join("mods").join(f).is_file(), "{f} en mods");
+        }
+        crate::mods::sync(&paths, crate::util::Profile::Coop).unwrap();
+        assert!(!root.join("mods").join("OcasoMusica.asi").exists(), "en co-op no se coloca");
+        crate::mods::sync_none(&paths).unwrap();
+        println!("{}", remove(&paths, "ocaso-musica").unwrap());
+        assert_eq!(foto(&root), antes, "al quitarlo, la carpeta queda como estaba");
+        assert_eq!(fs::read(root.join("data").join("partida-de-prueba.sav")).unwrap(), b"partida");
+        let _ = fs::remove_dir_all(&root);
+    }
 }

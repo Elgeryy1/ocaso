@@ -1,13 +1,14 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { previewInvoke } from "./preview";
 import { askNoCache, CacheStatus } from "./cacheAsk";
+import { LOCALE, t } from "./i18n";
 
 // In a plain browser during development there is no backend: the preview answers instead.
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const invoke: typeof tauriInvoke = import.meta.env.DEV && !inTauri ? (previewInvoke as typeof tauriInvoke) : tauriInvoke;
 
 export type ProfileKey = "main" | "sandbox" | "coop";
-export const PROFILE_LABEL: Record<string, string> = { main: "historia", sandbox: "sandbox", coop: "co-op" };
+export const PROFILE_LABEL: Record<string, string> = { main: t("historia"), sandbox: "sandbox", coop: "co-op" };
 
 export interface CoopConfig { role: "host" | "join"; name: string; host: string; port: number; token: string; upnp: boolean }
 export interface CacheManifest { larp_build: string; larp_version: string; gpu: string; driver: string; pipelines_listed: number; parts: string[]; files: number; bytes: number; created: string }
@@ -156,7 +157,7 @@ export const api = {
     let newCache = false;
     if (!c.has_cache) {
       const a = await askNoCache(c);
-      if (a === "cancel") throw "No se ha abierto el juego.";
+      if (a === "cancel") throw t("No se ha abierto el juego.");
       if (a === "other" && c.other) await invoke("ports_activate", { id: c.other.id });
       else newCache = true;
     }
@@ -263,13 +264,13 @@ export const api = {
   initCoopFrom: (from: "main" | "sandbox" | "none") => invoke<string>("init_coop_from", { from }),
 };
 
-/** "2026-12-09 19:44" (as the backend writes file times) to "09/12/2026 19:44", the format the saves list uses. */
+/** "2026-12-09 19:44" (as the backend writes file times) to "09/12/2026 19:44" (day/month/year in Spanish and in en-GB). */
 export function fmtStamp(s: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(s);
   return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : s;
 }
-export const fmtInt = (n: number) => new Intl.NumberFormat("es-ES").format(Math.round(n));
-export const fmt1 = (n: number) => new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
+export const fmtInt = (n: number) => new Intl.NumberFormat(LOCALE).format(Math.round(n));
+export const fmt1 = (n: number) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
 export const fmtMB = (bytes: number) =>
   bytes >= 1048576 ? `${fmt1(bytes / 1048576)} MB` : `${fmtInt(Math.max(1, bytes / 1024))} KB`;
 export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

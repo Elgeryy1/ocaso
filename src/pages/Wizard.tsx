@@ -3,7 +3,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmt1, Hardware, Overview, PortsState, UpdateInfo } from "../api";
 import { recommend } from "../recommend";
-import { Button, Notice } from "../ui";
+import { Button, Notice, Segmented } from "../ui";
+import { lang, LANGS, setLang, t } from "../i18n";
 import { LarpSetup } from "./LarpSetup";
 
 // The first-run assistant: from nothing to "jugar" in five screens, each with one decision and a
@@ -29,10 +30,10 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
     <div className="wizard">
       <section className="wizard__panel" aria-labelledby="wiz-title">
         <div className="wizard__top">
-          <div className="wizard__dots" aria-label={`Paso ${i + 1} de ${STEPS.length}`} role="img">
+          <div className="wizard__dots" aria-label={t("Paso {n} de {total}", { n: i + 1, total: STEPS.length })} role="img">
             {STEPS.map((s, n) => <span key={s} className={"wizard__dot" + (n <= i ? " is-on" : "")} />)}
           </div>
-          {step !== "listo" ? <Button kind="quiet" onClick={finish}>saltar el asistente</Button> : null}
+          {step !== "listo" ? <Button kind="quiet" onClick={finish}>{t("saltar el asistente")}</Button> : null}
         </div>
         {step === "hola" && <Hello onNext={next} />}
         {step === "larpcity" && <PortStep ov={ov} refresh={refresh} onNext={(id) => { setPortId(id); next(); }} onBack={back} />}
@@ -45,10 +46,10 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
   );
 }
 
-function Foot({ onBack, onNext, nextLabel = "siguiente", nextDisabled, busy }: { onBack?: () => void; onNext: () => void; nextLabel?: string; nextDisabled?: boolean; busy?: boolean }) {
+function Foot({ onBack, onNext, nextLabel = t("siguiente"), nextDisabled, busy }: { onBack?: () => void; onNext: () => void; nextLabel?: string; nextDisabled?: boolean; busy?: boolean }) {
   return (
     <div className="wizard__foot">
-      {onBack ? <Button kind="quiet" onClick={onBack}>atrás</Button> : <span />}
+      {onBack ? <Button kind="quiet" onClick={onBack}>{t("atrás")}</Button> : <span />}
       <Button kind="primary" onClick={onNext} disabled={nextDisabled} busy={busy}>{nextLabel}</Button>
     </div>
   );
@@ -58,9 +59,13 @@ function Hello({ onNext }: { onNext: () => void }) {
   return (
     <>
       <div className="wizard__sun" aria-hidden="true" />
-      <h1 id="wiz-title">Bienvenido a Ocaso</h1>
-      <p className="lead">En unos minutos te dejo el juego listo: busco LarpCity (o lo descargo), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.</p>
-      <Foot onNext={onNext} nextLabel="empezar" />
+      <h1 id="wiz-title">{t("Bienvenido a Ocaso")}</h1>
+      <p className="lead">{t("En unos minutos te dejo el juego listo: busco LarpCity (o lo descargo), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
+      <Foot onNext={onNext} nextLabel={t("empezar")} />
+      <div className="row" style={{ justifyContent: "center" }}>
+        <span id="wiz-lang" className="visually-hidden">Idioma / Language</span>
+        <Segmented name="wiz-lang" labelledBy="wiz-lang" value={lang} options={LANGS.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => setLang(v as typeof lang)} />
+      </div>
     </>
   );
 }
@@ -93,12 +98,12 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
       } else if (choice.startsWith("path:")) {
         st = await api.portsAdd(choice.slice(5));
       } else if (choice === "pick") {
-        const dir = await open({ directory: true, title: "La carpeta de LarpCity (la que tiene bin\\larp.exe)" });
+        const dir = await open({ directory: true, title: t("La carpeta de LarpCity (la que tiene bin\\larp.exe)") });
         if (typeof dir !== "string") return;
         setBusy("add");
         st = await api.portsAdd(dir);
       } else if (choice === "download") {
-        const dir = await open({ directory: true, title: "¿Dónde instalo LarpCity? (necesita unos 3 GB libres)" });
+        const dir = await open({ directory: true, title: t("¿Dónde instalo LarpCity? (necesita unos 3 GB libres)") });
         if (typeof dir !== "string") return;
         setBusy("install");
         st = await api.portsInstall("larpcity", dir);
@@ -122,43 +127,43 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   return (
     <>
       <h1 id="wiz-title">LarpCity</h1>
-      <p className="lead">LarpCity es el programa que hace funcionar el juego en tu PC. Ocaso lo maneja por ti.</p>
+      <p className="lead">{t("LarpCity es el programa que hace funcionar el juego en tu PC. Ocaso lo maneja por ti.")}</p>
       <fieldset className="options" disabled={busy === "install" || busy === "add"} style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="visually-hidden">Qué LarpCity usar</legend>
+        <legend className="visually-hidden">{t("Qué LarpCity usar")}</legend>
         {mine.map((p) => (
           <label key={p.id} className="option">
             <input type="radio" name="larp" checked={choice === `port:${p.id}`} onChange={() => setChoice(`port:${p.id}`)} />
-            <span><span className="option__title">Usar {p.name}</span><span className="option__line">{p.ok ? p.root : `no se encuentra: ${p.error}`}</span></span>
+            <span><span className="option__title">{t("Usar {name}", { name: p.name })}</span><span className="option__line">{p.ok ? p.root : t("no se encuentra: {error}", { error: t(p.error ?? "") })}</span></span>
           </label>
         ))}
         {(found ?? []).map((f) => (
           <label key={f} className="option">
             <input type="radio" name="larp" checked={choice === `path:${f}`} onChange={() => setChoice(`path:${f}`)} />
-            <span><span className="option__title">Usar el que he encontrado</span><span className="option__line">{f}</span></span>
+            <span><span className="option__title">{t("Usar el que he encontrado")}</span><span className="option__line">{f}</span></span>
           </label>
         ))}
         <label className="option">
           <input type="radio" name="larp" checked={choice === "download"} onChange={() => setChoice("download")} />
           <span>
-            <span className="option__title">Descargarlo e instalarlo ahora</span>
-            <span className="option__line">De la página oficial de LarpCity en GitHub{latest ? `, versión ${latest.latest}` : ""}{sizeGb ? `, ${sizeGb} GB` : ""}. Compruebo que el archivo es el original antes de instalarlo.</span>
+            <span className="option__title">{t("Descargarlo e instalarlo ahora")}</span>
+            <span className="option__line">{t("De la página oficial de LarpCity en GitHub{extra}. Compruebo que el archivo es el original antes de instalarlo.", { extra: (latest ? t(", versión {v}", { v: latest.latest }) : "") + (sizeGb ? `, ${sizeGb} GB` : "") })}</span>
           </span>
         </label>
         <label className="option">
           <input type="radio" name="larp" checked={choice === "pick"} onChange={() => setChoice("pick")} />
-          <span><span className="option__title">Ya lo tengo en otra carpeta</span><span className="option__line">Te dejo elegirla.</span></span>
+          <span><span className="option__title">{t("Ya lo tengo en otra carpeta")}</span><span className="option__line">{t("Te dejo elegirla.")}</span></span>
         </label>
       </fieldset>
-      {detecting ? <p className="muted">Buscando más LarpCity en tu PC…</p> : null}
+      {detecting ? <p className="muted">{t("Buscando más LarpCity en tu PC…")}</p> : null}
       {busy === "install" ? (
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Instalando LarpCity">
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label={t("Instalando LarpCity")}>
           <div className="progress__bar" style={{ transform: `scaleX(${pct / 100})` }} />
-          <span className="progress__label">{progress?.stage ?? "preparando"} {progress?.total ? `${Math.round(pct)} %` : ""}</span>
+          <span className="progress__label">{progress?.stage ? t(progress.stage) : t("preparando")} {progress?.total ? `${Math.round(pct)} %` : ""}</span>
         </div>
       ) : null}
-      {err ? <Notice tone="error">{err}</Notice> : null}
-      {!ov.root_ok && mine.length === 0 && found?.length === 0 ? <Notice>No he encontrado LarpCity en este PC. Lo más fácil es descargarlo.</Notice> : null}
-      <Foot onBack={onBack} onNext={go} nextDisabled={!choice || busy !== null} busy={busy === "install" || busy === "add"} nextLabel={choice === "download" ? "descargar e instalar" : "siguiente"} />
+      {err ? <Notice tone="error">{t(err)}</Notice> : null}
+      {!ov.root_ok && mine.length === 0 && found?.length === 0 ? <Notice>{t("No he encontrado LarpCity en este PC. Lo más fácil es descargarlo.")}</Notice> : null}
+      <Foot onBack={onBack} onNext={go} nextDisabled={!choice || busy !== null} busy={busy === "install" || busy === "add"} nextLabel={choice === "download" ? t("descargar e instalar") : t("siguiente")} />
     </>
   );
 }
@@ -167,10 +172,10 @@ function GameStep({ portId, refresh, onNext, onBack }: { portId: string | null; 
   const [ready, setReady] = useState(false);
   return (
     <>
-      <h1 id="wiz-title">Configurar LarpCity</h1>
-      <p className="lead">Lo que haría su configure.cmd, hecho desde aquí: decirle dónde está el juego y preparar el driver de NVIDIA.</p>
+      <h1 id="wiz-title">{t("Configurar LarpCity")}</h1>
+      <p className="lead">{t("Lo que haría su configure.cmd, hecho desde aquí: decirle dónde está el juego y preparar el driver de NVIDIA.")}</p>
       <LarpSetup id={portId} activate onChange={(st) => { if (st.ready !== ready) { setReady(st.ready); refresh(); } }} />
-      <Foot onBack={onBack} onNext={onNext} nextLabel={ready ? "siguiente" : "lo haré luego"} />
+      <Foot onBack={onBack} onNext={onNext} nextLabel={ready ? t("siguiente") : t("lo haré luego")} />
     </>
   );
 }
@@ -200,21 +205,21 @@ function PcStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => 
 
   return (
     <>
-      <h1 id="wiz-title">Tu PC</h1>
-      {!rec ? <p className="muted">Mirando tu gráfica…</p> : (
+      <h1 id="wiz-title">{t("Tu PC")}</h1>
+      {!rec ? <p className="muted">{t("Mirando tu gráfica…")}</p> : (
         <>
-          <p className="lead">{rec.gpu || "Gráfica sin identificar"}{rec.vramGb ? `, ${Math.round(rec.vramGb)} GB` : ""}. Te recomiendo esto:</p>
+          <p className="lead">{t("{gpu}{vram}. Te recomiendo esto:", { gpu: rec.gpu || t("Gráfica sin identificar"), vram: rec.vramGb ? `, ${Math.round(rec.vramGb)} GB` : "" })}</p>
           <div className="cards">
-            <div className="card card--sun"><span className="card__meta">consola</span><span className="card__title">Xbox Series {rec.console.toUpperCase()}</span></div>
-            <div className="card card--sun"><span className="card__meta">perfil de gráficos</span><span className="card__title">{rec.preset.name}</span></div>
+            <div className="card card--sun"><span className="card__meta">{t("consola")}</span><span className="card__title">Xbox Series {rec.console.toUpperCase()}</span></div>
+            <div className="card card--sun"><span className="card__meta">{t("perfil de gráficos")}</span><span className="card__title">{t(rec.preset.name)}</span></div>
           </div>
-          <ul className="plain">{rec.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-          {rec.warning ? <Notice tone="warn">{rec.warning}</Notice> : null}
-          {!ov.main_settings ? <Notice>El perfil de gráficos se puede aplicar cuando el juego haya arrancado una vez (Ayuda, «me va lento»). La consola sí la dejo puesta ya.</Notice> : null}
+          <ul className="plain">{rec.reasons.map((r) => <li key={r}>{t(r)}</li>)}</ul>
+          {rec.warning ? <Notice tone="warn">{t(rec.warning)}</Notice> : null}
+          {!ov.main_settings ? <Notice>{t("El perfil de gráficos se puede aplicar cuando el juego haya arrancado una vez (Ayuda, «me va lento»). La consola sí la dejo puesta ya.")}</Notice> : null}
         </>
       )}
-      {err ? <Notice tone="error">{err}</Notice> : null}
-      <Foot onBack={onBack} onNext={apply} nextLabel="aplicar y seguir" busy={busy} nextDisabled={!rec} />
+      {err ? <Notice tone="error">{t(err)}</Notice> : null}
+      <Foot onBack={onBack} onNext={apply} nextLabel={t("aplicar y seguir")} busy={busy} nextDisabled={!rec} />
     </>
   );
 }
@@ -233,15 +238,15 @@ function InputStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () 
     }
   };
   const opts = [
-    { v: "auto", t: "Las dos cosas", l: "Mando y teclado con ratón a la vez. Lo más cómodo si no lo tienes claro." },
-    { v: "mnk", t: "Teclado y ratón", l: "El juego ignora el mando y enseña las teclas." },
-    { v: "pad", t: "Mando", l: "El juego ignora teclado y ratón." },
+    { v: "auto", t: t("Las dos cosas"), l: t("Mando y teclado con ratón a la vez. Lo más cómodo si no lo tienes claro.") },
+    { v: "mnk", t: t("Teclado y ratón"), l: t("El juego ignora el mando y enseña las teclas.") },
+    { v: "pad", t: t("Mando"), l: t("El juego ignora teclado y ratón.") },
   ] as const;
   return (
     <>
-      <h1 id="wiz-title">¿Con qué juegas?</h1>
+      <h1 id="wiz-title">{t("¿Con qué juegas?")}</h1>
       <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="visually-hidden">Cómo juegas</legend>
+        <legend className="visually-hidden">{t("Cómo juegas")}</legend>
         {opts.map((o) => (
           <label key={o.v} className="option">
             <input type="radio" name="input" checked={input === o.v} onChange={() => setInput(o.v)} />
@@ -258,9 +263,9 @@ function Done({ onFinish }: { onFinish: () => void }) {
   return (
     <>
       <div className="wizard__sun" aria-hidden="true" />
-      <h1 id="wiz-title">Todo listo</h1>
-      <p className="lead">La primera partida tarda más en cargar y va a tirones un rato: el juego está preparando sus gráficos para tu PC. Después ya va fino. Si algo falla, mira en <strong>Ayuda</strong>.</p>
-      <Foot onNext={onFinish} nextLabel="ir a jugar" />
+      <h1 id="wiz-title">{t("Todo listo")}</h1>
+      <p className="lead">{t("La primera partida tarda más en cargar y va a tirones un rato: el juego está preparando sus gráficos para tu PC. Después ya va fino. Si algo falla, mira en {help}.", { help: t("Ayuda") })}</p>
+      <Foot onNext={onFinish} nextLabel={t("ir a jugar")} />
     </>
   );
 }

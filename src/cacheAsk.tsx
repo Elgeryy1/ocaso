@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui";
+import { LOCALE, t } from "./i18n";
 
 // Asked before playing with a LarpCity that has no shader cache yet. Its first start builds one,
 // 30 to 60 minutes with the input held, so the player chooses: play with another LarpCity that has
@@ -16,10 +17,10 @@ export type CacheAnswer = "other" | "build" | "cancel";
 let show: ((s: CacheStatus, done: (a: CacheAnswer) => void) => void) | null = null;
 
 export function askNoCache(s: CacheStatus): Promise<CacheAnswer> {
-  return new Promise((resolve) => (show ? show(s, resolve) : resolve(window.confirm(`${s.name} aún no tiene caché de shaders: la primera partida tarda 30 a 60 minutos. ¿Seguir?`) ? "build" : "cancel")));
+  return new Promise((resolve) => (show ? show(s, resolve) : resolve(window.confirm(t("{name} aún no tiene caché de shaders: la primera partida tarda 30 a 60 minutos. ¿Seguir?", { name: s.name })) ? "build" : "cancel")));
 }
 
-const thousands = (n: number) => n.toLocaleString("es-ES");
+const thousands = (n: number) => n.toLocaleString(LOCALE);
 
 export function CacheAsk() {
   const [ask, setAsk] = useState<{ s: CacheStatus; done: (a: CacheAnswer) => void } | null>(null);
@@ -43,15 +44,15 @@ export function CacheAsk() {
   const { s } = ask;
   return (
     <dialog ref={ref} className="ask" aria-labelledby="ask-h" onCancel={(e) => { e.preventDefault(); answer("cancel"); }}>
-      <h2 id="ask-h">{s.name} aún no tiene caché de shaders</h2>
-      <p>La primera partida con él la prepara: tarda <strong>30 a 60 minutos</strong>, con una barra arriba, y el juego no responde hasta que llega al 100 %. Después ya arranca rápido.</p>
+      <h2 id="ask-h">{t("{name} aún no tiene caché de shaders", { name: s.name })}</h2>
+      <p>{t("La primera partida con él la prepara: tarda ")}<strong>{t("30 a 60 minutos")}</strong>{t(", con una barra arriba, y el juego no responde hasta que llega al 100 %. Después ya arranca rápido.")}</p>
       {s.other ? (
-        <p>Tu <strong>{s.other.name}</strong> ya la tiene hecha ({thousands(s.other.files)} archivos) y tiene sus partidas.</p>
+        <p>{t("Tu ")}<strong>{s.other.name}</strong>{t(" ya la tiene hecha ({n} archivos) y tiene sus partidas.", { n: thousands(s.other.files) })}</p>
       ) : null}
       <div className="row">
-        {s.other ? <Button kind="primary" onClick={() => answer("other")}>jugar con {s.other.name}</Button> : null}
-        <Button kind={s.other ? "secondary" : "primary"} onClick={() => answer("build")}>preparar la caché aquí</Button>
-        <Button kind="quiet" onClick={() => answer("cancel")}>no jugar ahora</Button>
+        {s.other ? <Button kind="primary" onClick={() => answer("other")}>{t("jugar con {name}", { name: s.other.name })}</Button> : null}
+        <Button kind={s.other ? "secondary" : "primary"} onClick={() => answer("build")}>{t("preparar la caché aquí")}</Button>
+        <Button kind="quiet" onClick={() => answer("cancel")}>{t("no jugar ahora")}</Button>
       </div>
     </dialog>
   );

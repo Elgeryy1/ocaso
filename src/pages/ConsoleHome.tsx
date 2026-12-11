@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { api, errText, fmt1, Overview, ProfileKey, Slot } from "../api";
 import { Button, Notice } from "../ui";
+import { t } from "../i18n";
 
 /** The console's home: big targets for a controller, Ocaso's sections one press away. */
 export function ConsoleHome({ ov, refresh, openPower }: { ov: Overview; refresh: () => void; openPower: () => void }) {
@@ -30,35 +31,35 @@ export function ConsoleHome({ ov, refresh, openPower }: { ov: Overview; refresh:
   return (
     <div className="console-home">
       <header className="console-home__head">
-        <h1 tabIndex={-1}>{running ? "en juego" : "gta vi"}</h1>
+        <h1 tabIndex={-1}>{running ? t("en juego") : "gta vi"}</h1>
         <p className="lead">
           {running
-            ? "Cuando salgas del juego vuelves aquí."
-            : last ? <>Último guardado: <strong>{last.name || last.id}</strong>, {last.modified}.</> : "Elige cómo quieres jugar."}
+            ? t("Cuando salgas del juego vuelves aquí.")
+            : last ? <>{t("Último guardado: ")}<strong>{last.name || last.id}</strong>{t(", {date}.", { date: last.modified })}</> : t("Elige cómo quieres jugar.")}
         </p>
       </header>
 
-      <div className="tiles" role="group" aria-label="Jugar">
-        <Tile ref={first} big title="jugar historia" line={ov.last_session ? `Última sesión: ${fmt1(ov.last_session.avg_fps)} fps de media` : "Tu partida de siempre"}
+      <div className="tiles" role="group" aria-label={t("Jugar")}>
+        <Tile ref={first} big title={t("jugar historia")} line={ov.last_session ? t("Última sesión: {fps} fps de media", { fps: fmt1(ov.last_session.avg_fps) }) : t("Tu partida de siempre")}
           onClick={() => play("main")} busy={busy === "main"} disabled={running || busy !== null} />
         {ov.sandbox_ready ? (
-          <Tile title="sandbox" line="Mods y dinero, sin tocar tu historia" onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null} />
+          <Tile title="sandbox" line={t("Mods y dinero, sin tocar tu historia")} onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null} />
         ) : null}
-        <Tile title="co-op" line={ov.coop_ready ? `Como ${ov.config.coop.role === "host" ? "anfitrión" : "invitado"}` : "Prepararlo"} onClick={go("coop")} />
+        <Tile title="co-op" line={ov.coop_ready ? (ov.config.coop.role === "host" ? t("Como anfitrión") : t("Como invitado")) : t("Prepararlo")} onClick={go("coop")} />
       </div>
 
-      <div className="tiles tiles--small" role="group" aria-label="Secciones">
-        <Tile title="partidas" onClick={go("partidas")} />
-        <Tile title="gráficos" onClick={go("graficos")} />
-        <Tile title="rendimiento" onClick={go("rendimiento")} />
-        <Tile title="mods" onClick={go("mods")} />
-        <Tile title="controles" onClick={go("controles")} />
-        <Tile title="apagar o salir" onClick={openPower} />
+      <div className="tiles tiles--small" role="group" aria-label={t("Secciones")}>
+        <Tile title={t("partidas")} onClick={go("partidas")} />
+        <Tile title={t("gráficos")} onClick={go("graficos")} />
+        <Tile title={t("rendimiento")} onClick={go("rendimiento")} />
+        <Tile title={t("mods")} onClick={go("mods")} />
+        <Tile title={t("controles")} onClick={go("controles")} />
+        <Tile title={t("apagar o salir")} onClick={openPower} />
       </div>
 
-      {msg ? <Notice tone="error">{msg}</Notice> : null}
+      {msg ? <Notice tone="error">{t(msg)}</Notice> : null}
       <p className="console-home__keys">
-        <kbd>A</kbd> elegir <kbd>B</kbd> volver <kbd>LB</kbd> <kbd>RB</kbd> secciones <kbd>Start</kbd> apagar o salir
+        <kbd>A</kbd> {t("elegir")} <kbd>B</kbd> {t("volver")} <kbd>LB</kbd> <kbd>RB</kbd> {t("secciones")} <kbd>Start</kbd> {t("apagar o salir")}
       </p>
     </div>
   );
@@ -68,7 +69,7 @@ const Tile = forwardRef<HTMLButtonElement, { title: string; line?: string; onCli
   function Tile({ title, line, onClick, big, busy, disabled }, ref) {
     return (
       <button ref={ref} type="button" className={`tile${big ? " tile--big" : ""}`} onClick={onClick} disabled={disabled} aria-busy={busy || undefined}>
-        <span className="tile__title">{busy ? "arrancando…" : title}</span>
+        <span className="tile__title">{busy ? t("arrancando…") : title}</span>
         {line ? <span className="tile__line">{line}</span> : null}
       </button>
     );
@@ -98,9 +99,9 @@ export function PowerMenu({ open, onClose, consoleMode }: { open: boolean; onClo
   }, [confirm, open]);
 
   const LABEL: Record<string, string> = {
-    shutdown: "apagar el ordenador",
-    restart: "reiniciar el ordenador",
-    logoff: "volver a Windows",
+    shutdown: t("apagar el ordenador"),
+    restart: t("reiniciar el ordenador"),
+    logoff: t("volver a Windows"),
   };
 
   async function run(action: string) {
@@ -112,24 +113,24 @@ export function PowerMenu({ open, onClose, consoleMode }: { open: boolean; onClo
 
   return (
     <dialog ref={ref} className="power" aria-labelledby="power-title" onClose={onClose}>
-      <h2 id="power-title">{confirm ? `¿${LABEL[confirm]}?` : "apagar o salir"}</h2>
+      <h2 id="power-title">{confirm ? t("¿{action}?", { action: LABEL[confirm] }) : t("apagar o salir")}</h2>
       {confirm ? (
         <div className="power__actions" key="confirm" ref={actions}>
-          <Button kind="primary" onClick={() => run(confirm)}>sí, {LABEL[confirm]}</Button>
-          <Button onClick={() => setConfirm(null)}>no</Button>
+          <Button kind="primary" onClick={() => run(confirm)}>{t("sí, {action}", { action: LABEL[confirm] })}</Button>
+          <Button onClick={() => setConfirm(null)}>{t("no")}</Button>
         </div>
       ) : (
         <div className="power__actions" key="choose" ref={actions}>
-          <Button onClick={() => setConfirm("shutdown")}>apagar</Button>
-          <Button onClick={() => setConfirm("restart")}>reiniciar</Button>
-          {consoleMode ? <Button onClick={() => setConfirm("logoff")}>volver a Windows</Button> : null}
-          <Button kind="quiet" onClick={onClose}>cancelar</Button>
+          <Button onClick={() => setConfirm("shutdown")}>{t("apagar")}</Button>
+          <Button onClick={() => setConfirm("restart")}>{t("reiniciar")}</Button>
+          {consoleMode ? <Button onClick={() => setConfirm("logoff")}>{t("volver a Windows")}</Button> : null}
+          <Button kind="quiet" onClick={onClose}>{t("cancelar")}</Button>
         </div>
       )}
       {consoleMode && !confirm ? (
-        <p className="field__hint">Volver a Windows cierra esta sesión de consola; entras en tu cuenta de siempre con tu PIN.</p>
+        <p className="field__hint">{t("Volver a Windows cierra esta sesión de consola; entras en tu cuenta de siempre con tu PIN.")}</p>
       ) : null}
-      {err ? <Notice tone="error">{err}</Notice> : null}
+      {err ? <Notice tone="error">{t(err)}</Notice> : null}
     </dialog>
   );
 }

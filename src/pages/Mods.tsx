@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, errText, fmtMB, ModsState } from "../api";
 import { Button, Notice, PageHead, Skeleton, Toggle, useLoad } from "../ui";
+import { t } from "../i18n";
 
 export function Mods({ running }: { running: boolean }) {
   const { data, error, loading, reload } = useLoad<ModsState>(() => api.modsState());
@@ -12,59 +13,59 @@ export function Mods({ running }: { running: boolean }) {
   async function add(kind: "folder" | "files") {
     setMsg(null);
     const picked = kind === "folder"
-      ? await open({ directory: true, title: "Carpeta del mod (con su .dll o .asi)" })
-      : await open({ multiple: true, title: "Archivos del mod", filters: [{ name: "Mods de LarpCity", extensions: ["dll", "asi", "ini", "json", "txt", "toml", "lua", "rhai"] }] });
+      ? await open({ directory: true, title: t("Carpeta del mod (con su .dll o .asi)") })
+      : await open({ multiple: true, title: t("Archivos del mod"), filters: [{ name: t("Mods de LarpCity"), extensions: ["dll", "asi", "ini", "json", "txt", "toml", "lua", "rhai"] }] });
     if (!picked) return;
     const sources = Array.isArray(picked) ? picked : [picked];
     setAdding(true);
     try {
       const info = await api.modsAdd(sources, null);
-      setMsg({ tone: "ok", text: `Añadido «${info.name}» (${info.files.length} archivos). Actívalo en el perfil donde lo quieras.` });
+      setMsg({ tone: "ok", text: t("Añadido «{name}» ({n} archivos). Actívalo en el perfil donde lo quieras.", { name: info.name, n: info.files.length }) });
       reload();
     } catch (e) {
-      setMsg({ tone: "error", text: errText(e) });
+      setMsg({ tone: "error", text: t(errText(e)) });
     } finally {
       setAdding(false);
     }
   }
 
   async function toggle(id: string, profile: "main" | "sandbox" | "coop", on: boolean) {
-    try { await api.modsToggle(id, profile, on); reload(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    try { await api.modsToggle(id, profile, on); reload(); } catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
   }
 
   async function remove(id: string, name: string) {
-    const ok = await ask(`Se borra la copia de «${name}» que guarda Ocaso y deja de cargarse en los dos perfiles. Los archivos originales que elegiste no se tocan.`, { title: "Quitar mod", kind: "warning", okLabel: "quitar", cancelLabel: "cancelar" });
+    const ok = await ask(t("Se borra la copia de «{name}» que guarda Ocaso y deja de cargarse en los dos perfiles. Los archivos originales que elegiste no se tocan.", { name }), { title: t("Quitar mod"), kind: "warning", okLabel: t("quitar"), cancelLabel: t("cancelar") });
     if (!ok) return;
-    try { await api.modsRemove(id); reload(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    try { await api.modsRemove(id); reload(); } catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
   }
 
   return (
     <div className="page">
       <PageHead
-        title="mods"
-        line="LarpCity carga los .dll y .asi de Larp\mods. Antes de cada partida, Ocaso deja ahí solo los mods de ese perfil."
+        title={t("mods")}
+        line={t("LarpCity carga los .dll y .asi de Larp\\mods. Antes de cada partida, Ocaso deja ahí solo los mods de ese perfil.")}
         actions={
           <div className="row">
-            <Button onClick={() => add("folder")} busy={adding} disabled={running}>añadir carpeta</Button>
-            <Button kind="quiet" onClick={() => add("files")} disabled={running || adding}>añadir archivos</Button>
+            <Button onClick={() => add("folder")} busy={adding} disabled={running}>{t("añadir carpeta")}</Button>
+            <Button kind="quiet" onClick={() => add("files")} disabled={running || adding}>{t("añadir archivos")}</Button>
           </div>
         }
       />
-      {running ? <Notice tone="warn">El juego está abierto: los cambios se aplican en la próxima partida.</Notice> : null}
+      {running ? <Notice tone="warn">{t("El juego está abierto: los cambios se aplican en la próxima partida.")}</Notice> : null}
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? <Notice tone="error">{t(error)}</Notice> : null}
       {loading && !data ? <Skeleton rows={4} /> : null}
 
       {data ? (
         data.library.length === 0 ? (
           <div className="empty empty--inline">
-            <h2>no hay mods todavía</h2>
-            <p>Añade la carpeta de un mod que hayas descargado de su fuente oficial. Ocaso guarda una copia, calcula su SHA-256 y no descarga nada por su cuenta.</p>
+            <h2>{t("no hay mods todavía")}</h2>
+            <p>{t("Añade la carpeta de un mod que hayas descargado de su fuente oficial. Ocaso guarda una copia, calcula su SHA-256 y no descarga nada por su cuenta.")}</p>
           </div>
         ) : (
           <table className="table">
             <thead>
-              <tr><th scope="col">Mod</th><th scope="col">Archivos que carga</th><th scope="col">Historia</th><th scope="col">Sandbox</th><th scope="col">Co-op</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr>
+              <tr><th scope="col">{t("Mod")}</th><th scope="col">{t("Archivos que carga")}</th><th scope="col">{t("Historia")}</th><th scope="col">{t("Sandbox")}</th><th scope="col">{t("Co-op")}</th><th scope="col"><span className="visually-hidden">{t("Acciones")}</span></th></tr>
             </thead>
             <tbody>
               {data.library.map(({ info, main, sandbox, coop }) => (
@@ -72,15 +73,15 @@ export function Mods({ running }: { running: boolean }) {
                   <tr>
                     <th scope="row">
                       <span className="action__name">{info.name}</span>
-                      <span className="action__hint">añadido el {info.added}</span>
+                      <span className="action__hint">{t("añadido el {date}", { date: info.added })}</span>
                     </th>
                     <td><span className="readout-inline">{info.loadable.join(", ")}</span></td>
-                    <td><Toggle id={`m-${info.id}-main`} label="historia" checked={main} onChange={(v) => toggle(info.id, "main", v)} /></td>
-                    <td><Toggle id={`m-${info.id}-sb`} label="sandbox" checked={sandbox} onChange={(v) => toggle(info.id, "sandbox", v)} /></td>
-                    <td><Toggle id={`m-${info.id}-co`} label="co-op" checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-main`} label={t("historia")} checked={main} onChange={(v) => toggle(info.id, "main", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-sb`} label={t("sandbox")} checked={sandbox} onChange={(v) => toggle(info.id, "sandbox", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-co`} label={t("co-op")} checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
                     <td className="cell-actions">
-                      <Button kind="quiet" onClick={() => setOpen1(open1 === info.id ? null : info.id)}>{open1 === info.id ? "ocultar" : "archivos"}</Button>
-                      <Button kind="quiet" onClick={() => remove(info.id, info.name)} disabled={running}>quitar</Button>
+                      <Button kind="quiet" onClick={() => setOpen1(open1 === info.id ? null : info.id)}>{open1 === info.id ? t("ocultar") : t("archivos")}</Button>
+                      <Button kind="quiet" onClick={() => remove(info.id, info.name)} disabled={running}>{t("quitar")}</Button>
                     </td>
                   </tr>
                   {open1 === info.id ? (
@@ -103,23 +104,23 @@ export function Mods({ running }: { running: boolean }) {
 
       {data?.other_locations.length ? (
         <section className="group" aria-labelledby="mods-other">
-          <h2 id="mods-other">fuera del control de Ocaso</h2>
+          <h2 id="mods-other">{t("fuera del control de Ocaso")}</h2>
           <ul className="plain">
             {data.other_locations.map((o) => (
-              <li key={o.path}><strong>{o.path}</strong>: {o.files.join(", ")}. {o.note}.</li>
+              <li key={o.path}><strong>{o.path}</strong>: {o.files.join(", ")}. {t(o.note)}.</li>
             ))}
           </ul>
         </section>
       ) : null}
 
       <section className="group" aria-labelledby="mods-trainer">
-        <h2 id="mods-trainer">mod menus para el sandbox</h2>
+        <h2 id="mods-trainer">{t("mod menus para el sandbox")}</h2>
         <p className="group__line">
-          LarpCity no trae trainer propio: su opción LARP_TRAINER, que el launcher deja activada, solo comparte el mando con un menú externo. El proyecto no recomienda ningún mod menu ni da enlaces a ninguno. Si eliges uno, lee su código o su fuente, añádelo aquí y actívalo solo en el sandbox: así tus partidas de historia no lo cargan nunca.
+          {t("LarpCity no trae trainer propio: su opción LARP_TRAINER, que el launcher deja activada, solo comparte el mando con un menú externo. El proyecto no recomienda ningún mod menu ni da enlaces a ninguno. Si eliges uno, lee su código o su fuente, añádelo aquí y actívalo solo en el sandbox: así tus partidas de historia no lo cargan nunca.")}
         </p>
         <div className="row">
-          <Button kind="quiet" onClick={() => api.openFolder("mod-library")}>abrir la biblioteca de mods</Button>
-          <Button kind="quiet" onClick={() => api.openFolder("mods")}>abrir Larp\mods</Button>
+          <Button kind="quiet" onClick={() => api.openFolder("mod-library")}>{t("abrir la biblioteca de mods")}</Button>
+          <Button kind="quiet" onClick={() => api.openFolder("mods")}>{t("abrir Larp\\mods")}</Button>
         </div>
       </section>
     </div>

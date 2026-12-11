@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, GameCheck, LarpSetupState } from "../api";
 import { Button, Notice } from "../ui";
+import { t } from "../i18n";
 
 // LarpCity's own first setup, done from Ocaso: what configure.cmd and the admin PowerShell step
 // of its guide do. 1) where the game is (game-dir.txt), checked the way LarpCity's guide describes
@@ -45,7 +46,7 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
     if (busy !== "parts") return;
     const un = listen<[number, number, string]>("port-progress", (e) => {
       const [done, total, what] = e.payload;
-      setStage(total ? `${what}: ${Math.round((done / total) * 100)} %` : what);
+      setStage(total ? `${t(what)}: ${Math.round((done / total) * 100)} %` : t(what));
     }).catch(() => () => undefined);
     return () => { setStage(""); un.then((f) => f()); };
   }, [busy]);
@@ -65,34 +66,34 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
     if (await run("game", () => api.larpSetupGame(id, dir, activate))) setChanging(false);
   };
   const pick = async () => {
-    const dir = await open({ directory: true, title: "La carpeta del juego (la que tiene game_scarlett_master.exe)" });
+    const dir = await open({ directory: true, title: t("La carpeta del juego (la que tiene game_scarlett_master.exe)") });
     if (typeof dir === "string") await useDir(dir);
   };
 
-  if (!s) return err ? <Notice tone="error">{err}</Notice> : <p className="muted">Mirando cómo está…</p>;
+  if (!s) return err ? <Notice tone="error">{t(err)}</Notice> : <p className="muted">{t("Mirando cómo está…")}</p>;
 
   const askGame = !s.game?.ok || changing;
   const who = s.vodka ? "VODKA" : "LarpCity";
   const parts = s.parts_missing ?? [];
-  const why = (g: GameCheck) => (g.ok ? (g.notes[0] ?? "Completa: tiene el juego, sus archivos .rpf y sus gráficos.") : g.problems.join(". "));
+  const why = (g: GameCheck) => (g.ok ? t(g.notes[0] ?? "Completa: tiene el juego, sus archivos .rpf y sus gráficos.") : g.problems.map((x) => t(x)).join(". "));
 
   return (
     <div className="stack">
       <section className="stack" aria-labelledby={`setup-game-${s.id}`}>
-        <h3 id={`setup-game-${s.id}`}>1. Dónde está el juego</h3>
+        <h3 id={`setup-game-${s.id}`}>{t("1. Dónde está el juego")}</h3>
         {!askGame && s.game ? (
           <>
-            <Notice tone="ok">{who} usa el juego de {s.game.dir}.</Notice>
-            {s.game.notes.map((n) => <Notice key={n} tone="warn">{n}</Notice>)}
-            <div className="row"><Button kind="quiet" onClick={() => setChanging(true)}>cambiar de carpeta</Button></div>
+            <Notice tone="ok">{t("{who} usa el juego de {dir}.", { who, dir: s.game.dir })}</Notice>
+            {s.game.notes.map((n) => <Notice key={n} tone="warn">{t(n)}</Notice>)}
+            <div className="row"><Button kind="quiet" onClick={() => setChanging(true)}>{t("cambiar de carpeta")}</Button></div>
           </>
         ) : (
           <>
-            <p className="muted">La carpeta del juego de Xbox, la que tiene <code>game_scarlett_master.exe</code>. Ocaso no la modifica: solo le dice a {who} dónde está.</p>
-            {s.game && !s.game.ok ? <Notice tone="warn">Ahora apunta a {s.game.dir}, que no vale: {s.game.problems.join(". ")}.</Notice> : null}
+            <p className="muted">{t("La carpeta del juego de Xbox, la que tiene game_scarlett_master.exe. Ocaso no la modifica: solo le dice a {who} dónde está.", { who })}</p>
+            {s.game && !s.game.ok ? <Notice tone="warn">{t("Ahora apunta a {dir}, que no vale: {problems}.", { dir: s.game.dir, problems: s.game.problems.map((x) => t(x)).join(". ") })}</Notice> : null}
             {s.candidates.length ? (
               <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }} disabled={busy !== null}>
-                <legend className="visually-hidden">Carpeta del juego</legend>
+                <legend className="visually-hidden">{t("Carpeta del juego")}</legend>
                 {s.candidates.map((g) => (
                   <label key={g.dir} className="option">
                     <input type="radio" name={`game-${s.id}`} checked={choice === g.dir} disabled={!g.ok} onChange={() => setChoice(g.dir)} />
@@ -101,14 +102,14 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
                 ))}
               </fieldset>
             ) : busy === "search" ? null : searched ? (
-              <Notice tone="warn">No he encontrado el juego en tus discos. Si está en un disco externo, conéctalo y vuelve a buscar, o elige la carpeta tú.</Notice>
+              <Notice tone="warn">{t("No he encontrado el juego en tus discos. Si está en un disco externo, conéctalo y vuelve a buscar, o elige la carpeta tú.")}</Notice>
             ) : null}
-            {busy === "search" ? <p className="muted" role="status">Buscando el juego en tus discos…</p> : null}
+            {busy === "search" ? <p className="muted" role="status">{t("Buscando el juego en tus discos…")}</p> : null}
             <div className="row">
-              {choice ? <Button kind="primary" onClick={() => useDir(choice)} busy={busy === "game"} disabled={busy !== null && busy !== "game"}>usar esta carpeta</Button> : null}
-              <Button onClick={pick} disabled={busy !== null}>elegir la carpeta yo</Button>
-              <Button kind="quiet" onClick={search} busy={busy === "search"} disabled={busy !== null && busy !== "search"}>buscar en mi PC</Button>
-              {changing ? <Button kind="quiet" onClick={() => setChanging(false)}>dejarla como estaba</Button> : null}
+              {choice ? <Button kind="primary" onClick={() => useDir(choice)} busy={busy === "game"} disabled={busy !== null && busy !== "game"}>{t("usar esta carpeta")}</Button> : null}
+              <Button onClick={pick} disabled={busy !== null}>{t("elegir la carpeta yo")}</Button>
+              <Button kind="quiet" onClick={search} busy={busy === "search"} disabled={busy !== null && busy !== "search"}>{t("buscar en mi PC")}</Button>
+              {changing ? <Button kind="quiet" onClick={() => setChanging(false)}>{t("dejarla como estaba")}</Button> : null}
             </div>
           </>
         )}
@@ -116,50 +117,50 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
 
       {s.vodka ? (
         <section className="stack" aria-labelledby={`setup-parts-${s.id}`}>
-          <h3 id={`setup-parts-${s.id}`}>2. Lo que VODKA necesita</h3>
+          <h3 id={`setup-parts-${s.id}`}>{t("2. Lo que VODKA necesita")}</h3>
           {parts.length === 0 ? (
-            <Notice tone="ok">Tiene todo: Direct3D 12, SDL3, DLSS, FSR y Streamline, comprobados uno a uno.</Notice>
+            <Notice tone="ok">{t("Tiene todo: Direct3D 12, SDL3, DLSS, FSR y Streamline, comprobados uno a uno.")}</Notice>
           ) : (
             <>
-              <p className="muted">Le falta: {parts.join(", ")}. Ocaso lo baja de Microsoft, NVIDIA, AMD y SDL y comprueba cada archivo antes de ponerlo (unos 200 MB).</p>
+              <p className="muted">{t("Le falta: {parts}. Ocaso lo baja de Microsoft, NVIDIA, AMD y SDL y comprueba cada archivo antes de ponerlo (unos 200 MB).", { parts: parts.join(", ") })}</p>
               <div className="row">
-                <Button kind="primary" onClick={() => run("parts", () => api.vodkaParts(s.id))} busy={busy === "parts"} disabled={busy !== null && busy !== "parts"}>bajarlo</Button>
+                <Button kind="primary" onClick={() => run("parts", () => api.vodkaParts(s.id))} busy={busy === "parts"} disabled={busy !== null && busy !== "parts"}>{t("bajarlo")}</Button>
               </div>
-              {busy === "parts" ? <p className="muted" role="status">{stage || "Empezando la descarga…"}</p> : null}
+              {busy === "parts" ? <p className="muted" role="status">{stage || t("Empezando la descarga…")}</p> : null}
             </>
           )}
-          {!s.heap.nvidia ? <Notice tone="warn">No veo una gráfica NVIDIA: VODKA está hecho para NVIDIA RTX y puede no arrancar.</Notice> : null}
+          {!s.heap.nvidia ? <Notice tone="warn">{t("No veo una gráfica NVIDIA: VODKA está hecho para NVIDIA RTX y puede no arrancar.")}</Notice> : null}
         </section>
       ) : s.heap.nvidia ? (
         <section className="stack" aria-labelledby={`setup-heap-${s.id}`}>
-          <h3 id={`setup-heap-${s.id}`}>2. Memoria de shaders de NVIDIA</h3>
+          <h3 id={`setup-heap-${s.id}`}>{t("2. Memoria de shaders de NVIDIA")}</h3>
           {s.heap.ok ? (
-            <Notice tone="ok">{s.heap.current_mb} MiB. LarpCity pide {s.heap.recommended_mb} MiB para tu gráfica de {gb(s.heap.vram_mb)} GB: está bien.</Notice>
+            <Notice tone="ok">{t("{current} MiB. LarpCity pide {wanted} MiB para tu gráfica de {gb} GB: está bien.", { current: s.heap.current_mb ?? 0, wanted: s.heap.recommended_mb, gb: gb(s.heap.vram_mb) })}</Notice>
           ) : (
             <>
               <p className="muted">
-                {s.heap.current_mb ? `Ahora tiene ${s.heap.current_mb} MiB. ` : "El driver aún no tiene el ajuste de LarpCity. "}
-                LarpCity pide {s.heap.recommended_mb} MiB para tu gráfica de {gb(s.heap.vram_mb)} GB: sin eso el juego suele cerrarse al salir de la pantalla de carga (error 0x887A0005).
+                {s.heap.current_mb ? t("Ahora tiene {current} MiB.", { current: s.heap.current_mb }) : t("El driver aún no tiene el ajuste de LarpCity.")}{" "}
+                {t("LarpCity pide {wanted} MiB para tu gráfica de {gb} GB: sin eso el juego suele cerrarse al salir de la pantalla de carga (error 0x887A0005).", { wanted: s.heap.recommended_mb, gb: gb(s.heap.vram_mb) })}
               </p>
               <div className="row">
                 <Button kind="primary" onClick={() => run("heap", () => api.larpSetupHeap(id, s.heap.recommended_mb))} busy={busy === "heap"} disabled={busy !== null && busy !== "heap"}>
-                  ponerla a {s.heap.recommended_mb} MiB
+                  {t("ponerla a {wanted} MiB", { wanted: s.heap.recommended_mb })}
                 </Button>
               </div>
-              <p className="muted">Windows te pedirá permiso de administrador. Solo cambia un ajuste del driver de NVIDIA para larp.exe; no toca nada más.</p>
+              <p className="muted">{t("Windows te pedirá permiso de administrador. Solo cambia un ajuste del driver de NVIDIA para larp.exe; no toca nada más.")}</p>
             </>
           )}
         </section>
       ) : null}
 
       {s.ready && (s.vodka || s.heap.ok) && !changing ? (
-        <section className="stack" aria-label="Todo listo">
-          <Notice tone="ok"><strong>Todo listo: no tienes que hacer nada más.</strong> {playButton ? "Ya puedes jugar." : ""}</Notice>
-          {playButton ? <div className="row"><Button kind="primary" onClick={() => { window.location.hash = "jugar"; }}>ir a jugar</Button></div> : null}
+        <section className="stack" aria-label={t("Todo listo")}>
+          <Notice tone="ok"><strong>{t("Todo listo: no tienes que hacer nada más.")}</strong> {playButton ? t("Ya puedes jugar.") : ""}</Notice>
+          {playButton ? <div className="row"><Button kind="primary" onClick={() => { window.location.hash = "jugar"; }}>{t("ir a jugar")}</Button></div> : null}
         </section>
       ) : null}
 
-      {err ? <Notice tone="error">{err}</Notice> : null}
+      {err ? <Notice tone="error">{t(err)}</Notice> : null}
     </div>
   );
 }

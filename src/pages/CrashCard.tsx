@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, errText, SessionRecord } from "../api";
+import { t } from "../i18n";
 import { Button, Notice } from "../ui";
 
 // After a game that closed on its own: what happened in one sentence (crash.rs) and the buttons
@@ -8,11 +9,11 @@ import { Button, Notice } from "../ui";
 const SEEN = "ocaso-cierre-visto";
 
 const LINKS: Record<string, { href: string; label: string }> = {
-  graphics: { href: "#graficos", label: "bajar los gráficos" },
-  heavy: { href: "#rendimiento", label: "ver qué programas pesan" },
-  ports: { href: "#ports", label: "buscar una versión nueva" },
-  diagnose: { href: "#diagnostico", label: "comprobar la instalación" },
-  mods: { href: "#tienda", label: "ver mis mods" },
+  graphics: { href: "#graficos", label: t("bajar los gráficos") },
+  heavy: { href: "#rendimiento", label: t("ver qué programas pesan") },
+  ports: { href: "#ports", label: t("buscar una versión nueva") },
+  diagnose: { href: "#diagnostico", label: t("comprobar la instalación") },
+  mods: { href: "#tienda", label: t("ver mis mods") },
 };
 
 export function CrashCard({ last, running, onSafe, busy }: { last: SessionRecord | null; running: boolean; onSafe: () => void; busy: boolean }) {
@@ -25,12 +26,12 @@ export function CrashCard({ last, running, onSafe, busy }: { last: SessionRecord
   if (!last.crash && last.verdict) {
     return (
       <section className="group crash crash--ok" aria-labelledby="crash-h">
-        <h2 id="crash-h">sin mods ha ido bien</h2>
-        <p className="group__line">{last.verdict}</p>
+        <h2 id="crash-h">{t("sin mods ha ido bien")}</h2>
+        <p className="group__line">{t(last.verdict)}</p>
         <div className="row">
-          <a className="btn btn--secondary" href="#tienda"><span>quitar un mod de la tienda</span></a>
-          <a className="btn btn--quiet" href="#mods"><span>ver todos los mods</span></a>
-          <Button kind="quiet" onClick={close}>entendido</Button>
+          <a className="btn btn--secondary" href="#tienda"><span>{t("quitar un mod de la tienda")}</span></a>
+          <a className="btn btn--quiet" href="#mods"><span>{t("ver todos los mods")}</span></a>
+          <Button kind="quiet" onClick={close}>{t("entendido")}</Button>
         </div>
       </section>
     );
@@ -40,29 +41,29 @@ export function CrashCard({ last, running, onSafe, busy }: { last: SessionRecord
   const report = async () => {
     setZipping(true);
     setMsg(null);
-    try { setMsg({ tone: "ok", text: `Informe guardado en ${await api.zipLogs()}. Pásaselo a quien te ayude: lleva los registros del juego, no tus partidas.` }); }
-    catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    try { setMsg({ tone: "ok", text: t("Informe guardado en {path}. Pásaselo a quien te ayude: lleva los registros del juego, no tus partidas.", { path: await api.zipLogs() }) }); }
+    catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
     finally { setZipping(false); }
   };
 
   return (
     <section className="group crash" aria-labelledby="crash-h" role="alert">
-      <h2 id="crash-h">{c.title.charAt(0).toLowerCase() + c.title.slice(1)}</h2>
-      <p className="group__line">{c.cause}</p>
-      {c.mods.length ? <p className="muted">Mods puestos: {c.mods.join(", ")}.</p> : null}
+      <h2 id="crash-h">{(() => { const title = t(c.title); return title.charAt(0).toLowerCase() + title.slice(1); })()}</h2>
+      <p className="group__line">{t(c.cause)}</p>
+      {c.mods.length ? <p className="muted">{t("Mods puestos: {mods}.", { mods: c.mods.join(", ") })}</p> : null}
       <div className="row">
         {c.fixes.map((f, i) => {
-          if (f === "safe") return <Button key={f} kind={i === 0 ? "primary" : "secondary"} onClick={onSafe} busy={busy} disabled={busy}>jugar sin mods</Button>;
-          if (f === "help") return <Button key={f} kind="quiet" onClick={report} busy={zipping}>preparar informe para pedir ayuda</Button>;
+          if (f === "safe") return <Button key={f} kind={i === 0 ? "primary" : "secondary"} onClick={onSafe} busy={busy} disabled={busy}>{t("jugar sin mods")}</Button>;
+          if (f === "help") return <Button key={f} kind="quiet" onClick={report} busy={zipping}>{t("preparar informe para pedir ayuda")}</Button>;
           const l = LINKS[f];
           return l ? <a key={f} className={"btn " + (i === 0 ? "btn--primary" : "btn--secondary")} href={l.href}><span>{l.label}</span></a> : null;
         })}
-        <Button kind="quiet" onClick={close}>cerrar</Button>
+        <Button kind="quiet" onClick={close}>{t("cerrar")}</Button>
       </div>
-      {c.fixes.includes("safe") ? <p className="muted">Sin mods es solo esta partida: no se desinstala nada y la próxima vez vuelven a estar.</p> : null}
+      {c.fixes.includes("safe") ? <p className="muted">{t("Sin mods es solo esta partida: no se desinstala nada y la próxima vez vuelven a estar.")}</p> : null}
       {c.evidence.length ? (
         <details className="crash__log">
-          <summary>lo que dice el registro</summary>
+          <summary>{t("lo que dice el registro")}</summary>
           <ul>{c.evidence.map((l) => <li key={l}><code>{l}</code></li>)}</ul>
         </details>
       ) : null}

@@ -1,30 +1,31 @@
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api, BenchResult, BenchStatus, errText, fmt1, fmtInt } from "../api";
+import { t } from "../i18n";
 import { Button, Field, Notice, Select } from "../ui";
 
 type Metric = { key: keyof BenchResult; label: string; unit: string; better: "up" | "down" | "none"; digits?: 0 | 1 };
 const METRICS: Metric[] = [
-  { key: "avg_fps", label: "FPS medios", unit: "fps", better: "up", digits: 1 },
-  { key: "low1_fps", label: "1 % lows", unit: "fps", better: "up", digits: 1 },
-  { key: "low01_fps", label: "0,1 % lows", unit: "fps", better: "up", digits: 1 },
-  { key: "ft_p50", label: "frametime mediano", unit: "ms", better: "down", digits: 1 },
-  { key: "ft_p99", label: "frametime percentil 99", unit: "ms", better: "down", digits: 1 },
-  { key: "ft_max", label: "peor frametime", unit: "ms", better: "down", digits: 1 },
-  { key: "ram_used_avg_mb", label: "RAM usada del sistema, media", unit: "MB", better: "down" },
-  { key: "game_ram_max_mb", label: "RAM del juego, máxima", unit: "MB", better: "down" },
-  { key: "vram_max_mb", label: "VRAM, máxima", unit: "MB", better: "down" },
-  { key: "gpu_util_avg", label: "uso de la gráfica, medio", unit: "%", better: "none" },
-  { key: "gpu_temp_max", label: "temperatura de la gráfica, máxima", unit: "°C", better: "down" },
-  { key: "cpu_temp_max", label: "temperatura del procesador, máxima (aprox.)", unit: "°C", better: "down" },
+  { key: "avg_fps", label: t("FPS medios"), unit: "fps", better: "up", digits: 1 },
+  { key: "low1_fps", label: t("1 % lows"), unit: "fps", better: "up", digits: 1 },
+  { key: "low01_fps", label: t("0,1 % lows"), unit: "fps", better: "up", digits: 1 },
+  { key: "ft_p50", label: t("frametime mediano"), unit: "ms", better: "down", digits: 1 },
+  { key: "ft_p99", label: t("frametime percentil 99"), unit: "ms", better: "down", digits: 1 },
+  { key: "ft_max", label: t("peor frametime"), unit: "ms", better: "down", digits: 1 },
+  { key: "ram_used_avg_mb", label: t("RAM usada del sistema, media"), unit: "MB", better: "down" },
+  { key: "game_ram_max_mb", label: t("RAM del juego, máxima"), unit: "MB", better: "down" },
+  { key: "vram_max_mb", label: t("VRAM, máxima"), unit: "MB", better: "down" },
+  { key: "gpu_util_avg", label: t("uso de la gráfica, medio"), unit: "%", better: "none" },
+  { key: "gpu_temp_max", label: t("temperatura de la gráfica, máxima"), unit: "°C", better: "down" },
+  { key: "cpu_temp_max", label: t("temperatura del procesador, máxima (aprox.)"), unit: "°C", better: "down" },
 ];
 
-const fmtVal = (v: unknown, m: Metric) => (typeof v === "number" ? `${m.digits ? fmt1(v) : fmtInt(v)} ${m.unit}` : "sin dato");
+const fmtVal = (v: unknown, m: Metric) => (typeof v === "number" ? `${m.digits ? fmt1(v) : fmtInt(v)} ${m.unit}` : t("sin dato"));
 
 export function BenchSection({ running, consoleMode }: { running: boolean; consoleMode: boolean }) {
   const [list, setList] = useState<BenchResult[]>([]);
   const [status, setStatus] = useState<BenchStatus | null>(null);
-  const [label, setLabel] = useState(consoleMode ? "modo consola" : "sesión normal");
+  const [label, setLabel] = useState(consoleMode ? t("modo consola") : t("sesión normal"));
   const [seconds, setSeconds] = useState("90");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
@@ -52,7 +53,7 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
 
   async function start() {
     setErr(null);
-    try { await api.benchStart(label, Number(seconds)); setStatus(await api.benchStatus()); } catch (e) { setErr(errText(e)); }
+    try { await api.benchStart(label, Number(seconds)); setStatus(await api.benchStatus()); } catch (e) { setErr(t(errText(e))); }
   }
 
   const ra = list.find((x) => x.file === a);
@@ -64,44 +65,45 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
 
   return (
     <section className="group" aria-labelledby="pf-bench">
-      <h2 id="pf-bench" tabIndex={-1}>benchmark</h2>
+      <h2 id="pf-bench" tabIndex={-1}>{t("benchmark")}</h2>
       <p className="group__line">
-        Mide un tramo de juego en el port que tengas abierto (LarpCity, VODKA, Darner o ReVIctory): FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.
-        Para comparar, repite el mismo recorrido a la misma hora del juego en sesión normal y en modo consola; en consola, mejor a partir de la segunda partida.
+        {t("Mide un tramo de juego en el port que tengas abierto (LarpCity, VODKA, Darner o ReVIctory): FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.")}
+        {" "}
+        {t("Para comparar, repite el mismo recorrido a la misma hora del juego en sesión normal y en modo consola; en consola, mejor a partir de la segunda partida.")}
       </p>
       <div className="inline-form">
-        <Field label="Nombre" htmlFor="bench-label">
+        <Field label={t("Nombre")} htmlFor="bench-label">
           <input id="bench-label" className="input" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
-        <Field label="Duración" htmlFor="bench-secs">
-          <Select id="bench-secs" value={seconds} options={["60", "90", "120", "180"]} labels={(v) => `${v} segundos`} onChange={setSeconds} />
+        <Field label={t("Duración")} htmlFor="bench-secs">
+          <Select id="bench-secs" value={seconds} options={["60", "90", "120", "180"]} labels={(v) => t("{n} segundos", { n: v })} onChange={setSeconds} />
         </Field>
-        <Button kind="primary" onClick={start} disabled={!!status?.running} busy={!!status?.running}>grabar benchmark</Button>
+        <Button kind="primary" onClick={start} disabled={!!status?.running} busy={!!status?.running}>{t("grabar benchmark")}</Button>
       </div>
-      {!running ? <p className="field__hint">Abre el juego (con LarpCity, VODKA, Darner o ReVIctory) y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.</p> : null}
+      {!running ? <p className="field__hint">{t("Abre el juego (con LarpCity, VODKA, Darner o ReVIctory) y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.")}</p> : null}
       {status?.running ? (
-        <p className="field__hint">Midiendo «{status.label}»: {status.elapsed} de {status.total} s. Juega el recorrido sin cambiar ajustes.</p>
+        <p className="field__hint">{t("Midiendo «{label}»: {elapsed} de {total} s. Juega el recorrido sin cambiar ajustes.", { label: status.label, elapsed: status.elapsed, total: status.total })}</p>
       ) : null}
-      {status?.error ? <Notice tone="error">{status.error}</Notice> : null}
+      {status?.error ? <Notice tone="error">{t(status.error)}</Notice> : null}
       {err ? <Notice tone="error">{err}</Notice> : null}
       {status?.last && !status.running ? (
-        <Notice tone="ok">Guardado «{status.last.label}»: {fmtVal(status.last.avg_fps, METRICS[0])} de media, {fmtVal(status.last.low1_fps, METRICS[1])} de 1 % lows.</Notice>
+        <Notice tone="ok">{t("Guardado «{label}»: {avg} de media, {low} de 1 % lows.", { label: status.last.label, avg: fmtVal(status.last.avg_fps, METRICS[0]), low: fmtVal(status.last.low1_fps, METRICS[1]) })}</Notice>
       ) : null}
 
       {perPort.length >= 2 ? (
         <div className="stack">
-          <h3>qué port va mejor en tu PC</h3>
-          <p className="field__hint">El último benchmark de cada port. Para que valga, haz el mismo recorrido en todos con la misma partida (puedes pasarla en «traer partida»).</p>
+          <h3>{t("qué port va mejor en tu PC")}</h3>
+          <p className="field__hint">{t("El último benchmark de cada port. Para que valga, haz el mismo recorrido en todos con la misma partida (puedes pasarla en «traer partida»).")}</p>
           <table className="table">
-            <thead><tr><th scope="col">Port</th><th scope="col" className="num">FPS medios</th><th scope="col" className="num">1 % lows</th><th scope="col" className="num">VRAM máx.</th><th scope="col">Medido</th></tr></thead>
+            <thead><tr><th scope="col">{t("Port")}</th><th scope="col" className="num">{t("FPS medios")}</th><th scope="col" className="num">{t("1 % lows")}</th><th scope="col" className="num">{t("VRAM máx.")}</th><th scope="col">{t("Medido")}</th></tr></thead>
             <tbody>
               {perPort.map((r, i) => (
                 <tr key={r.file}>
-                  <th scope="row">{r.port}{i === 0 ? ", el más fluido" : ""}</th>
+                  <th scope="row">{r.port}{i === 0 ? t(", el más fluido") : ""}</th>
                   <td className="num">{fmtVal(r.avg_fps, METRICS[0])}</td>
                   <td className="num">{fmtVal(r.low1_fps, METRICS[1])}</td>
                   <td className="num">{fmtVal(r.vram_max_mb, METRICS[8])}</td>
-                  <td>{r.created}, {r.frames_source}</td>
+                  <td>{r.created}, {t(r.frames_source)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,28 +114,28 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
       {list.length >= 2 && ra && rb ? (
         <>
           <div className="inline-form">
-            <Field label="Comparar" htmlFor="bench-a">
+            <Field label={t("Comparar")} htmlFor="bench-a">
               <Select id="bench-a" value={a} options={list.map((r) => r.file)} labels={(f) => { const r = list.find((x) => x.file === f); return r ? name(r) : f; }} onChange={setA} />
             </Field>
-            <Field label="Con este otro" htmlFor="bench-b">
+            <Field label={t("Con este otro")} htmlFor="bench-b">
               <Select id="bench-b" value={b} options={list.map((r) => r.file)} labels={(f) => { const r = list.find((x) => x.file === f); return r ? name(r) : f; }} onChange={setB} />
             </Field>
           </div>
           <table className="table">
-            <thead><tr><th scope="col">Medida</th><th scope="col" className="num">{ra.label || ra.mode}</th><th scope="col" className="num">{rb.label || rb.mode}</th><th scope="col">Cambio</th></tr></thead>
+            <thead><tr><th scope="col">{t("Medida")}</th><th scope="col" className="num">{ra.label || t(ra.mode)}</th><th scope="col" className="num">{rb.label || t(rb.mode)}</th><th scope="col">{t("Cambio")}</th></tr></thead>
             <tbody>
               {METRICS.map((m) => {
                 const va = ra[m.key] as number | null | undefined;
                 const vb = rb[m.key] as number | null | undefined;
-                let change = "sin dato";
+                let change = t("sin dato");
                 if (typeof va === "number" && typeof vb === "number" && va !== 0) {
                   // Temperatures and load compare in their own unit; everything else in percent.
                   const absolute = m.unit === "°C" || m.unit === "%";
                   const diff = absolute ? vb - va : ((vb - va) / Math.abs(va)) * 100;
                   const same = absolute ? Math.abs(diff) < 1 : Math.abs(diff) < 1;
-                  const verdict = m.better === "none" ? "" : (m.better === "up" ? diff > 0 : diff < 0) ? ", mejor" : ", peor";
-                  const unit = absolute ? (m.unit === "%" ? " puntos" : ` ${m.unit}`) : " %";
-                  change = same ? "igual" : `${diff > 0 ? "+" : ""}${fmt1(diff)}${unit}${verdict}`;
+                  const verdict = m.better === "none" ? "" : (m.better === "up" ? diff > 0 : diff < 0) ? t(", mejor") : t(", peor");
+                  const unit = absolute ? (m.unit === "%" ? t(" puntos") : ` ${m.unit}`) : " %";
+                  change = same ? t("igual") : `${diff > 0 ? "+" : ""}${fmt1(diff)}${unit}${verdict}`;
                 }
                 return (
                   <tr key={m.key}>
@@ -147,33 +149,33 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
             </tbody>
           </table>
           <p className="field__hint">
-            Fotogramas: {ra.frames_source} en el primero, {rb.frames_source} en el segundo. {ra.frames_source !== rb.frames_source ? "Al venir de fuentes distintas, compara los FPS con cautela." : ""}
-            {" "}La temperatura del procesador es la zona térmica ACPI del portátil, no el sensor interno del chip.
+            {t("Fotogramas: {a} en el primero, {b} en el segundo.", { a: t(ra.frames_source), b: t(rb.frames_source) })} {ra.frames_source !== rb.frames_source ? t("Al venir de fuentes distintas, compara los FPS con cautela.") : ""}
+            {" "}{t("La temperatura del procesador es la zona térmica ACPI del portátil, no el sensor interno del chip.")}
           </p>
         </>
       ) : null}
 
       {list.length ? (
         <table className="table">
-          <thead><tr><th scope="col">Benchmark</th><th scope="col">Modo</th><th scope="col" className="num">FPS medios</th><th scope="col" className="num">1 % lows</th><th scope="col" className="num">VRAM máx.</th><th scope="col">Fotogramas de</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
+          <thead><tr><th scope="col">{t("Benchmark")}</th><th scope="col">{t("Modo")}</th><th scope="col" className="num">{t("FPS medios")}</th><th scope="col" className="num">{t("1 % lows")}</th><th scope="col" className="num">{t("VRAM máx.")}</th><th scope="col">{t("Fotogramas de")}</th><th scope="col"><span className="visually-hidden">{t("Acciones")}</span></th></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.file}>
-                <th scope="row"><span className="action__name">{r.port ? `${r.port}: ` : ""}{r.label || "sin nombre"}</span><span className="action__hint">{r.created}, {r.seconds} s{r.frames_note ? `. ${r.frames_note}` : ""}</span></th>
-                <td>{r.mode}</td>
+                <th scope="row"><span className="action__name">{r.port ? `${r.port}: ` : ""}{r.label || t("sin nombre")}</span><span className="action__hint">{r.created}, {r.seconds} s{r.frames_note ? `. ${t(r.frames_note)}` : ""}</span></th>
+                <td>{t(r.mode)}</td>
                 <td className="num">{fmtVal(r.avg_fps, METRICS[0])}</td>
                 <td className="num">{fmtVal(r.low1_fps, METRICS[1])}</td>
                 <td className="num">{fmtVal(r.vram_max_mb, METRICS[8])}</td>
-                <td>{r.frames_source}</td>
-                <td><Button kind="quiet" title={`Borrar «${r.label || "sin nombre"}»`} onClick={async () => {
-                  if (!(await ask(`¿Borrar el benchmark «${r.label || "sin nombre"}» del ${r.created}?`, { title: "Borrar benchmark", kind: "warning", okLabel: "Borrar", cancelLabel: "Cancelar" }))) return;
-                  api.benchDelete(r.file).then(() => { reload(); document.getElementById("pf-bench")?.focus(); }).catch((e) => setErr(errText(e)));
-                }}>borrar</Button></td>
+                <td>{t(r.frames_source)}</td>
+                <td><Button kind="quiet" title={t("Borrar «{name}»", { name: r.label || t("sin nombre") })} onClick={async () => {
+                  if (!(await ask(t("¿Borrar el benchmark «{name}» del {date}?", { name: r.label || t("sin nombre"), date: r.created }), { title: t("Borrar benchmark"), kind: "warning", okLabel: t("Borrar"), cancelLabel: t("Cancelar") }))) return;
+                  api.benchDelete(r.file).then(() => { reload(); document.getElementById("pf-bench")?.focus(); }).catch((e) => setErr(t(errText(e))));
+                }}>{t("borrar")}</Button></td>
               </tr>
             ))}
           </tbody>
         </table>
-      ) : <p className="muted">Todavía no hay benchmarks.</p>}
+      ) : <p className="muted">{t("Todavía no hay benchmarks.")}</p>}
     </section>
   );
 }

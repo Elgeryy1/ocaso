@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api, PROFILE_LABEL, errText, fmt1, fmtInt, fmtStamp, Hardware, HeavyProcess, LogReport, Sample, SessionRecord } from "../api";
+import { t } from "../i18n";
 import { Button, Notice, PageHead, Readout, Skeleton, useLoad } from "../ui";
 import { BenchSection } from "./Benchmark";
 
@@ -27,7 +28,7 @@ function FpsChart({ samples, cap }: { samples: Sample[]; cap: number }) {
   return (
     <figure className="chart well blueprint">
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`Fps del juego en la última sesión: ${samples.length} muestras cada 5 segundos, límite de ${cap}.`}
+        aria-label={t("Fps del juego en la última sesión: {n} muestras cada 5 segundos, límite de {cap}.", { n: samples.length, cap })}
         onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t} className="chart__tick">
@@ -36,7 +37,7 @@ function FpsChart({ samples, cap }: { samples: Sample[]; cap: number }) {
           </g>
         ))}
         <line className="chart__cap" x1={L} x2={W - R} y1={y(cap)} y2={y(cap)} />
-        <text className="chart__cap-label" x={W - R} y={y(cap) - 6} textAnchor="end">límite {cap} fps</text>
+        <text className="chart__cap-label" x={W - R} y={y(cap) - 6} textAnchor="end">{t("límite {cap} fps", { cap })}</text>
         <path className="chart__line" d={d} />
         {samples.length ? (
           <>
@@ -54,12 +55,12 @@ function FpsChart({ samples, cap }: { samples: Sample[]; cap: number }) {
       {h ? (
         <div className="chart__tip" role="status">
           <span className="readout">{time(h.t)}</span>
-          <span><strong>{fmt1(h.fps)}</strong> fps del juego</span>
-          {h.gpu_busy !== null ? <span>gráfica al {fmtInt(h.gpu_busy)}&nbsp;%</span> : null}
-          {h.vram_used ? <span>{fmtInt(h.vram_used)}&nbsp;MB de VRAM</span> : null}
+          <span><strong>{fmt1(h.fps)}</strong> {t("fps del juego")}</span>
+          {h.gpu_busy !== null ? <span>{t("gráfica al {n}\u00a0%", { n: fmtInt(h.gpu_busy) })}</span> : null}
+          {h.vram_used ? <span>{t("{n}\u00a0MB de VRAM", { n: fmtInt(h.vram_used) })}</span> : null}
         </div>
       ) : (
-        <figcaption>Fps del juego cada 5 segundos, según el log de LarpCity. Pasa el ratón para ver cada muestra.</figcaption>
+        <figcaption>{t("Fps del juego cada 5 segundos, según el log de LarpCity. Pasa el ratón para ver cada muestra.")}</figcaption>
       )}
     </figure>
   );
@@ -76,18 +77,18 @@ export function Performance({ running, consoleMode = false }: { running: boolean
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const load = () => api.perfReport().then((r) => { setLog(r); setLogErr(null); }).catch((e) => setLogErr(errText(e)));
+    const load = () => api.perfReport().then((r) => { setLog(r); setLogErr(null); }).catch((e) => setLogErr(t(errText(e))));
     load();
     api.getOptions().then(setOpts).catch(() => undefined);
     if (!running) return;
-    const t = window.setInterval(load, 5000);
-    return () => window.clearInterval(t);
+    const timer = window.setInterval(load, 5000);
+    return () => window.clearInterval(timer);
   }, [running]);
 
   async function endProc(p: HeavyProcess) {
-    const ok = await ask(`Se cierra ${p.name} (proceso ${p.pid}) sin guardar lo que tenga abierto. Úsalo solo si sabes qué es.`, { title: "Cerrar proceso", kind: "warning", okLabel: "cerrar", cancelLabel: "cancelar" });
+    const ok = await ask(t("Se cierra {name} (proceso {pid}) sin guardar lo que tenga abierto. Úsalo solo si sabes qué es.", { name: p.name, pid: p.pid }), { title: t("Cerrar proceso"), kind: "warning", okLabel: t("cerrar"), cancelLabel: t("cancelar") });
     if (!ok) return;
-    try { await api.endProcess(p.pid); setMsg(`${p.name} cerrado.`); procs.reload(); hw.reload(); } catch (e) { setMsg(errText(e)); }
+    try { await api.endProcess(p.pid); setMsg(t("{name} cerrado.", { name: p.name })); procs.reload(); hw.reload(); } catch (e) { setMsg(t(errText(e))); }
   }
 
   const s = log?.summary;
@@ -98,52 +99,52 @@ export function Performance({ running, consoleMode = false }: { running: boolean
 
   return (
     <div className="page">
-      <PageHead title="rendimiento" line={running ? "En directo: se actualiza cada 5 segundos mientras juegas." : "Datos de tu equipo y de la última partida, sacados del log de LarpCity."} />
+      <PageHead title={t("rendimiento")} line={running ? t("En directo: se actualiza cada 5 segundos mientras juegas.") : t("Datos de tu equipo y de la última partida, sacados del log de LarpCity.")} />
 
       <section className="group" aria-labelledby="pf-hw">
-        <h2 id="pf-hw">tu equipo</h2>
+        <h2 id="pf-hw">{t("tu equipo")}</h2>
         {hw.loading && !hw.data ? <Skeleton rows={2} /> : null}
         {hw.data ? (
           <dl className="readouts readouts--wide">
-            <Readout label="procesador" value={`${hw.data.cpu}, ${hw.data.cores} hilos`} />
-            <Readout label="gráfica" value={g ? `${g.name}, ${fmtInt(g.vram_mb)} MB` : "sin GPU NVIDIA detectada"} />
-            <Readout label="driver" value={g ? g.driver : "no disponible"} />
-            <Readout label="temperatura de la gráfica" value={g && g.temp_c !== null ? `${fmt1(g.temp_c)}\u00a0°C` : "no disponible"} />
-            <Readout label="RAM libre" value={`${fmtInt(hw.data.ram_free_mb)} de ${fmtInt(hw.data.ram_mb)} MB`} />
-            <Readout label="memoria comprometida" value={`${fmtInt(hw.data.commit_used_mb)} de ${fmtInt(hw.data.commit_limit_mb)} MB`} />
-            <Readout label="sistema" value={hw.data.os} />
+            <Readout label={t("procesador")} value={t("{cpu}, {cores} hilos", { cpu: hw.data.cpu, cores: hw.data.cores })} />
+            <Readout label={t("gráfica")} value={g ? `${g.name}, ${fmtInt(g.vram_mb)} MB` : t("sin GPU NVIDIA detectada")} />
+            <Readout label={t("driver")} value={g ? g.driver : t("no disponible")} />
+            <Readout label={t("temperatura de la gráfica")} value={g && g.temp_c !== null ? `${fmt1(g.temp_c)}\u00a0°C` : t("no disponible")} />
+            <Readout label={t("RAM libre")} value={t("{a} de {b} MB", { a: fmtInt(hw.data.ram_free_mb), b: fmtInt(hw.data.ram_mb) })} />
+            <Readout label={t("memoria comprometida")} value={t("{a} de {b} MB", { a: fmtInt(hw.data.commit_used_mb), b: fmtInt(hw.data.commit_limit_mb) })} />
+            <Readout label={t("sistema")} value={hw.data.os} />
           </dl>
         ) : null}
         {hw.data && g && g.vram_mb <= 12288 ? (
-          <p className="group__line">Con {fmtInt(g.vram_mb)} MB de VRAM, LarpCity recomienda el perfil Series S.</p>
+          <p className="group__line">{t("Con {n} MB de VRAM, LarpCity recomienda el perfil Series S.", { n: fmtInt(g.vram_mb) })}</p>
         ) : null}
       </section>
 
       <section className="group" aria-labelledby="pf-session">
         <div className="group__head">
-          <h2 id="pf-session">{running ? "esta partida" : "última partida"}</h2>
-          {log?.samples.length ? <Button kind="quiet" onClick={() => setShowTable(!showTable)}>{showTable ? "ver gráfica" : "ver datos"}</Button> : null}
+          <h2 id="pf-session">{running ? t("esta partida") : t("última partida")}</h2>
+          {log?.samples.length ? <Button kind="quiet" onClick={() => setShowTable(!showTable)}>{showTable ? t("ver gráfica") : t("ver datos")}</Button> : null}
         </div>
         {logErr ? <Notice tone="error">{logErr}</Notice> : null}
         {!log && !logErr ? <Skeleton rows={5} /> : null}
         {log && !log.found ? (
-          <div className="empty empty--inline"><h3>aún no hay datos</h3><p>Juega una partida: LarpCity apunta el rendimiento en logs\play.log y aparecerá aquí.</p></div>
+          <div className="empty empty--inline"><h3>{t("aún no hay datos")}</h3><p>{t("Juega una partida: LarpCity apunta el rendimiento en logs\\play.log y aparecerá aquí.")}</p></div>
         ) : null}
         {log?.found && s ? (
           <>
             <dl className="readouts">
-              <Readout label="fps del juego, media" value={s.samples ? fmt1(s.avg_fps) : "sin muestras"} live={running} />
-              <Readout label="fps del juego, 5 % peores" value={s.samples ? fmt1(s.low_fps) : "sin muestras"} />
-              <Readout label="presentaciones por segundo, mediana" value={shownFps ? fmt1(shownFps) : "sin datos"} />
-              <Readout label="uso de la gráfica, media" value={s.avg_gpu_busy !== null ? `${fmtInt(s.avg_gpu_busy)} %` : "sin datos"} />
-              <Readout label="VRAM, pico" value={s.peak_vram ? `${fmtInt(s.peak_vram)} de ${fmtInt(s.vram_budget ?? 0)} MB` : "sin datos"} />
-              <Readout label="registro" value={log.modified ? fmtStamp(log.modified) : "en curso"} />
+              <Readout label={t("fps del juego, media")} value={s.samples ? fmt1(s.avg_fps) : t("sin muestras")} live={running} />
+              <Readout label={t("fps del juego, 5 % peores")} value={s.samples ? fmt1(s.low_fps) : t("sin muestras")} />
+              <Readout label={t("presentaciones por segundo, mediana")} value={shownFps ? fmt1(shownFps) : t("sin datos")} />
+              <Readout label={t("uso de la gráfica, media")} value={s.avg_gpu_busy !== null ? `${fmtInt(s.avg_gpu_busy)} %` : t("sin datos")} />
+              <Readout label={t("VRAM, pico")} value={s.peak_vram ? t("{a} de {b}\u00a0MB", { a: fmtInt(s.peak_vram), b: fmtInt(s.vram_budget ?? 0) }) : t("sin datos")} />
+              <Readout label={t("registro")} value={log.modified ? fmtStamp(log.modified) : t("en curso")} />
             </dl>
             {log.samples.length ? (
               showTable ? (
                 <div className="table-scroll">
                   <table className="table">
-                    <thead><tr><th scope="col">Hora</th><th scope="col" className="num">Fps del juego</th><th scope="col" className="num">Ms por frame</th><th scope="col" className="num">Gráfica (%)</th><th scope="col" className="num">VRAM (MB)</th></tr></thead>
+                    <thead><tr><th scope="col">{t("Hora")}</th><th scope="col" className="num">{t("Fps del juego")}</th><th scope="col" className="num">{t("Ms por frame")}</th><th scope="col" className="num">{t("Gráfica (%)")}</th><th scope="col" className="num">{t("VRAM (MB)")}</th></tr></thead>
                     <tbody>
                       {log.samples.map((x) => (
                         <tr key={x.t}><th scope="row" className="num">{x.t.slice(11, 19)}</th><td className="num">{fmt1(x.fps)}</td><td className="num">{fmt1(x.ms)}</td><td className="num">{x.gpu_busy !== null ? fmtInt(x.gpu_busy) : ""}</td><td className="num">{x.vram_used ? fmtInt(x.vram_used) : ""}</td></tr>
@@ -156,7 +157,7 @@ export function Performance({ running, consoleMode = false }: { running: boolean
               )
             ) : null}
             <p className="group__line">
-              Las pantallas de carga salen como caídas cerca de cero y no cuentan en la media. «Presentaciones por segundo» sale del tiempo entre fotogramas presentados que apunta LarpCity; el uso de la gráfica es el porcentaje que mide LarpCity.
+              {t("Las pantallas de carga salen como caídas cerca de cero y no cuentan en la media. «Presentaciones por segundo» sale del tiempo entre fotogramas presentados que apunta LarpCity; el uso de la gráfica es el porcentaje que mide LarpCity.")}
             </p>
           </>
         ) : null}
@@ -165,16 +166,16 @@ export function Performance({ running, consoleMode = false }: { running: boolean
       <BenchSection running={running} consoleMode={consoleMode} />
 
       <section className="group" aria-labelledby="pf-history">
-        <h2 id="pf-history">partidas lanzadas desde aquí</h2>
-        {sessions.data && sessions.data.length === 0 ? <p className="muted">Todavía ninguna: se apuntan al cerrar el juego.</p> : null}
+        <h2 id="pf-history">{t("partidas lanzadas desde aquí")}</h2>
+        {sessions.data && sessions.data.length === 0 ? <p className="muted">{t("Todavía ninguna: se apuntan al cerrar el juego.")}</p> : null}
         {sessions.data && sessions.data.length > 0 ? (
           <table className="table">
-            <thead><tr><th scope="col">Inicio</th><th scope="col">Perfil</th><th scope="col" className="num">Minutos</th><th scope="col" className="num">Fps del juego</th><th scope="col" className="num">5 % peores</th><th scope="col" className="num">Avisos</th></tr></thead>
+            <thead><tr><th scope="col">{t("Inicio")}</th><th scope="col">{t("Perfil")}</th><th scope="col" className="num">{t("Minutos")}</th><th scope="col" className="num">{t("Fps del juego")}</th><th scope="col" className="num">{t("5 % peores")}</th><th scope="col" className="num">{t("Avisos")}</th></tr></thead>
             <tbody>
               {[...sessions.data].reverse().map((r) => (
                 <tr key={r.started + r.profile}>
                   <th scope="row" className="num">{r.started}</th>
-                  <td>{PROFILE_LABEL[r.profile] ?? "historia"}, Series {r.console.toUpperCase()}</td>
+                  <td>{t(PROFILE_LABEL[r.profile] ?? "historia")}, Series {r.console.toUpperCase()}</td>
                   <td className="num">{fmt1(r.minutes)}</td>
                   <td className="num">{fmt1(r.avg_fps)}</td>
                   <td className="num">{fmt1(r.low_fps)}</td>
@@ -188,20 +189,20 @@ export function Performance({ running, consoleMode = false }: { running: boolean
 
       <section className="group" aria-labelledby="pf-procs">
         <div className="group__head">
-          <h2 id="pf-procs">lo que más memoria usa ahora</h2>
-          <Button kind="quiet" onClick={() => { procs.reload(); hw.reload(); }}>actualizar</Button>
+          <h2 id="pf-procs">{t("lo que más memoria usa ahora")}</h2>
+          <Button kind="quiet" onClick={() => { procs.reload(); hw.reload(); }}>{t("actualizar")}</Button>
         </div>
         {msg ? <Notice tone="info">{msg}</Notice> : null}
         {procs.loading && !procs.data ? <Skeleton rows={4} /> : null}
         {procs.data ? (
           <table className="table">
-            <thead><tr><th scope="col">Programa</th><th scope="col" className="num">Memoria</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
+            <thead><tr><th scope="col">{t("Programa")}</th><th scope="col" className="num">{t("Memoria")}</th><th scope="col"><span className="visually-hidden">{t("Acciones")}</span></th></tr></thead>
             <tbody>
               {procs.data.map((p) => (
                 <tr key={p.pid}>
-                  <th scope="row"><span className="action__name">{p.name}</span><span className="action__hint">proceso {p.pid}</span></th>
+                  <th scope="row"><span className="action__name">{p.name}</span><span className="action__hint">{t("proceso {pid}", { pid: p.pid })}</span></th>
                   <td className="num">{fmtInt(p.mb)}&nbsp;MB</td>
-                  <td className="cell-actions">{p.closable ? <Button kind="quiet" onClick={() => endProc(p)}>cerrar</Button> : <span className="muted">del sistema</span>}</td>
+                  <td className="cell-actions">{p.closable ? <Button kind="quiet" onClick={() => endProc(p)}>{t("cerrar")}</Button> : <span className="muted">{t("del sistema")}</span>}</td>
                 </tr>
               ))}
             </tbody>

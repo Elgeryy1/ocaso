@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api, CloudSlot, errText, FoundSave, SavePlace } from "../api";
+import { t } from "../i18n";
 import { Button, Field, Notice, Select } from "../ui";
 
 // Beta: one save of a port goes up to a slot that already exists in the account's Xbox cloud
@@ -28,8 +29,8 @@ export function XboxUpload({ places, gamertag, startPlace, running, stage }: { p
       const r = await api.xboxCloudSlots();
       setSlots(r.slots);
       setSlot((s) => s || r.slots.find((x) => x.name === saves.find((v) => v.id === save)?.name)?.name || r.slots[0]?.name || "");
-      if (!r.slots.length) setMsg({ tone: "warn", text: `La nube de ${r.gamertag} no tiene partidas todavía: entra en el juego con esa cuenta en la Xbox, guarda una vez y vuelve.` });
-    } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+      if (!r.slots.length) setMsg({ tone: "warn", text: t("La nube de {name} no tiene partidas todavía: entra en el juego con esa cuenta en la Xbox, guarda una vez y vuelve.", { name: r.gamertag }) });
+    } catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
     finally { setBusy(null); }
   }
 
@@ -38,14 +39,14 @@ export function XboxUpload({ places, gamertag, startPlace, running, stage }: { p
     const target = slots?.find((x) => x.name === slot);
     if (!s || !target) return;
     const ok = await ask(
-      `Se sustituye la ranura «${target.display}» de la nube de ${gamertag} por «${s.title || s.label}».\n\nAntes, Ocaso baja una copia de todas tus partidas de la nube para poder volver atrás.\n\nEn la Xbox, guarda y cierra el juego antes de seguir.`,
-      { title: "Subir a la nube de Xbox (beta)", kind: "warning", okLabel: "subir", cancelLabel: "cancelar" },
+      t("Se sustituye la ranura «{slot}» de la nube de {gamertag} por «{save}».\n\nAntes, Ocaso baja una copia de todas tus partidas de la nube para poder volver atrás.\n\nEn la Xbox, guarda y cierra el juego antes de seguir.", { slot: target.display, gamertag, save: s.title || s.label }),
+      { title: t("Subir a la nube de Xbox (beta)"), kind: "warning", okLabel: t("subir"), cancelLabel: t("cancelar") },
     );
     if (!ok) return;
     setBusy("up");
     setMsg(null);
-    try { setMsg({ tone: "ok", text: await api.xboxUpload(place, save, slot) }); }
-    catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    try { setMsg({ tone: "ok", text: t(await api.xboxUpload(place, save, slot)) }); }
+    catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
     finally { setBusy(null); }
   }
 
@@ -53,28 +54,28 @@ export function XboxUpload({ places, gamertag, startPlace, running, stage }: { p
 
   return (
     <section className="group" aria-labelledby="xup-h">
-      <h2 id="xup-h">subir a la nube de Xbox <span className="pill">beta</span></h2>
-      <p className="group__line">Lleva una partida del PC a tu Xbox. Solo sustituye una ranura que ya tengas en la nube, y antes guarda una copia de todas. Pruébalo primero con un perfil secundario.</p>
+      <h2 id="xup-h">{t("subir a la nube de Xbox")} <span className="pill">beta</span></h2>
+      <p className="group__line">{t("Lleva una partida del PC a tu Xbox. Solo sustituye una ranura que ya tengas en la nube, y antes guarda una copia de todas. Pruébalo primero con un perfil secundario.")}</p>
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      {withSaves.length === 0 ? <p className="muted">No hay partidas en tus ports para subir.</p> : (
+      {withSaves.length === 0 ? <p className="muted">{t("No hay partidas en tus ports para subir.")}</p> : (
         <div className="stack">
-          <Field label="de dónde" htmlFor="xup-place">
+          <Field label={t("de dónde")} htmlFor="xup-place">
             <Select id="xup-place" value={place} options={withSaves.map((p) => p.id)} labels={(v) => withSaves.find((p) => p.id === v)?.label ?? v} onChange={setPlace} disabled={busy !== null} />
           </Field>
-          <Field label="qué partida" htmlFor="xup-save">
+          <Field label={t("qué partida")} htmlFor="xup-save">
             <Select id="xup-save" value={save} options={saves.map((s) => s.id)} labels={saveLabel} onChange={setSave} disabled={busy !== null || !saves.length} />
           </Field>
           {slots === null ? (
-            <div className="row"><Button onClick={loadSlots} busy={busy === "slots"} disabled={busy !== null}>ver mis ranuras en la nube</Button></div>
+            <div className="row"><Button onClick={loadSlots} busy={busy === "slots"} disabled={busy !== null}>{t("ver mis ranuras en la nube")}</Button></div>
           ) : slots.length ? (
-            <Field label="a qué ranura de la nube" htmlFor="xup-slot">
+            <Field label={t("a qué ranura de la nube")} htmlFor="xup-slot">
               <Select id="xup-slot" value={slot} options={slots.map((s) => s.name)} labels={(v) => slots.find((s) => s.name === v)?.display ?? v} onChange={setSlot} disabled={busy !== null} />
             </Field>
           ) : null}
           <div className="row">
-            <Button kind="primary" onClick={upload} busy={busy === "up"} disabled={running || busy !== null || !save || !slot}>subir</Button>
+            <Button kind="primary" onClick={upload} busy={busy === "up"} disabled={running || busy !== null || !save || !slot}>{t("subir")}</Button>
           </div>
-          {busy === "up" && stage ? <p className="muted" role="status">{stage}…</p> : null}
+          {busy === "up" && stage ? <p className="muted" role="status">{t(stage)}…</p> : null}
         </div>
       )}
     </section>
