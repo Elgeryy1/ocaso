@@ -36,6 +36,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 |---|---|
 | 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
 | 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
+| 🛒 **Tienda de mods** | Solo los mods que funcionan con tu port (Kerosene, VISE…), bajados de su propio GitHub y comprobados con su SHA-256. Se quitan igual de fácil y los menús de trucos nunca entran en el co-op. El catálogo está en [`tienda/`](tienda/). |
 | 🧩 **Los mejores ports, en un clic** | LarpCity, VODKA, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
 | 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
 | 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |
@@ -136,7 +137,7 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "qué cambia
 
 ## Gracias a
 
-[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
+[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon); en la tienda, [Kerosene](https://github.com/ACDevkit/Kerosene) y [VISE](https://github.com/letilav0/VISE) (MIT). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
 
 ## Licencia
 

@@ -218,7 +218,34 @@ pub fn remove(paths: &Paths, id: &str) -> Res<()> {
     Ok(())
 }
 
+/// Where the library keeps a mod's copy.
+pub fn library_dir(paths: &Paths, id: &str) -> PathBuf {
+    lib_dir(paths).join(id)
+}
+
+/// Says where a mod came from (the store writes its page and version).
+pub fn set_source(paths: &Paths, id: &str, source: &str) -> Res<()> {
+    let p = lib_dir(paths).join(id).join("mod.json");
+    let mut info: ModInfo = serde_json::from_str(&fs::read_to_string(&p).map_err(err("leer el mod"))?).map_err(err("leer el mod"))?;
+    info.source = source.to_string();
+    write_json(&p, &info)
+}
+
+pub fn enabled_in(paths: &Paths, id: &str, profile: Profile) -> bool {
+    let pf: ProfilesFile = read_json(&profiles_path(paths));
+    match profile {
+        Profile::Main => &pf.main,
+        Profile::Sandbox => &pf.sandbox,
+        Profile::Coop => &pf.coop,
+    }
+    .iter()
+    .any(|x| x == id)
+}
+
 pub fn set_enabled(paths: &Paths, id: &str, profile: Profile, on: bool) -> Res<()> {
+    if on && profile == Profile::Coop && crate::tienda::trainer_library_ids(paths).iter().any(|x| x == id) {
+        return Err("es un menú de trucos: se carga en historia y sandbox, nunca en co-op".into());
+    }
     let mut pf: ProfilesFile = read_json(&profiles_path(paths));
     let list = match profile {
         Profile::Main => &mut pf.main,

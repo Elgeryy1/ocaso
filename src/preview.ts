@@ -139,6 +139,13 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   list_slots: (a) => (a.profile === "main" ? slots : []),
   list_backups: () => [],
   mods_state: () => ({ library: [], other_locations: [], mods_folder: "" }),
+  shop: () => ({
+    port_name: "LarpCity", port_kind: "larpcity", error: "", orphans: [],
+    offers: [
+      { id: "kerosene", name: "Kerosene", author: "ACDevkit", page: "https://github.com/ACDevkit/Kerosene", license: "MIT", about: "Menú para el modo historia: todos los coches y personajes del juego, armas, ropa, hora y clima, cámara libre y jugar como cualquier persona de la calle. Solo sin conexión.", how: "En el juego, abre su menú con F4.", trainer: true, loader: "xinput1_4.dll", build: { ports: ["larpcity", "vodka"], version: "0.10.2-alpha", url: "", sha256: "", size: 3977108 }, installed: "0.10.1-alpha", blocked: "" },
+      { id: "vise", name: "VISE", author: "letilav0", page: "https://github.com/letilav0/VISE", license: "MIT", about: "Cargador de mods y scripts (Luau y .asi) con su propio menú: coches, personajes, armas, ropa, cámara libre y primera persona. Solo sin conexión.", how: "", trainer: true, loader: "xinput1_4.dll", build: { ports: ["larpcity"], version: "0.4.0", url: "", sha256: "", size: 4385860 }, installed: "", blocked: "usa el mismo cargador (xinput1_4.dll) que Kerosene: quita Kerosene para instalar este" },
+    ],
+  }),
   pipeline_count: () => 83488,
   set_coop: (a) => { (overview.config as unknown as Record<string, unknown>).coop = a.coop; return overview.config; },
   coop_new_code: () => overview.config,

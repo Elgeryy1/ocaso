@@ -10,6 +10,7 @@ import { startGamepad } from "./gamepad";
 import { Graphics } from "./pages/Graphics";
 import { Controls } from "./pages/Controls";
 import { Mods } from "./pages/Mods";
+import { Tienda } from "./pages/Tienda";
 import { Saves } from "./pages/Saves";
 import { Performance } from "./pages/Performance";
 import { Diagnostics } from "./pages/Diagnostics";
@@ -32,6 +33,7 @@ const PAGES: Page[] = [
   { id: "coop", label: "co-op" },
   { id: "traer", label: "traer partida" },
   { id: "ports", label: "ports" },
+  { id: "tienda", label: "tienda" },
   { id: "ayuda", label: "ayuda" },
   { id: "graficos", label: "gráficos", expert: true },
   { id: "controles", label: "controles", expert: true },
@@ -181,6 +183,7 @@ export default function App() {
             {page === "graficos" && <Graphics running={running} />}
             {page === "controles" && <Controls running={running} />}
             {page === "mods" && <Mods running={running} />}
+          {page === "tienda" && <Tienda running={running} />}
             {page === "partidas" && <Saves ov={ov} refresh={refresh} />}
             {page === "rendimiento" && <Performance running={running} consoleMode={consoleMode} />}
             {page === "diagnostico" && <Diagnostics running={running} />}

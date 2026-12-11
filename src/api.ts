@@ -68,6 +68,10 @@ export interface TransferState { places: SavePlace[]; backups: { place: string; 
 export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string; installed?: string; carried?: string[] }
 export interface GameCheck { dir: string; ok: boolean; problems: string[]; notes: string[] }
 export interface HeapState { nvidia: boolean; vram_mb: number; current_mb: number | null; recommended_mb: number; ok: boolean }
+export interface ShopBuild { ports: string[]; version: string; url: string; sha256: string; size: number }
+export interface ShopOffer { id: string; name: string; author: string; page: string; license: string; about: string; how: string; trainer: boolean; loader: string; build: ShopBuild; installed: string; blocked: string }
+export interface ShopInstalled { id: string; name: string; version: string; trainer: boolean }
+export interface ShopState { port_name: string; port_kind: string; offers: ShopOffer[]; orphans: ShopInstalled[]; error: string }
 export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; parts_missing?: string[]; vodka?: boolean; ready: boolean }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
@@ -186,6 +190,9 @@ export const api = {
   modsAdd: (sources: string[], name: string | null) => invoke<ModInfo>("mods_add", { sources, name }),
   modsRemove: (id: string) => invoke<void>("mods_remove", { id }),
   modsToggle: (id: string, profile: ProfileKey, on: boolean) => invoke<void>("mods_toggle", { id, profile, on }),
+  shop: () => invoke<ShopState>("shop"),
+  shopInstall: (id: string) => invoke<string>("shop_install", { id }),
+  shopRemove: (id: string) => invoke<string>("shop_remove", { id }),
   hardware: () => invoke<Hardware>("hardware"),
   heavyProcesses: () => invoke<HeavyProcess[]>("heavy_processes"),
   endProcess: (pid: number) => invoke<void>("end_process", { pid }),
