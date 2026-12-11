@@ -184,6 +184,19 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.4.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.4.0/SimpleCamera_0.4.0.zip",
+          "sha256": "dfe284df536de568f01b6b06ab6134311c2bc8cd9ac297f7ccd8e955fa3f1d2f",
+          "size": 807638,
+          "library": "ViceHook"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.3.0",
           "date": "2026-12-10",
           "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
@@ -213,6 +226,22 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.4.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.4.0/SimpleCamera_0.4.0.zip",
+          "sha256": "dfe284df536de568f01b6b06ab6134311c2bc8cd9ac297f7ccd8e955fa3f1d2f",
+          "size": 807638,
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
+          "beside_base": "VISE/",
+          "beside_dir": "plugins/"
+        },
         {
           "ports": [
             "larpcity"
@@ -370,6 +399,20 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.31.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.31.1/ModmeeCharacterEditor-0.31.1.zip",
+          "sha256": "2d2c602bd7a1653df9f70f3cbf02b9352fece46ab9a8fa1a9f5bbce45cb10448",
+          "size": 4123410,
+          "beside_exe": [
+            "plugins/"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.30.1",
           "date": "2026-12-11",
           "changelog": "Import and export characters, wardrobe pictures about 7x faster, colour wheel and body swap fixes.",
@@ -404,6 +447,23 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.6.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.6.1/ViceHook-0.6.1-windows-x64.zip",
+          "sha256": "cb56e6d23a53651a406c8c777b998da8b4ca7d3501dace068b5763c99a2cbc5c",
+          "size": 1078342,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -577,6 +637,25 @@
         "https://raw.githubusercontent.com/Sweet-Victory/protagonist-swap-mod/main/images/vicki-and-raul-story-scene.jpg"
       ],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "alpha-2.2",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/Sweet-Victory/protagonist-swap-mod/releases/download/alpha-2.2/ProtagonistSwapMod-alpha2.2.zip",
+          "sha256": "e2a52f593143ff2312f3e3e5c1835d20ed2299d2dd3353a0ef9cfa3c95328964",
+          "size": 696472,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "for-CNF/winmm.dll"
+          ],
+          "beside_base": "for-CNF/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -1037,6 +1116,27 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.7.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.7.0/Kickback-1.7.0.zip",
+          "sha256": "1446dc01eab3d5b6b03da9a7964346c13718cc19590e7ade91b9fe7361494a38",
+          "size": 175068,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/Kickback.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity"
@@ -1531,6 +1631,25 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.3.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.3.1/scripthook-vi-0.3.1-runner.zip",
+          "sha256": "88995f55b81d1924f34b2f925c0b721866e12eafe91945e9dd0e11da0ae00f74",
+          "size": 11992598,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "runner/"
+          ],
+          "beside_base": "runner/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
