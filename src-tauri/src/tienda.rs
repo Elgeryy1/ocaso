@@ -745,6 +745,10 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
     let mut beside: Vec<String> = vec![];
     // Where an entry goes: (into the library?, its path there), or None when it is not used.
     let mut route = |name: &str| -> Res<Option<(bool, PathBuf)>> {
+        // installer and updater scripts are never installed: Ocaso updates the mod itself
+        if crate::mods::is_script(name) {
+            return Ok(None);
+        }
         let lib_wanted = b.library_only.is_empty() || b.library_only.iter().any(|it| under(name, it));
         let (lib, rel) = if lib_wanted && !lib_prefix.is_empty() && name.starts_with(&lib_prefix) {
             (true, name[lib_prefix.len()..].to_string())

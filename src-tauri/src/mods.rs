@@ -109,6 +109,13 @@ fn list_files(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Installer and updater scripts some mods ship (Kerosene's update.bat): the game never runs them,
+/// Ocaso updates mods itself, and antivirus programs often block them, so they never go into Larp\mods.
+pub fn is_script(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    [".bat", ".cmd", ".ps1", ".vbs"].iter().any(|x| l.ends_with(x))
+}
+
 fn is_loadable(name: &str) -> bool {
     let l = name.to_ascii_lowercase();
     l.ends_with(".dll") || l.ends_with(".asi")
@@ -124,10 +131,12 @@ fn describe(dir: &Path, id: &str, name: &str, source: &str) -> Res<ModInfo> {
             continue;
         }
         let full = dir.join(r);
+        // a file Windows will not let us read (an antivirus blocked it) is left out, not fatal
+        let Ok(sha256) = sha256_file(&full) else { continue };
         files.push(ModFile {
             path: r.to_string_lossy().replace('\\', "/"),
             size: fs::metadata(&full).map(|m| m.len()).unwrap_or(0),
-            sha256: sha256_file(&full)?,
+            sha256,
         });
     }
     let loadable = files.iter().filter(|f| !f.path.contains('/') && is_loadable(&f.path)).map(|f| f.path.clone()).collect();
@@ -326,7 +335,21 @@ fn keep_runtime_files(paths: &Paths, folder: &Path, placed: &[String]) -> Res<Ve
                 let key = r.to_string_lossy().replace('\\', "/");
                 let live = folder.join(&r);
                 let kept = src.join(&r);
-                if !kept.is_file() || sha256_file(&kept)? != sha256_file(&live)? {
+                // a script, or a file Windows will not let us read (blocked by an antivirus):
+                // nothing to keep; it is still taken out with the rest
+                let Ok(now) = sha256_file(&live) else {
+                    if !placed.contains(&key) {
+                        new_files.push(key);
+                    }
+                    continue;
+                };
+                if is_script(&key) {
+                    if !placed.contains(&key) {
+                        new_files.push(key);
+                    }
+                    continue;
+                }
+                if !kept.is_file() || sha256_file(&kept).ok().as_deref() != Some(now.as_str()) {
                     if let Some(parent) = kept.parent() {
                         fs::create_dir_all(parent).map_err(err("guardar los ajustes del mod"))?;
                     }
@@ -364,12 +387,16 @@ fn place(paths: &Paths, profile: Option<Profile>) -> Res<Vec<String>> {
     let mut active: ActiveFile = read_json(&active_path(paths));
     // 1. keep what the placed mods wrote, then take out what we placed (and what they wrote)
     let written = keep_runtime_files(paths, &folder, &active.placed)?;
+    // A file that cannot be taken out now (an antivirus holds it) stays listed and is tried
+    // again next time, instead of stopping the game from starting.
+    let mut stuck = vec![];
     for rel in active.placed.drain(..).chain(written) {
         let p = folder.join(&rel);
-        if p.is_file() {
-            fs::remove_file(&p).map_err(err("retirar un mod"))?;
+        if p.is_file() && fs::remove_file(&p).is_err() {
+            stuck.push(rel);
         }
     }
+    active.placed = stuck;
     remove_empty_dirs(&folder);
     // 2. place the profile's mods
     let pf: ProfilesFile = read_json(&profiles_path(paths));
@@ -387,6 +414,9 @@ fn place(paths: &Paths, profile: Option<Profile>) -> Res<Vec<String>> {
         let Some(info) = lib.iter().find(|m| m.id == id) else { continue };
         let src = lib_dir(paths).join(&info.id);
         for f in &info.files {
+            if is_script(&f.path) {
+                continue; // installer and updater scripts stay in the library only
+            }
             let from = src.join(&f.path);
             if !from.is_file() {
                 if info.loadable.contains(&f.path) {
@@ -483,4 +513,46 @@ pub fn state(paths: &Paths) -> ModsState {
         });
     }
     ModsState { library, other_locations, mods_folder: mods_folder(paths).to_string_lossy().into_owned() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mod that ships an updater script (Kerosene's update.bat): the game gets the mod, never
+    /// the script, and a sync after a game still works and takes everything out.
+    #[test]
+    fn scripts_stay_in_the_library() {
+        let root = std::env::temp_dir().join(format!("ocaso-scripts-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(root.join("data")).unwrap();
+        fs::write(root.join("bin").join("larp.exe"), b"MZ").unwrap();
+        let paths = Paths::new(&root.to_string_lossy()).unwrap();
+        let dir = lib_dir(&paths).join("kero");
+        fs::create_dir_all(dir.join("Kerosene")).unwrap();
+        fs::write(dir.join("Kerosene.asi"), b"asi").unwrap();
+        fs::write(dir.join("Kerosene").join("settings.ini"), b"a=1").unwrap();
+        fs::write(dir.join("Kerosene").join("update.bat"), b"@echo off").unwrap();
+        let info = describe(&dir, "kero", "Kerosene", "prueba").unwrap();
+        write_json(&dir.join("mod.json"), &info).unwrap();
+        set_enabled(&paths, "kero", Profile::Main, true).unwrap();
+
+        sync(&paths, Profile::Main).unwrap();
+        let live = mods_folder(&paths);
+        assert!(live.join("Kerosene.asi").is_file() && live.join("Kerosene").join("settings.ini").is_file());
+        assert!(!live.join("Kerosene").join("update.bat").exists());
+        assert!(dir.join("Kerosene").join("update.bat").is_file(), "the library keeps it");
+
+        // the game ran: the mod changed its settings and an updater wrote a script beside them
+        fs::write(live.join("Kerosene").join("settings.ini"), b"a=2").unwrap();
+        fs::write(live.join("Kerosene").join("other.cmd"), b"@echo off").unwrap();
+        sync_none(&paths).unwrap();
+        assert_eq!(fs::read(dir.join("Kerosene").join("settings.ini")).unwrap(), b"a=2");
+        assert!(!dir.join("Kerosene").join("other.cmd").exists());
+        let mut left = vec![];
+        list_files(&live, &live, &mut left);
+        assert!(left.is_empty(), "{left:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
 }
