@@ -40,7 +40,7 @@ Ocaso speaks **English and Spanish**: it picks your Windows language the first t
 |---|---|
 | 🎮 **Play without hassle** | One big button, your last save in sight and everything else hidden until you need it. **Easy mode** shows only what you need; **expert mode** shows everything: graphics option by option, controls, mods, saves, performance and diagnostics. |
 | 💾 **Bring your save** | Carry on on PC where you left off on **Xbox**, **PS5** or another port. [How](#bring-your-save), below. |
-| 🛒 **Mod store** | 53 open-source mods by category, each with its own page, plus search, favorites and ready-made packs (Vanilla Plus, Realism, Cinematic…). It only shows the ones that work with your port, downloads each from its own GitHub, checks its SHA-256, installs what it needs first, warns you about mods that don't work together and lets you go back to an older version. Removing them is just as easy, and cheat menus never load in co-op. The catalogue and its rules are in [`tienda/`](tienda/). |
+| 🛒 **Mod store** | 51 open-source mods by category, each with its own page, plus search, favorites and ready-made packs (Vanilla Plus, Realism, Cinematic…). It only shows the ones that work with your port, downloads each from its own GitHub, checks its SHA-256, installs what it needs first, warns you about mods that don't work together and lets you go back to an older version. Removing them is just as easy, and cheat menus never load in co-op. The catalogue and its rules are in [`tienda/`](tienda/). |
 | 🧯 **If the game closes, it tells you why** | One sentence saying what happened (the graphics card stopped responding, memory ran out, a Windows component is missing, a mod…) and the buttons to fix it, starting with **play without mods**, without uninstalling anything. |
 | 🧩 **The best ports, one click away** | LarpCity, VODKA, Darner and ReVIctory download from inside the app, with their latest version read from GitHub on the spot. |
 | 📊 **Which one runs best on your PC?** | The benchmark measures fps, 1 % lows, frame times, VRAM and temperatures, and ranks the ports from smoothest to roughest. |
@@ -55,7 +55,7 @@ Ocaso speaks **English and Spanish**: it picks your Windows language the first t
 | | |
 |---|---|
 | <img src="docs/capturas/en/tienda.png" alt="The store: categories, search and mods" /> | <img src="docs/capturas/en/cierre.png" alt="When the game closes on its own, Ocaso explains why" /> |
-| **The store**: 53 mods by category, packs and mod pages | **If the game closes on its own**, it tells you why |
+| **The store**: 51 mods by category, packs and mod pages | **If the game closes on its own**, it tells you why |
 | <img src="docs/capturas/en/traer.png" alt="Bring a save from Xbox, PS5 or another port" /> | <img src="docs/capturas/en/ajustes.png" alt="Settings: language, easy or expert mode and update channel" /> |
 | **Bring your save** from Xbox, PS5 or another port | **Settings**: language, easy or expert mode, stable or beta version |
 

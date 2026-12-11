@@ -184,6 +184,19 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.4.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.4.0/SimpleCamera_0.4.0.zip",
+          "sha256": "dfe284df536de568f01b6b06ab6134311c2bc8cd9ac297f7ccd8e955fa3f1d2f",
+          "size": 807638,
+          "library": "ViceHook"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.3.0",
           "date": "2026-12-10",
           "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
@@ -213,6 +226,22 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.4.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.4.0/SimpleCamera_0.4.0.zip",
+          "sha256": "dfe284df536de568f01b6b06ab6134311c2bc8cd9ac297f7ccd8e955fa3f1d2f",
+          "size": 807638,
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
+          "beside_base": "VISE/",
+          "beside_dir": "plugins/"
+        },
         {
           "ports": [
             "larpcity"
@@ -370,6 +399,20 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.31.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.31.1/ModmeeCharacterEditor-0.31.1.zip",
+          "sha256": "2d2c602bd7a1653df9f70f3cbf02b9352fece46ab9a8fa1a9f5bbce45cb10448",
+          "size": 4123410,
+          "beside_exe": [
+            "plugins/"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.30.1",
           "date": "2026-12-11",
           "changelog": "Import and export characters, wardrobe pictures about 7x faster, colour wheel and body swap fixes.",
@@ -404,6 +447,23 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.6.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.6.1/ViceHook-0.6.1-windows-x64.zip",
+          "sha256": "cb56e6d23a53651a406c8c777b998da8b4ca7d3501dace068b5763c99a2cbc5c",
+          "size": 1078342,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -577,6 +637,25 @@
         "https://raw.githubusercontent.com/Sweet-Victory/protagonist-swap-mod/main/images/vicki-and-raul-story-scene.jpg"
       ],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "alpha-2.2",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/Sweet-Victory/protagonist-swap-mod/releases/download/alpha-2.2/ProtagonistSwapMod-alpha2.2.zip",
+          "sha256": "e2a52f593143ff2312f3e3e5c1835d20ed2299d2dd3353a0ef9cfa3c95328964",
+          "size": 696472,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "for-CNF/winmm.dll"
+          ],
+          "beside_base": "for-CNF/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -933,46 +1012,6 @@
       ]
     },
     {
-      "id": "screenfx",
-      "name": "ScreenFX",
-      "author": "crakebro",
-      "page": "https://github.com/crakebro/screenfx",
-      "license": "GPL-3.0",
-      "category": "graphics",
-      "featured": true,
-      "experimental": false,
-      "about": "Quita el oscurecimiento de las esquinas y el tinte amarillo, y añade brillo, contraste, saturación y ajustes guardados con un menú en el juego. Apaga antes la opción de viñeta de LarpCity.",
-      "about_en": "Removes vignette and yellow tint, with brightness, contrast, saturation, presets and an in-game menu.",
-      "how": "F1 abre su menú.",
-      "how_en": "F1 opens the menu.",
-      "trainer": false,
-      "loader": "",
-      "requires": [],
-      "conflicts": [
-        "nofilter"
-      ],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "1.1.0",
-          "date": "2026-12-11",
-          "changelog": "v1.1.0 of ScreenFX.",
-          "url": "https://github.com/crakebro/screenfx/releases/download/v1.1.0/ScreenFX-1.1.0.zip",
-          "sha256": "c6665df9f9bf7de21e0bea627d6937216824175a8fb1633ee0628c0aed19fce6",
-          "size": 156764,
-          "library": "ScreenFX-1.1.0/mods",
-          "library_only": [],
-          "beside_exe": [],
-          "beside_base": "",
-          "beside_dir": "",
-          "keep": []
-        }
-      ]
-    },
-    {
       "id": "sunburn",
       "name": "SunBurn",
       "author": "SunBurnOffical",
@@ -1037,6 +1076,27 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.7.0",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.7.0/Kickback-1.7.0.zip",
+          "sha256": "1446dc01eab3d5b6b03da9a7964346c13718cc19590e7ade91b9fe7361494a38",
+          "size": 175068,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/Kickback.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity"
@@ -1535,6 +1595,25 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.3.1",
+          "date": "2026-12-11",
+          "changelog": "",
+          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.3.1/scripthook-vi-0.3.1-runner.zip",
+          "sha256": "88995f55b81d1924f34b2f925c0b721866e12eafe91945e9dd0e11da0ae00f74",
+          "size": 11992598,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "runner/"
+          ],
+          "beside_base": "runner/",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.1.0",
           "date": "2026-12-11",
           "changelog": "The first release. Pre-alpha: story mode only, stay offline. Target: GTA VI Xbox Series exe 1.0.2.1 (PE timestamp 1794606036) on Windows under a VIctory-based layer, and the PS5 ga",
@@ -1575,7 +1654,6 @@
         "sunburn",
         "leonidatools",
         "cookie-trainer",
-        "kerosene-story-extensions",
         "kerosene-zh",
         "scripthook-vi"
       ],
@@ -1675,48 +1753,6 @@
           "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.1.0-alpha/CookieTrainer-1.1.0-alpha-larp.zip",
           "sha256": "d1f1ceeba59888de1b9ac973b6b13dd23ee463e7e7f38e3f9d36072ac878ef75",
           "size": 4254702,
-          "library": "mods",
-          "library_only": [],
-          "beside_exe": [
-            "bin/xinput1_4.dll"
-          ],
-          "beside_base": "bin/",
-          "beside_dir": "",
-          "keep": []
-        }
-      ]
-    },
-    {
-      "id": "kerosene-story-extensions",
-      "name": "Kerosene Story Extensions",
-      "author": "weikiboy-tech",
-      "page": "https://github.com/weikiboy-tech/kerosene-story-extensions",
-      "license": "MIT",
-      "category": "menus",
-      "featured": false,
-      "experimental": true,
-      "about": "Versión de Kerosene con extras: quitar el rastreador, coche al máximo, borrar la búsqueda y viajar a la marca. Escrita para otra versión de LarpCity. Sustituye a Kerosene: no van juntos.",
-      "about_en": "Community variant of Kerosene with extras: tracker removal, Car Max, clear wanted effects and teleport to mark.",
-      "how": "F5 abre el menú (mando: R1 + cruceta izquierda).",
-      "how_en": "F5 opens the menu (DualShock: R1 + d-pad left).",
-      "trainer": true,
-      "loader": "xinput1_4.dll",
-      "requires": [],
-      "conflicts": [
-        "vicehook"
-      ],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "1.0.0",
-          "date": "2026-12-08",
-          "changelog": "Windows-Paket für LARP AMD 4.6.1. Installationsanleitung liegt im ZIP. SHA-256: 3d55a530f971f6daf55ecd04e247f4d1c0b195ad5f390f9a917fea55b01a24d5",
-          "url": "https://github.com/weikiboy-tech/kerosene-story-extensions/releases/download/v1.0.0/Kerosene-Story-Extensions-1.0.0-LARP.zip",
-          "sha256": "3d55a530f971f6daf55ecd04e247f4d1c0b195ad5f390f9a917fea55b01a24d5",
-          "size": 1892116,
           "library": "mods",
           "library_only": [],
           "beside_exe": [
@@ -2225,14 +2261,13 @@
       "id": "cinematic",
       "name": "Cine",
       "name_en": "Cinematic",
-      "about": "Cámaras libres para grabar, imagen sin interfaz y ajustes de color.",
-      "about_en": "Free cameras for filming, a clean picture without HUD and colour controls.",
+      "about": "Cámaras libres para grabar e imagen sin interfaz.",
+      "about_en": "Free cameras for filming and a clean picture without HUD.",
       "mods": [
         "vise",
         "vicecam",
         "simplecamera-vise",
-        "vi-spectator-cam",
-        "screenfx"
+        "vi-spectator-cam"
       ]
     },
     {
