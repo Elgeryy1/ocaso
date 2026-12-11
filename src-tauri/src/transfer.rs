@@ -586,6 +586,10 @@ pub fn places(cfg: &crate::util::LauncherConfig) -> Vec<Place> {
             push(format!("larp:{}:{}", p.id, prof.key()), format!("{}, {what}", p.name), data, true);
         }
     }
+    // VODKA keeps LarpCity's layout in its own folder's data\ (Ocaso starts it with LARP_DATA_DIR).
+    for p in cfg.ports.iter().filter(|p| p.kind == "vodka") {
+        push(format!("vodka:{}", p.id), p.name.clone(), Path::new(&p.root).join("data"), true);
+    }
     let la = local_appdata();
     let has = |k: &str| cfg.ports.iter().any(|p| p.kind == k);
     for (id, label, data, mine) in [

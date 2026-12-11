@@ -338,14 +338,25 @@ pub fn larp_running() -> Option<u32> {
         .map(|p| p.pid().as_u32())
 }
 
-/// The game running under any port Ocaso knows (LarpCity, Darner, ReVIctory): its process name.
+/// Any of these programs running (case-insensitive process names).
+pub fn running_named(names: &[&str]) -> Option<String> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    sys.processes().values().find_map(|p| {
+        let n = p.name().to_string_lossy().to_lowercase();
+        names.contains(&n.as_str()).then_some(n)
+    })
+}
+
+/// The game running under any port Ocaso knows (LarpCity, Darner, ReVIctory, VODKA): its process name.
 pub fn any_port_running() -> Option<String> {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
     let mut sys = System::new();
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     sys.processes().values().find_map(|p| {
         let n = p.name().to_string_lossy().to_lowercase();
-        ["larp.exe", "darner.exe", "victory.exe"].contains(&n.as_str()).then_some(n)
+        ["larp.exe", "darner.exe", "victory.exe", "vodka.exe"].contains(&n.as_str()).then_some(n)
     })
 }
 

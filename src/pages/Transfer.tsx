@@ -146,7 +146,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
   const sourceCards: { id: From; title: string; line: string }[] = [
     { id: "xbox", title: "Xbox Series", line: "Desde tu partida en la nube de Xbox." },
     { id: "ps5", title: "PS5", line: "Desde una copia descifrada de tu partida. En pruebas." },
-    { id: "port", title: "Otro port de este PC", line: "LarpCity, Darner, ReVIctory, VIctory o Mandy." },
+    { id: "port", title: "Otro port de este PC", line: "LarpCity, VODKA, Darner, ReVIctory, VIctory o Mandy." },
     { id: "file", title: "Una carpeta o un zip", line: "Una copia que ya tengas." },
   ];
 

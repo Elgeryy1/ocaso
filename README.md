@@ -4,7 +4,7 @@
 
 # Ocaso
 
-**El launcher para jugar en PC con LarpCity, Darner o ReVIctory sin pelearte con nada.**
+**El launcher para jugar en PC con LarpCity, VODKA, Darner o ReVIctory sin pelearte con nada.**
 
 Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 
@@ -36,7 +36,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 |---|---|
 | 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
 | 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
-| 🧩 **Los mejores ports, en un clic** | LarpCity, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
+| 🧩 **Los mejores ports, en un clic** | LarpCity, VODKA, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
 | 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
 | 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |
 | 🔋 **Modo portátil** | Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C. |
@@ -53,6 +53,7 @@ Ocaso solo trae proyectos con descargas que se pueden comprobar. Cada archivo se
 | Port | Cómo lo lleva Ocaso | Para quién |
 |---|---|---|
 | [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo configura él mismo, sin `configure.cmd`: busca tu juego y comprueba que esté completo, y prepara el driver de NVIDIA. Después lo controla del todo: gráficos, controles, mods, partidas y co-op. | El más usado. Recomendado para casi todos. |
+| [**VODKA**](https://github.com/skuza-oss/vodka) | Una versión de LarpCity para sacar más fps. Lo descarga (comprobado con su SHA-256), lo instala aparte y abre su propio programa, con sus partidas y su caché en su carpeta: ni el juego ni tu LarpCity se tocan. | Gráficas NVIDIA RTX. |
 | [**Darner**](https://github.com/tyr0nsur/Darner) | Un solo `darner.exe`: lo instala aparte, lo abre con tu juego y lo mantiene al día. Se ajusta desde su propio menú. | Quien quiere probar una alternativa. |
 | [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Lo instala aparte y lo abre con tu juego. Se ajusta desde su propio menú. | Sobre todo gráficas AMD. |
 
@@ -66,7 +67,7 @@ Puedes tener varios a la vez. Quitar uno de la lista nunca borra su carpeta, y a
 |---|---|---|
 | **Xbox Series** | Nada que instalar. Inicias sesión con tu cuenta de Xbox en la página de Microsoft, que se abre dentro de Ocaso y solo pide un código. | Baja tu partida de la nube él mismo, solo leyendo: en tu Xbox no cambia nada. |
 | **PS5** *(en pruebas)* | Tu partida **descifrada** (`PPSA38500_saves_dec.zip`): garlicsaves.com se abre dentro de Ocaso, o Garlic Save Manager si tu PS5 tiene jailbreak. | La convierte él mismo, sin otros programas, y comprueba que la convertida sea idéntica a la de tu PS5 antes de traerla. |
-| **Otro port de este PC** | Nada: LarpCity, Darner, ReVIctory, VIctory y Mandy se encuentran solos. | Partidas sueltas, o «pasarlo todo» con perfil y ajustes guardados. |
+| **Otro port de este PC** | Nada: LarpCity, VODKA, Darner, ReVIctory, VIctory y Mandy se encuentran solos. | Partidas sueltas, o «pasarlo todo» con perfil y ajustes guardados. |
 | **Una carpeta o un zip** | Cualquier copia: otro PC, un «EXPORT SAVE», una descarga de la nube. | La lee esté como esté guardada. |
 
 Ocaso **no descifra ni cambia** la partida. Comprueba que sus dos partes van juntas, guarda antes lo que tenías y la vuelve a leer al escribirla. Si algo falla, no deja nada a medias, y cualquier copia se recupera con «volver a esta».
@@ -135,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "qué cambia
 
 ## Gracias a
 
-[LarpCity](https://github.com/larpcity/larp), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
+[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
 
 ## Licencia
 

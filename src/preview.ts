@@ -90,6 +90,7 @@ const catalog = [
   { ...KINDS[0], latest: "v1.3.0", published: "2026-12-09", size: 132928911, page: "https://github.com/larpcity/larp/releases/tag/v1.3.0", error: "" },
   { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://github.com/ReTerryDavis/ReVIctory/releases/tag/v0.10.0", error: "" },
   { ...KINDS[2], latest: "v2026.12.10.05", published: "2026-12-10", size: 40531968, page: "https://github.com/tyr0nsur/Darner/releases/tag/v2026.12.10.05", error: "" },
+  { kind: "vodka", name: "VODKA", repo: "skuza-oss/vodka", about: "Una versión de LarpCity hecha para sacar más fps, con su propio programa para ajustarlo y jugar. Muy activo: a veces varias versiones al día. Ocaso lo instala aparte y lo abre.", best_for: "Para gráficas NVIDIA GeForce RTX. No vale para AMD ni Intel.", warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Para traer tus partidas de LarpCity, usa su página «PC Setup» (guarda antes las suyas).", how: "install", asset: "vodka-win64.zip", managed: false, latest: "v0.5.5", published: "2026-12-11", size: 17181336, page: "https://github.com/skuza-oss/vodka/releases/tag/v0.5.5", error: "" },
 ];
 
 const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {

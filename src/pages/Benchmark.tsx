@@ -66,7 +66,7 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
     <section className="group" aria-labelledby="pf-bench">
       <h2 id="pf-bench" tabIndex={-1}>benchmark</h2>
       <p className="group__line">
-        Mide un tramo de juego en el port que tengas abierto (LarpCity, Darner o ReVIctory): FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.
+        Mide un tramo de juego en el port que tengas abierto (LarpCity, VODKA, Darner o ReVIctory): FPS, 1 % y 0,1 % lows y frametimes (con PresentMon, o con el log de larp si tu cuenta aún no tiene permiso para medir fotogramas), RAM, VRAM y temperaturas.
         Para comparar, repite el mismo recorrido a la misma hora del juego en sesión normal y en modo consola; en consola, mejor a partir de la segunda partida.
       </p>
       <div className="inline-form">
@@ -78,7 +78,7 @@ export function BenchSection({ running, consoleMode }: { running: boolean; conso
         </Field>
         <Button kind="primary" onClick={start} disabled={!!status?.running} busy={!!status?.running}>grabar benchmark</Button>
       </div>
-      {!running ? <p className="field__hint">Abre el juego (o Darner, o ReVIctory) y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.</p> : null}
+      {!running ? <p className="field__hint">Abre el juego (con LarpCity, VODKA, Darner o ReVIctory) y ponte en el punto de partida: el benchmark se lanza con el juego en marcha.</p> : null}
       {status?.running ? (
         <p className="field__hint">Midiendo «{status.label}»: {status.elapsed} de {status.total} s. Juega el recorrido sin cambiar ajustes.</p>
       ) : null}

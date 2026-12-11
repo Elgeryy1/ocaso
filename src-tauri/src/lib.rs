@@ -540,6 +540,7 @@ fn bench_start(app: tauri::AppHandle, state: State<AppState>, label: String, sec
         port: match process.as_str() {
             "darner.exe" => "Darner".into(),
             "victory.exe" => "ReVIctory".into(),
+            "vodka.exe" => "VODKA".into(),
             _ => cfg.ports.iter().find(|p| p.id == cfg.active_port).map(|p| p.name.clone()).unwrap_or_else(|| "LarpCity".into()),
         },
         process,

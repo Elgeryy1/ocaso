@@ -301,7 +301,7 @@ fn migrate_from_old(paths: &Paths, new_root: &Path, done: u64, size: u64, progre
     Ok(())
 }
 
-fn extract(zip_path: &Path, target: &Path) -> Res<()> {
+pub(crate) fn extract(zip_path: &Path, target: &Path) -> Res<()> {
     let f = File::open(zip_path).map_err(err("abrir el zip"))?;
     let mut z = zip::ZipArchive::new(f).map_err(err("leer el zip"))?;
     for i in 0..z.len() {

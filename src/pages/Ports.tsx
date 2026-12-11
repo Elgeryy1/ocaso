@@ -7,11 +7,11 @@ import { Button, Notice, PageHead, Skeleton } from "../ui";
 import { LarpSetup } from "./LarpSetup";
 
 // Every program that can run the game, side by side. LarpCity is the one Ocaso drives fully and
-// "jugar" uses the active one; ReVIctory and Darner open with their own menus. The catalogue below
+// "jugar" uses the active one; ReVIctory, Darner and VODKA open with their own menus. The catalogue below
 // reads each project's latest official release live from GitHub. Removing a port only takes it off
 // the list: its folder, saves and shader cache stay where they are.
 
-const KIND_NAME: Record<string, string> = { larpcity: "LarpCity", revictory: "ReVIctory", darner: "Darner" };
+const KIND_NAME: Record<string, string> = { larpcity: "LarpCity", revictory: "ReVIctory", darner: "Darner", vodka: "VODKA" };
 const mb = (b: number) => (b >= 1073741824 ? `${fmt1(b / 1073741824)} GB` : `${Math.round(b / 1048576)} MB`);
 
 export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
@@ -56,7 +56,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   };
 
   const addFolder = async () => {
-    const dir = await open({ directory: true, title: "Carpeta de LarpCity, Darner o ReVIctory" });
+    const dir = await open({ directory: true, title: "Carpeta de LarpCity, Darner, ReVIctory o VODKA" });
     if (typeof dir === "string") await act("add", () => api.portsAdd(dir), "Añadido a tus ports.");
   };
   const install = async (o: PortOffer) => {
@@ -173,7 +173,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             })}
           </div>
         )}
-        {st?.ports.some((p) => !p.managed) ? <p className="muted">Los gráficos, controles, mods, partidas y co-op de Ocaso son para LarpCity. Darner y ReVIctory se ajustan desde su propio menú.</p> : null}
+        {st?.ports.some((p) => !p.managed) ? <p className="muted">Los gráficos, controles, mods, partidas y co-op de Ocaso son para LarpCity. Darner, ReVIctory y VODKA se ajustan desde su propio menú.</p> : null}
       </section>
 
       <section className="stack" aria-labelledby="cat-h">
@@ -216,7 +216,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
 
       <section className="group" aria-labelledby="add-h">
         <div className="group__head"><h2 id="add-h">ya tengo uno</h2></div>
-        <p className="group__line">Si ya tienes LarpCity, Darner o ReVIctory en una carpeta, añádelo sin descargar nada.</p>
+        <p className="group__line">Si ya tienes LarpCity, Darner, ReVIctory o VODKA en una carpeta, añádelo sin descargar nada.</p>
         <div className="row">
           <Button onClick={addFolder} busy={busy === "add"} disabled={running || busy !== null}>elegir carpeta</Button>
           <Button kind="quiet" onClick={detect} busy={busy === "detect"} disabled={busy !== null}>buscar en este PC</Button>
