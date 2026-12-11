@@ -1,4 +1,5 @@
-//! The mod store. Its catalogue lives on GitHub (Elgeryy1/ocaso, tienda/catalogo.json) so mods are
+//! The mod store. Its catalogue lives on GitHub (Elgeryy1/ocaso, tienda/catalogo-2.json; catalogo.json
+//! stays for Ocaso 2.1.9, which does not know add-ons) so mods are
 //! added there without a new Ocaso; the app only shows what the port being played can load.
 //!
 //! Each entry is a mod checked by hand: open source, single-player, its file a release on its own
@@ -19,7 +20,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/tienda/catalogo.json";
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/tienda/catalogo-2.json";
 const MAX_DOWNLOAD: u64 = 256 * 1024 * 1024;
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -47,6 +48,9 @@ pub struct Entry {
     /// cannot be installed together.
     #[serde(default)]
     pub loader: String,
+    /// Store mods it needs installed first (a Kerosene addon needs "kerosene").
+    #[serde(default)]
+    pub requires: Vec<String>,
     pub builds: Vec<Build>,
 }
 
@@ -59,15 +63,21 @@ pub struct Build {
     pub sha256: String,
     #[serde(default)]
     pub size: u64,
-    /// Folder inside the zip whose content becomes the library mod ("" for none).
+    /// Folder inside the zip whose content becomes the library mod ("" for none, "." for the whole zip).
     #[serde(default)]
     pub library: String,
+    /// Only these zip paths (files, or folders ending in "/") go into the library; empty for all.
+    #[serde(default)]
+    pub library_only: Vec<String>,
     /// What goes beside the exe: files, or folders ending in "/", as paths inside the zip.
     #[serde(default)]
     pub beside_exe: Vec<String>,
     /// The part of those paths that is dropped ("bin/" puts bin/x.dll as x.dll).
     #[serde(default)]
     pub beside_base: String,
+    /// A folder beside the exe they go into ("scripts/" for a VISE script).
+    #[serde(default)]
+    pub beside_dir: String,
     /// Settings files beside the exe that are never overwritten once there.
     #[serde(default)]
     pub keep: Vec<String>,
@@ -87,6 +97,9 @@ pub struct Installed {
     pub placed: Vec<String>,
     /// Files that were there before, relative, and where their copy is.
     pub backups: Vec<(String, String)>,
+    /// Store mods it needs (they cannot be removed while it is in).
+    #[serde(default)]
+    pub requires: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -135,7 +148,7 @@ pub fn fetch_catalog() -> Res<Catalog> {
 
 pub fn parse_catalog(text: &str) -> Res<Catalog> {
     let c: Catalog = serde_json::from_str(text).map_err(|e| format!("la tienda tiene un formato que esta versión de Ocaso no entiende ({e}): actualiza Ocaso"))?;
-    if c.version != 1 {
+    if c.version != 2 {
         return Err("la tienda es de una versión más nueva de Ocaso: actualízalo en «ajustes»".into());
     }
     Ok(c)
@@ -159,6 +172,9 @@ fn check_entry(e: &Entry, b: &Build) -> Res<()> {
     }
     if b.library.is_empty() && b.beside_exe.is_empty() {
         return Err(format!("{}: la tienda no dice dónde van sus archivos", e.name));
+    }
+    if e.requires.iter().any(|r| r == &e.id || r.is_empty()) {
+        return Err(format!("{}: dependencias no válidas", e.name));
     }
     if !e.loader.is_empty() && (e.loader.contains(['/', '\\']) || e.loader.contains("..")) {
         return Err(format!("{}: cargador no válido", e.name));
@@ -208,6 +224,11 @@ pub fn trainer_beside_exe(paths: &Paths) -> Option<String> {
 }
 
 fn blocked(paths: &Paths, e: &Entry, mine: &[Installed]) -> String {
+    for r in &e.requires {
+        if !mine.iter().any(|i| &i.id == r) {
+            return format!("necesita {r} instalado: instálalo antes desde esta misma tienda");
+        }
+    }
     if e.loader.is_empty() {
         return String::new();
     }
@@ -306,7 +327,9 @@ pub fn install(paths: &Paths, e: &Entry, progress: impl Fn(u64, u64, &str)) -> R
         return Err(why);
     }
     let old = mine.into_iter().find(|i| i.id == e.id);
-    let stage = std::env::temp_dir().join(format!("ocaso-tienda-{}-{}", e.id, crate::util::stamp()));
+    static RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stage = std::env::temp_dir().join(format!("ocaso-tienda-{}-{}-{}-{n}", e.id, std::process::id(), crate::util::stamp()));
     let _ = fs::remove_dir_all(&stage);
     fs::create_dir_all(&stage).map_err(err("crear una carpeta temporal"))?;
     let result = install_staged(paths, e, &b, old, &stage, &progress);
@@ -318,34 +341,58 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, s
     let archive = stage.join("descarga.zip");
     download(&b.url, &archive, &b.sha256, progress, &format!("descargando {}", e.name))?;
     progress(0, 0, &format!("instalando {}", e.name));
-    let mut z = zip::ZipArchive::new(File::open(&archive).map_err(err("abrir la descarga"))?).map_err(err("leer la descarga"))?;
     // Everything comes out of the zip into the staging folder first: a bad entry stops it here.
     let lib_stage = stage.join("biblioteca");
     let beside_stage = stage.join("junto");
-    let lib_prefix = if b.library.is_empty() { String::new() } else { format!("{}/", b.library.trim_end_matches('/')) };
+    let whole_zip = b.library == "." || b.library == "/";
+    let lib_prefix = if b.library.is_empty() || whole_zip { String::new() } else { format!("{}/", b.library.trim_end_matches('/')) };
     let mut beside: Vec<String> = vec![];
-    for i in 0..z.len() {
-        let mut f = z.by_index(i).map_err(err("leer la descarga"))?;
-        if f.is_dir() {
-            continue;
-        }
-        let name = f.name().replace('\\', "/");
-        let (dest_root, rel) = if !lib_prefix.is_empty() && name.starts_with(&lib_prefix) {
-            (&lib_stage, name[lib_prefix.len()..].to_string())
-        } else if b.beside_exe.iter().any(|it| under(&name, it)) {
-            let rel = name.strip_prefix(&b.beside_base).unwrap_or(&name).to_string();
+    // Where an entry goes: (into the library?, its path there), or None when it is not used.
+    let mut route = |name: &str| -> Res<Option<(bool, PathBuf)>> {
+        let lib_wanted = b.library_only.is_empty() || b.library_only.iter().any(|it| under(name, it));
+        let (lib, rel) = if lib_wanted && !lib_prefix.is_empty() && name.starts_with(&lib_prefix) {
+            (true, name[lib_prefix.len()..].to_string())
+        } else if b.beside_exe.iter().any(|it| under(name, it)) {
+            let rel = format!("{}{}", b.beside_dir, name.strip_prefix(&b.beside_base).unwrap_or(name));
             beside.push(rel.clone());
-            (&beside_stage, rel)
+            (false, rel)
+        } else if whole_zip && lib_wanted {
+            (true, name.to_string())
         } else {
-            continue;
+            return Ok(None);
         };
-        let rel_path = safe_rel(&rel).ok_or_else(|| format!("{}: la descarga trae una ruta no válida ({name}), no la instalo", e.name))?;
-        let out = dest_root.join(rel_path);
+        let p = safe_rel(&rel).ok_or_else(|| format!("{}: la descarga trae una ruta no válida ({name}), no la instalo", e.name))?;
+        Ok(Some((lib, p)))
+    };
+    let write = |lib: bool, rel: &Path, r: &mut dyn Read| -> Res<()> {
+        let out = if lib { lib_stage.join(rel) } else { beside_stage.join(rel) };
         fs::create_dir_all(out.parent().unwrap()).map_err(err("descomprimir"))?;
         let mut w = File::create(&out).map_err(err("descomprimir"))?;
-        std::io::copy(&mut f, &mut w).map_err(err("descomprimir"))?;
+        std::io::copy(r, &mut w).map_err(err("descomprimir"))?;
+        Ok(())
+    };
+    let mut head = [0u8; 2];
+    let is_zip = File::open(&archive).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == b"PK";
+    if is_zip {
+        let mut z = zip::ZipArchive::new(File::open(&archive).map_err(err("abrir la descarga"))?).map_err(err("leer la descarga"))?;
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).map_err(err("leer la descarga"))?;
+            if f.is_dir() {
+                continue;
+            }
+            let name = f.name().replace('\\', "/");
+            if let Some((lib, rel)) = route(&name)? {
+                write(lib, &rel, &mut f)?;
+            }
+        }
+    } else {
+        // A mod published as one file (a .luau script, an .asi): its name is the URL's last part.
+        let name = b.url.rsplit('/').next().unwrap_or_default().to_string();
+        if let Some((lib, rel)) = route(&name)? {
+            write(lib, &rel, &mut File::open(&archive).map_err(err("abrir la descarga"))?)?;
+        }
     }
-    if !lib_prefix.is_empty() && !lib_stage.is_dir() {
+    if (whole_zip || !lib_prefix.is_empty()) && !lib_stage.is_dir() {
         return Err(format!("{}: falta su carpeta {} en la descarga", e.name, b.library));
     }
     if !b.beside_exe.is_empty() && beside.is_empty() {
@@ -378,7 +425,7 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, s
     // 2. Beside the exe. A file that is ours from the old version is replaced; anything else is
     //    backed up first; settings files in `keep` stay as they are.
     let dir = exe_dir(paths);
-    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default() };
+    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone() };
     let backup_root = paths.backups().join(format!("tienda-{}-{}", e.id, crate::util::stamp()));
     let prior = inst.backups.len();
     let placing = (|| -> Res<()> {
@@ -486,7 +533,11 @@ fn remove_empty_parents(dir: &Path, rels: &[String]) {
 /// replaced comes back, and its library mod is removed.
 pub fn remove(paths: &Paths, id: &str) -> Res<String> {
     crate::util::ensure_no_port_running("quitar un mod")?;
-    let i = installed(paths).into_iter().find(|i| i.id == id).ok_or("ese mod no está instalado desde la tienda")?;
+    let all = installed(paths);
+    if let Some(d) = all.iter().find(|o| o.requires.iter().any(|r| r == id)) {
+        return Err(format!("{} lo necesita: quita antes {}", d.name, d.name));
+    }
+    let i = all.into_iter().find(|i| i.id == id).ok_or("ese mod no está instalado desde la tienda")?;
     undo_beside(&exe_dir(paths), &i);
     if !i.library_id.is_empty() {
         crate::mods::remove(paths, &i.library_id)?;
@@ -500,7 +551,7 @@ mod tests {
     use super::*;
 
     fn catalog_file() -> Catalog {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("tienda").join("catalogo.json");
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("tienda").join("catalogo-2.json");
         parse_catalog(&fs::read_to_string(p).unwrap()).unwrap()
     }
 
@@ -610,6 +661,52 @@ mod tests {
         assert!(!bin.join("xinput1_4.dll").exists() && !bin.join("plugins").exists());
         assert_eq!(fs::read(bin.join("licenses").join("VISE.txt")).unwrap(), b"de antes");
         assert!(bin.join("vise.ini").is_file() && bin.join("larp.exe").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The add-ons for real: each needs its framework first, single files land in VISE's
+    /// scripts\, only the files a mod needs go in, and a framework cannot go while an add-on uses it.
+    #[test]
+    #[ignore = "downloads about 10 MB of mods from GitHub"]
+    fn real_addons_in_a_test_larpcity() {
+        let c = catalog_file();
+        let get = |id: &str| c.mods.iter().find(|e| e.id == id).unwrap().clone();
+        let (root, paths) = fake_larp("addons");
+        let bin = root.join("bin");
+        assert!(install(&paths, &get("lightbar"), |_, _, _| ()).unwrap_err().contains("necesita vise"));
+        install(&paths, &get("vise"), |_, _, _| ()).unwrap();
+        install(&paths, &get("lightbar"), |_, _, _| ()).unwrap();
+        assert!(bin.join("scripts").join("lightbar.luau").is_file());
+        install(&paths, &get("modmee"), |_, _, _| ()).unwrap();
+        assert!(bin.join("plugins").join("modmee.asi").is_file() && bin.join("plugins").join("modmee_core").join("modmee_core.dll").is_file());
+        assert!(!bin.join("source").exists() && !bin.join("assets").exists());
+        install(&paths, &get("quicksilver"), |_, _, _| ()).unwrap();
+        install(&paths, &get("flying-cars"), |_, _, _| ()).unwrap();
+        install(&paths, &get("simplecamera-vise"), |_, _, _| ()).unwrap();
+        assert!(bin.join("plugins").join("SimpleCamera.asi").is_file() && bin.join("plugins").join("FlyingCars.asi").is_file() && bin.join("quicksilver.ini").is_file());
+        assert!(remove(&paths, "vise").unwrap_err().contains("lo necesita"));
+        for id in ["lightbar", "modmee", "quicksilver", "flying-cars", "simplecamera-vise", "vise"] {
+            remove(&paths, id).unwrap();
+        }
+        assert!(!bin.join("plugins").exists() && !bin.join("scripts").exists() && !bin.join("xinput1_4.dll").exists());
+        // The Kerosene side and a mod on its own: only the files each needs go into the library.
+        install(&paths, &get("vi-vignette"), |_, _, _| ()).unwrap();
+        install(&paths, &get("kerosene"), |_, _, _| ()).unwrap();
+        for id in ["spotify-radio", "imz-map-editor", "simplecamera-kerosene"] {
+            install(&paths, &get(id), |_, _, _| ()).unwrap();
+        }
+        let files = |id: &str| {
+            let i = installed(&paths).into_iter().find(|i| i.id == id).unwrap();
+            let mut v = vec![];
+            crate::mods::library_dir(&paths, &i.library_id).read_dir().unwrap().flatten().for_each(|e| v.push(e.file_name().to_string_lossy().into_owned()));
+            v.sort();
+            v
+        };
+        assert_eq!(files("spotify-radio"), ["SpotifyRadio.asi", "mod.json"]);
+        assert_eq!(files("vi-vignette"), ["mod.json", "vi_vignette.dll"]);
+        assert_eq!(files("imz-map-editor"), ["IMZMapEditor", "IMZMapEditor.asi", "mod.json"]);
+        assert_eq!(files("simplecamera-kerosene"), ["SimpleCamera.asi", "mod.json"]);
+        assert!(remove(&paths, "kerosene").is_err());
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -139,6 +139,14 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   list_slots: (a) => (a.profile === "main" ? slots : []),
   list_backups: () => [],
   mods_state: () => ({ library: [], other_locations: [], mods_folder: "" }),
+  ocaso_check: () => null,
+  ocaso_set_channel: () => null,
+  ocaso_versions: () => ({ current: "2.1.10", channel: "estable", releases: [
+    { version: "2.1.11", beta: true, date: "12/12/2026", notes: "" },
+    { version: "2.1.10", beta: false, date: "11/12/2026", notes: "" },
+    { version: "2.1.9", beta: false, date: "11/12/2026", notes: "" },
+    { version: "2.1.8", beta: false, date: "11/12/2026", notes: "" },
+  ] }),
   shop: () => ({
     port_name: "LarpCity", port_kind: "larpcity", error: "", orphans: [],
     offers: [

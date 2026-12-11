@@ -46,6 +46,7 @@ export interface LauncherConfig {
   ports: Port[];
   active_port: string;
   mode: "facil" | "experto";
+  channel?: "estable" | "beta";
   onboarded: boolean;
   laptop_mode: boolean;
 }
@@ -68,6 +69,8 @@ export interface TransferState { places: SavePlace[]; backups: { place: string; 
 export interface PortsState { ports: PortView[]; kinds: PortKind[]; active: string; installed?: string; carried?: string[] }
 export interface GameCheck { dir: string; ok: boolean; problems: string[]; notes: string[] }
 export interface HeapState { nvidia: boolean; vram_mb: number; current_mb: number | null; recommended_mb: number; ok: boolean }
+export interface OcasoRelease { version: string; beta: boolean; date: string; notes: string }
+export interface OcasoVersions { current: string; channel: "estable" | "beta"; releases: OcasoRelease[] }
 export interface ShopBuild { ports: string[]; version: string; url: string; sha256: string; size: number }
 export interface ShopOffer { id: string; name: string; author: string; page: string; license: string; about: string; how: string; trainer: boolean; loader: string; build: ShopBuild; installed: string; blocked: string }
 export interface ShopInstalled { id: string; name: string; version: string; trainer: boolean }
@@ -191,6 +194,10 @@ export const api = {
   modsRemove: (id: string) => invoke<void>("mods_remove", { id }),
   modsToggle: (id: string, profile: ProfileKey, on: boolean) => invoke<void>("mods_toggle", { id, profile, on }),
   shop: () => invoke<ShopState>("shop"),
+  ocasoVersions: () => invoke<OcasoVersions>("ocaso_versions"),
+  ocasoCheck: () => invoke<OcasoRelease | null>("ocaso_check"),
+  ocasoSetChannel: (channel: "estable" | "beta") => invoke<void>("ocaso_set_channel", { channel }),
+  ocasoInstall: (version: string) => invoke<void>("ocaso_install", { version }),
   shopInstall: (id: string) => invoke<string>("shop_install", { id }),
   shopRemove: (id: string) => invoke<string>("shop_remove", { id }),
   hardware: () => invoke<Hardware>("hardware"),

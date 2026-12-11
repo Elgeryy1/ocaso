@@ -73,6 +73,8 @@ pub struct LauncherConfig {
     pub laptop_saved: std::collections::HashMap<String, std::collections::HashMap<String, String>>,
     /// Discord: show what you play, and let friends join your co-op game from there.
     pub discord: crate::discord::DiscordConfig,
+    /// Ocaso's own updates: "estable" (releases) or "beta" (pre-releases too, see selfup.rs).
+    pub channel: String,
 }
 
 impl Default for LauncherConfig {
@@ -95,6 +97,7 @@ impl Default for LauncherConfig {
             laptop_mode: true,
             laptop_saved: Default::default(),
             discord: Default::default(),
+            channel: "estable".into(),
         }
     }
 }
@@ -115,6 +118,9 @@ pub fn load_config(app_dir: &Path) -> LauncherConfig {
     }
     if cfg.console != "x" && cfg.console != "s" {
         cfg.console = "s".into();
+    }
+    if cfg.channel != "estable" && cfg.channel != "beta" {
+        cfg.channel = "estable".into();
     }
     if cfg.mode != "facil" && cfg.mode != "experto" {
         cfg.mode = "facil".into();

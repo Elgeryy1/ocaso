@@ -1,39 +1,42 @@
 import { useCallback, useEffect, useState } from "react";
-import { check, Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
-import { errText } from "./api";
+import { listen } from "@tauri-apps/api/event";
+import { api, errText, OcasoRelease } from "./api";
 import { Button } from "./ui";
 
-// Ocaso updates itself from its GitHub releases (latest.json, signed). The check is quiet: no
-// network, no release or a plain browser preview just means "no update".
+// Ocaso updates itself from its GitHub releases, on the channel the player chose (estable or
+// beta), and can install any published version (selfup.rs). Each installer is signed: one that is
+// not the original is refused. The check is quiet: no network or a plain browser preview just
+// means "no update".
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export interface SelfUpdate {
   version: string;
-  update: Update | null;
+  update: OcasoRelease | null;
   checking: boolean;
   error: string | null;
   progress: { done: number; total: number } | null;
-  installing: boolean;
+  /** The version being installed, "" when none. */
+  installing: string;
   checkNow: () => Promise<void>;
   install: () => Promise<void>;
+  installVersion: (v: string) => Promise<void>;
 }
 
 export function useSelfUpdate(auto: boolean): SelfUpdate {
   const [version, setVersion] = useState("");
-  const [update, setUpdate] = useState<Update | null>(null);
+  const [update, setUpdate] = useState<OcasoRelease | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [installing, setInstalling] = useState(false);
+  const [installing, setInstalling] = useState("");
 
   const checkNow = useCallback(async () => {
     if (!inTauri) return;
     setChecking(true);
     setError(null);
     try {
-      setUpdate(await check());
+      setUpdate(await api.ocasoCheck());
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -42,33 +45,38 @@ export function useSelfUpdate(auto: boolean): SelfUpdate {
   }, []);
 
   useEffect(() => {
-    if (!inTauri) { setVersion("2.0.0"); return; }
+    if (!inTauri) { setVersion("2.1.10"); return; }
     getVersion().then(setVersion).catch(() => undefined);
     if (auto) {
-      const t = window.setTimeout(() => { check().then(setUpdate).catch(() => undefined); }, 4000);
+      const t = window.setTimeout(() => { api.ocasoCheck().then(setUpdate).catch(() => undefined); }, 4000);
       return () => window.clearTimeout(t);
     }
   }, [auto]);
 
-  const install = useCallback(async () => {
-    if (!update) return;
-    setInstalling(true);
+  useEffect(() => {
+    if (!installing) return;
+    const un = listen<[number, number]>("ocaso-progress", (e) => setProgress({ done: e.payload[0], total: e.payload[1] })).catch(() => () => undefined);
+    return () => { un.then((f) => f()); };
+  }, [installing]);
+
+  const installVersion = useCallback(async (v: string) => {
+    setInstalling(v);
     setError(null);
-    let done = 0;
-    let total = 0;
+    setProgress(null);
     try {
-      await update.downloadAndInstall((ev) => {
-        if (ev.event === "Started") { total = ev.data.contentLength ?? 0; setProgress({ done: 0, total }); }
-        if (ev.event === "Progress") { done += ev.data.chunkLength; setProgress({ done, total }); }
-      });
-      await relaunch();
+      // On success Ocaso closes and the chosen version opens: this never returns.
+      await api.ocasoInstall(v);
     } catch (e) {
       setError(errText(e));
-      setInstalling(false);
+      setInstalling("");
     }
-  }, [update]);
+  }, []);
 
-  return { version, update, checking, error, progress, installing, checkNow, install };
+  const install = useCallback(async () => {
+    if (update) await installVersion(update.version);
+  }, [update, installVersion]);
+
+  return { version, update, checking, error, progress, installing, checkNow, install, installVersion };
 }
 
 /** The strip at the top of every page when a new Ocaso is out. */
@@ -79,12 +87,12 @@ export function UpdateBanner({ su, running }: { su: SelfUpdate; running: boolean
   return (
     <div className="banner" role="status">
       <p>
-        <strong>Hay una versión nueva de Ocaso: {su.update.version}.</strong>{" "}
+        <strong>Hay una versión nueva de Ocaso: {su.update.version}{su.update.beta ? " (beta)" : ""}.</strong>{" "}
         {su.installing ? `Descargando${pct !== null ? ` (${pct} %)` : ""}… se reiniciará sola.` : running ? "Se instala cuando cierres el juego." : "Tarda unos segundos y se vuelve a abrir sola."}
         {su.error ? ` No se pudo instalar: ${su.error}` : ""}
       </p>
       <div className="row">
-        <Button kind="primary" onClick={su.install} busy={su.installing} disabled={running}>actualizar ahora</Button>
+        <Button kind="primary" onClick={su.install} busy={!!su.installing} disabled={running}>actualizar ahora</Button>
         {!su.installing ? <Button kind="quiet" onClick={() => setHidden(true)}>luego</Button> : null}
       </div>
     </div>

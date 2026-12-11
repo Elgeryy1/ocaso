@@ -488,3 +488,7 @@ html.pad-active, html.pad-active * { cursor: none; }
   *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .tile:focus-visible, .tile:active:not(:disabled), button.card:hover, a.card:hover { transform: none; }
 }
+
+/* Ocaso's versions in ajustes: one line each. */
+.versions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-xs, 0.5rem); }
+.versions > li { align-items: center; }

@@ -1,6 +1,6 @@
 # Tienda de mods de Ocaso
 
-Ocaso lee `catalogo.json` de aquí en cada visita a «tienda» y solo enseña los mods del port que estás usando (LarpCity o VODKA). Añadir o actualizar un mod es cambiar este archivo: no hace falta una versión nueva de Ocaso.
+Ocaso (2.1.10 y posteriores) lee `catalogo-2.json` de aquí (`catalogo.json` se queda para la 2.1.9) en cada visita a «tienda» y solo enseña los mods del port que estás usando (LarpCity o VODKA). Añadir o actualizar un mod es cambiar este archivo: no hace falta una versión nueva de Ocaso.
 
 Lo que debe cumplir cada mod (Ocaso rechaza lo que no lo cumpla):
 
@@ -10,3 +10,6 @@ Lo que debe cumplir cada mod (Ocaso rechaza lo que no lo cumpla):
 - `trainer: true` si tiene trucos (vida infinita, dinero…): se carga en historia y sandbox, nunca en co-op.
 - `loader`: el archivo por el que se carga (por ejemplo `xinput1_4.dll`). Dos mods con el mismo no se instalan a la vez.
 - `keep`: archivos de ajustes del jugador que nunca se sobrescriben.
+
+- `requires`: otros mods de la tienda que necesita (un addon de Kerosene necesita `kerosene`). Mientras esté instalado, no se pueden quitar.
+- `library_only`, `beside_dir`: qué archivos del zip se usan y en qué subcarpeta junto al exe van (`scripts/` para un script de VISE). Un mod publicado como un solo archivo (`.luau`, `.asi`) también vale.

@@ -14,6 +14,7 @@ mod vodka;
 mod transfer;
 mod saves;
 mod setup;
+mod selfup;
 mod system;
 mod tienda;
 mod update;
@@ -905,6 +906,72 @@ async fn update_install(app: tauri::AppHandle, state: State<'_, AppState>) -> Re
     Ok(new)
 }
 
+// ---------- Ocaso's own versions (selfup.rs) ----------
+
+#[derive(Serialize)]
+struct OcasoVersions {
+    current: String,
+    channel: String,
+    releases: Vec<selfup::Release>,
+}
+
+#[tauri::command]
+async fn ocaso_versions(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<OcasoVersions> {
+    let channel = state.cfg.lock().unwrap().channel.clone();
+    let current = app.package_info().version.to_string();
+    let releases = blocking(selfup::releases).await?;
+    Ok(OcasoVersions { current, channel, releases })
+}
+
+/// The update to offer for the chosen channel, if any (newer than what runs).
+#[tauri::command]
+async fn ocaso_check(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<Option<selfup::Release>> {
+    let channel = state.cfg.lock().unwrap().channel.clone();
+    let current = app.package_info().version.to_string();
+    let list = blocking(selfup::releases).await?;
+    Ok(selfup::offer(&list, &channel, &current).cloned())
+}
+
+#[tauri::command]
+fn ocaso_set_channel(state: State<AppState>, channel: String) -> Res<()> {
+    if channel != "estable" && channel != "beta" {
+        return Err("el canal es «estable» o «beta»".into());
+    }
+    let mut cfg = state.cfg.lock().unwrap();
+    cfg.channel = channel;
+    util::save_config(&state.app_dir, &cfg)
+}
+
+/// Installs exactly that version of Ocaso (newer or older), checked with Ocaso's key, and restarts.
+#[tauri::command]
+async fn ocaso_install(app: tauri::AppHandle, version: String) -> Res<()> {
+    use tauri_plugin_updater::UpdaterExt;
+    util::ensure_no_port_running("cambiar de versión de Ocaso")?;
+    let url: tauri::Url = selfup::manifest_url(&version)?.parse().map_err(util::err("leer la dirección"))?;
+    let wanted = version.clone();
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .version_comparator(move |current, remote| remote.version.to_string() == wanted && remote.version != current)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| format!("no se pudo leer la versión {version}: {e}"))?.ok_or_else(|| format!("ya tienes la {version}"))?;
+    let app2 = app.clone();
+    let mut done = 0u64;
+    update
+        .download_and_install(
+            move |chunk, total| {
+                done += chunk as u64;
+                let _ = app2.emit("ocaso-progress", (done, total.unwrap_or(0)));
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("no se pudo instalar la {version}: {e}"))?;
+    app.restart();
+}
+
 // ---------- ports ----------
 
 #[derive(Serialize)]
@@ -1576,7 +1643,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             overview, set_config, launch_plan, play, cache_status, sessions, get_settings, set_settings, get_options, set_options,
             get_controls, set_controls, list_slots, list_backups, backup_now, restore_backup, delete_backup, inspect_import, import_saves,
-            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, hardware, heavy_processes, end_process,
+            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
             ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, inapp_site,

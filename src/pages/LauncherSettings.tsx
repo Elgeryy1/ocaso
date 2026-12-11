@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { open } from "@tauri-apps/plugin-dialog";
-import { api, DiscordConfig, DiscordState, errText, Overview, PowerStatus } from "../api";
+import { ask, open } from "@tauri-apps/plugin-dialog";
+import { api, DiscordConfig, DiscordState, errText, OcasoRelease, Overview, PowerStatus } from "../api";
 import { Button, Field, Notice, PageHead, Readout, Segmented, Select, Toggle } from "../ui";
 import { ConsoleSetupSection } from "./ConsoleSetup";
 import { SelfUpdate } from "../selfupdate";
@@ -20,6 +20,35 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
 
   async function set(patch: Parameters<typeof api.setConfig>[0]) {
     try { await api.setConfig(patch); refresh(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+  }
+
+  const [versions, setVersions] = useState<OcasoRelease[] | null>(null);
+  const [versionsBusy, setVersionsBusy] = useState(false);
+
+  async function loadVersions() {
+    setVersionsBusy(true);
+    try { setVersions((await api.ocasoVersions()).releases); }
+    catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+    finally { setVersionsBusy(false); }
+  }
+
+  async function setChannel(ch: "estable" | "beta") {
+    try {
+      await api.ocasoSetChannel(ch);
+      refresh();
+      await su.checkNow();
+    } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
+  }
+
+  async function pickVersion(v: string) {
+    const older = v.localeCompare(su.version, undefined, { numeric: true }) < 0;
+    const ok = await ask(
+      older
+        ? `Vas a volver a la ${v}. Tus partidas, ports y ajustes se quedan, pero lo que llegó después (por ejemplo, partes de la tienda) no estará en esa versión. Puedes volver a la nueva desde aquí.`
+        : `Se instala la ${v}. Ocaso se cerrará unos segundos y se abrirá con esa versión.`,
+      { title: "Cambiar de versión", kind: older ? "warning" : "info", okLabel: "instalar", cancelLabel: "cancelar" },
+    );
+    if (ok) await su.installVersion(v);
   }
 
   async function shortcut() {
@@ -46,12 +75,34 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
       <section className="group" aria-labelledby="ls-ocaso">
         <h2 id="ls-ocaso">Ocaso {su.version}</h2>
         <p className="group__line">Ocaso busca versiones nuevas en su página de GitHub al abrirse y te avisa arriba. Las descarga firmadas: si el archivo no es el original, no se instala.</p>
+        <Segmented name="canal" labelledBy="ls-ocaso" value={cfg.channel ?? "estable"} onChange={(v) => setChannel(v as "estable" | "beta")}
+          options={[{ value: "estable", label: "estable" }, { value: "beta", label: "beta" }]} />
+        <p className="muted">{(cfg.channel ?? "estable") === "beta" ? "Beta: recibes las novedades antes, para probarlas. Pueden fallar; puedes volver a una estable aquí abajo cuando quieras." : "Estable: solo versiones ya probadas."}</p>
         <div className="row">
           <Button onClick={su.checkNow} busy={su.checking}>buscar actualización</Button>
-          {su.update ? <Button kind="primary" onClick={su.install} busy={su.installing} disabled={!!ov.running_pid}>instalar {su.update.version}</Button> : null}
+          {su.update ? <Button kind="primary" onClick={su.install} busy={su.installing === su.update.version} disabled={!!ov.running_pid || !!su.installing}>instalar {su.update.version}{su.update.beta ? " (beta)" : ""}</Button> : null}
+          <Button kind="quiet" onClick={loadVersions} busy={versionsBusy}>{versions ? "volver a mirar las versiones" : "ver todas las versiones"}</Button>
         </div>
-        {!su.checking && !su.update && su.version && !su.error ? <p className="muted">Tienes la última versión que conozco.</p> : null}
-        {su.error ? <Notice tone="warn">No se pudo comprobar: {su.error}</Notice> : null}
+        {!su.checking && !su.update && su.version && !su.error ? <p className="muted">Tienes la última versión de tu canal.</p> : null}
+        {su.error ? <Notice tone="warn">{su.error}</Notice> : null}
+        {su.installing ? <p className="muted" role="status">Instalando la {su.installing}{su.progress?.total ? ` (${Math.round((su.progress.done / su.progress.total) * 100)} %)` : ""}… Ocaso se cerrará y se abrirá con esa versión.</p> : null}
+        {versions ? (
+          <ul className="versions" aria-label="Versiones de Ocaso">
+            {versions.map((r) => {
+              const here = r.version === su.version;
+              return (
+                <li key={r.version} className="row">
+                  <strong>{r.version}</strong>
+                  {r.beta ? <span className="pill">beta</span> : <span className="pill pill--ok">estable</span>}
+                  <span className="muted">{r.date}</span>
+                  {here ? <span className="pill">la que tienes</span> : (
+                    <Button kind="quiet" onClick={() => pickVersion(r.version)} busy={su.installing === r.version} disabled={!!ov.running_pid || !!su.installing}>instalar esta</Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </section>
 
       <section className="group" aria-labelledby="ls-root">
