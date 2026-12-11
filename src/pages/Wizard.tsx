@@ -70,14 +70,15 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   const [found, setFound] = useState<string[] | null>(null);
   const [choice, setChoice] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [latest, setLatest] = useState<UpdateInfo | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; stage: string } | null>(null);
 
   useEffect(() => {
     api.portsList().then((p) => { setPorts(p); if (p.active) setChoice(`port:${p.active}`); }).catch(() => setPorts({ ports: [], kinds: [], active: "" }));
-    setBusy("detect");
-    api.portsDetect().then((all) => { const f = all.filter((x) => x.kind === "larpcity").map((x) => x.path); setFound(f); setChoice((c) => c || (f[0] ? `path:${f[0]}` : "download")); }).catch(() => setFound([])).finally(() => setBusy(null));
+    // The search only adds options: it never holds up «siguiente».
+    api.portsDetect().then((all) => { const f = all.filter((x) => x.kind === "larpcity").map((x) => x.path); setFound(f); setChoice((c) => c || (f[0] ? `path:${f[0]}` : "download")); }).catch(() => setFound([])).finally(() => setDetecting(false));
     api.portsLatest().then(setLatest).catch(() => setLatest(null));
     const un = listen<[number, number, string]>("port-progress", (e) => setProgress({ done: e.payload[0], total: e.payload[1], stage: e.payload[2] })).catch(() => () => undefined);
     return () => { un.then((f) => f()); };
@@ -148,7 +149,7 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
           <span><span className="option__title">Ya lo tengo en otra carpeta</span><span className="option__line">Te dejo elegirla.</span></span>
         </label>
       </fieldset>
-      {busy === "detect" ? <p className="muted">Buscando LarpCity en tu PC…</p> : null}
+      {detecting ? <p className="muted">Buscando más LarpCity en tu PC…</p> : null}
       {busy === "install" ? (
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Instalando LarpCity">
           <div className="progress__bar" style={{ transform: `scaleX(${pct / 100})` }} />

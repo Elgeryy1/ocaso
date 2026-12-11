@@ -2,6 +2,7 @@ mod bench;
 mod cache_share;
 mod console;
 mod coop;
+mod crash;
 mod discord;
 mod ini;
 mod launch;
@@ -57,7 +58,13 @@ struct SessionStart {
     started: String,
     started_ts: i64,
     mods: Vec<String>,
+    /// Safe mode: this game runs with no mods at all.
+    #[serde(default)]
+    safe: bool,
 }
+
+/// The game Ocaso itself closed (a button the player pressed): its exit is not a crash.
+static CLOSED_BY_OCASO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 #[derive(Clone, Serialize, Deserialize)]
 struct SessionRecord {
@@ -74,6 +81,14 @@ struct SessionRecord {
     /// Highest GPU temperature seen while playing (NVIDIA only).
     #[serde(default)]
     gpu_temp_max: Option<f64>,
+    #[serde(default)]
+    safe: bool,
+    /// Why it closed, when it was not the player (crash.rs).
+    #[serde(default)]
+    crash: Option<crash::Crash>,
+    /// After a safe-mode game: what it says about the mods.
+    #[serde(default)]
+    verdict: Option<String>,
 }
 
 fn paths(state: &State<AppState>) -> Res<Paths> {
@@ -267,9 +282,19 @@ async fn cache_status(state: State<'_, AppState>) -> Res<CacheStatus> {
 }
 
 #[tauri::command]
-async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String, new_cache: Option<bool>) -> Res<LaunchResult> {
+async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String, new_cache: Option<bool>, safe: Option<bool>) -> Res<LaunchResult> {
     let p = paths(&state)?;
     let prof = Profile::parse(&profile)?;
+    let safe = safe.unwrap_or(false);
+    if safe && prof == Profile::Coop {
+        return Err("el modo seguro es para jugar solo: el co-op necesita su mod".into());
+    }
+    {
+        // what an earlier safe-mode game set aside goes back first
+        util::ensure_no_port_running("jugar")?;
+        let p2 = paths(&state)?;
+        blocking(move || crash::restore(&p2)).await?;
+    }
     let cfg = state.cfg.lock().unwrap().clone();
     if prof == Profile::Sandbox && !p.title_dir(Profile::Sandbox).is_dir() {
         return Err("prepara primero el perfil sandbox".into());
@@ -321,7 +346,17 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
                     Err(e) => return Err(e),
                 }
             }
-            let mut m = mods::sync(&p2, prof)?;
+            let mut m = if safe { mods::sync_none(&p2)? } else { mods::sync(&p2, prof)? };
+            if safe {
+                crash::set_aside(&p2)?;
+            } else {
+                // the store's files beside the exe load too: they count as mods in
+                for i in tienda::installed(&p2).into_iter().filter(|i| !i.placed.is_empty()) {
+                    if !m.contains(&i.name) {
+                        m.push(i.name);
+                    }
+                }
+            }
             if prof == Profile::Coop {
                 let placed = coop::place(&p2, &res_dir, &co)?;
                 mods::record_placed(&p2, &placed)?;
@@ -349,6 +384,7 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
         started: now.format("%d/%m/%Y %H:%M").to_string(),
         started_ts: now.timestamp(),
         mods: loaded.clone(),
+        safe,
     };
     *state.session.lock().unwrap() = Some(start.clone());
     let _ = app.emit("game-started", &start);
@@ -390,10 +426,19 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
     std::thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
         alive.store(false, std::sync::atomic::Ordering::Relaxed);
+        let closed_by_ocaso = CLOSED_BY_OCASO.swap(0, std::sync::atomic::Ordering::SeqCst) == pid;
         std::thread::sleep(std::time::Duration::from_millis(200));
         if let Ok(p) = Paths::new(&root) {
             launch::finish_logs(&p);
+            if start.safe {
+                let _ = crash::restore(&p);
+            }
             let rep = perf::report(&p);
+            let seconds = chrono::Local::now().timestamp() - start.started_ts;
+            let gpu_temp_max = *gpu_max.lock().unwrap();
+            let crashed = crash::explain(&crash::Ended { code, seconds, report: &rep, mods: &start.mods, safe: start.safe, closed_by_ocaso, vodka: p.vodka, gpu_temp_max });
+            let before = read_sessions(&app2.state::<AppState>().app_dir).into_iter().last();
+            let verdict = if start.safe { crash::verdict(crashed.is_none(), before.as_ref().and_then(|b| b.crash.as_ref())) } else { None };
             let rec = SessionRecord {
                 profile: start.profile.clone(),
                 console: start.console.clone(),
@@ -405,7 +450,10 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
                 peak_vram: rep.summary.peak_vram,
                 warnings: rep.warnings.len(),
                 errors: rep.errors.len(),
-                gpu_temp_max: *gpu_max.lock().unwrap(),
+                gpu_temp_max,
+                safe: start.safe,
+                crash: crashed,
+                verdict,
             };
             let st = app2.state::<AppState>();
             append_session(&st.app_dir, &rec);
@@ -810,6 +858,9 @@ async fn heavy_processes() -> Res<Vec<system::HeavyProcess>> {
 
 #[tauri::command]
 fn end_process(pid: u32) -> Res<()> {
+    if util::larp_running() == Some(pid) {
+        CLOSED_BY_OCASO.store(pid, std::sync::atomic::Ordering::SeqCst);
+    }
     system::end_process(pid)
 }
 
@@ -1657,6 +1708,12 @@ pub fn run() {
                 }
             }
             let _ = util::save_config(&app_dir, &cfg);
+            // Ocaso closed during a safe-mode game: its mods go back where they were.
+            for port in &cfg.ports {
+                if let Ok(p) = Paths::new(&port.root) {
+                    let _ = crash::restore(&p);
+                }
+            }
             let local_dir = app.path().app_local_data_dir().unwrap_or_else(|_| PathBuf::from("."));
             let handle = app.handle().clone();
             let discord = discord::Discord::start(cfg.discord.clone(), move |secret| {

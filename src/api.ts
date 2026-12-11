@@ -79,10 +79,13 @@ export interface ShopState { port_name: string; port_kind: string; offers: ShopO
 export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; parts_missing?: string[]; vodka?: boolean; ready: boolean }
 export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
-export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[] }
+export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[]; safe?: boolean }
+/// Why the game closed on its own (crash.rs). fixes: safe | graphics | heavy | ports | diagnose | help | mods
+export interface Crash { title: string; cause: string; fixes: string[]; evidence: string[]; mods: string[] }
 export interface SessionRecord {
   profile: ProfileKey; console: string; started: string; minutes: number; exit_code: number | null;
   avg_fps: number; low_fps: number; peak_vram: number | null; warnings: number; errors: number; gpu_temp_max?: number | null;
+  safe?: boolean; crash?: Crash | null; verdict?: string | null;
 }
 
 export interface Overview {
@@ -141,7 +144,8 @@ export const api = {
   setConfig: (patch: Partial<LauncherConfig>) => invoke<LauncherConfig>("set_config", { patch }),
   launchPlan: (profile: ProfileKey) => invoke<LaunchPlan>("launch_plan", { profile }),
   // Every launch asks first whether this LarpCity has its shader cache (cacheAsk.tsx).
-  play: async (profile: ProfileKey) => {
+  /// safe: one game with no mods at all (nothing is uninstalled).
+  play: async (profile: ProfileKey, safe = false) => {
     const c = await invoke<CacheStatus>("cache_status");
     let newCache = false;
     if (!c.has_cache) {
@@ -150,7 +154,7 @@ export const api = {
       if (a === "other" && c.other) await invoke("ports_activate", { id: c.other.id });
       else newCache = true;
     }
-    return invoke<{ pid: number; backup: string | null; mods: string[]; power: string | null }>("play", { profile, newCache });
+    return invoke<{ pid: number; backup: string | null; mods: string[]; power: string | null }>("play", { profile, newCache, safe });
   },
   powerStatus: () => invoke<PowerStatus>("power_status"),
   discordState: () => invoke<DiscordState>("discord_state"),

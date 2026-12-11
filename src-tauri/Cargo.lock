@@ -2754,7 +2754,7 @@ dependencies = [
 
 [[package]]
 name = "ocaso"
-version = "2.1.11"
+version = "2.1.12"
 dependencies = [
  "aes",
  "base64 0.22.1",

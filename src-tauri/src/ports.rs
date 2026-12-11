@@ -393,11 +393,26 @@ fn search_roots() -> Vec<PathBuf> {
     }
     for letter in b'C'..=b'Z' {
         let d = PathBuf::from(format!("{}:\\", letter as char));
-        if d.is_dir() {
+        // Only this PC's own disks: a network drive whose server is off (a NAS) makes Windows wait
+        // a long time on every look, and the search would never end.
+        if local_disk(&d) && d.is_dir() {
             v.push(d);
         }
     }
     v
+}
+
+#[cfg(windows)]
+fn local_disk(d: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let w: Vec<u16> = d.as_os_str().encode_wide().chain(Some(0)).collect();
+    // DRIVE_FIXED: a disk inside the PC (or a USB disk Windows treats as one)
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(w.as_ptr()) == 3 }
+}
+
+#[cfg(not(windows))]
+fn local_disk(_: &Path) -> bool {
+    true
 }
 
 const SKIP: &[&str] = &["windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information", "appdata", "node_modules", ".git", "cache"];
@@ -913,5 +928,15 @@ mod tests {
         assert_eq!(cfg.ports.len(), 1);
         assert_eq!(cfg.active_port, cfg.ports[0].id);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    #[ignore = "walks this PC's disks"]
+    fn real_search_skips_network_drives() {
+        let t = std::time::Instant::now();
+        let roots = search_roots();
+        let found = detect(&LauncherConfig::default());
+        println!("roots {:?}, found {}, {:?}", roots.iter().filter(|r| r.as_os_str().len() == 3).collect::<Vec<_>>(), found.len(), t.elapsed());
+        assert!(t.elapsed().as_secs() < 30);
     }
 }

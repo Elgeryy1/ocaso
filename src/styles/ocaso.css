@@ -492,3 +492,11 @@ html.pad-active, html.pad-active * { cursor: none; }
 /* Ocaso's versions in ajustes: one line each. */
 .versions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-xs, 0.5rem); }
 .versions > li { align-items: center; }
+
+/* After a game that closed on its own (CrashCard.tsx) */
+.crash { box-shadow: inset 3px 0 0 var(--error); }
+.crash--ok { box-shadow: inset 3px 0 0 var(--sun); }
+.crash__log summary { cursor: pointer; color: var(--ink-2); font-size: var(--t-sm); }
+.crash__log summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.crash__log ul { margin: var(--s-xs, 0.5rem) 0 0; padding-left: 1.2em; overflow-wrap: anywhere; }
+

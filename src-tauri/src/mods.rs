@@ -349,6 +349,15 @@ fn keep_runtime_files(paths: &Paths, folder: &Path, placed: &[String]) -> Res<Ve
 
 /// Puts exactly the profile's enabled mods into <Larp>\mods. Called before each launch.
 pub fn sync(paths: &Paths, profile: Profile) -> Res<Vec<String>> {
+    place(paths, Some(profile))
+}
+
+/// Safe mode: <Larp>\mods left empty for one game. What is enabled does not change.
+pub fn sync_none(paths: &Paths) -> Res<Vec<String>> {
+    place(paths, None)
+}
+
+fn place(paths: &Paths, profile: Option<Profile>) -> Res<Vec<String>> {
     crate::util::ensure_not_running("cambiar los mods")?;
     adopt_foreign(paths)?;
     let folder = mods_folder(paths);
@@ -365,9 +374,10 @@ pub fn sync(paths: &Paths, profile: Profile) -> Res<Vec<String>> {
     // 2. place the profile's mods
     let pf: ProfilesFile = read_json(&profiles_path(paths));
     let ids = match profile {
-        Profile::Main => pf.main,
-        Profile::Sandbox => pf.sandbox,
-        Profile::Coop => pf.coop,
+        Some(Profile::Main) => pf.main,
+        Some(Profile::Sandbox) => pf.sandbox,
+        Some(Profile::Coop) => pf.coop,
+        None => vec![],
     };
     let lib = load_library(paths);
     // Check everything first, so a broken library entry never leaves half a mod in Larp\mods.
@@ -403,7 +413,7 @@ pub fn sync(paths: &Paths, profile: Profile) -> Res<Vec<String>> {
         active.placed.push(rel);
     }
     // Recorded even after a failure, so the next launch takes out exactly what was put in.
-    active.profile = profile.key().into();
+    active.profile = profile.map(|p| p.key()).unwrap_or("seguro").into();
     write_json(&active_path(paths), &active)?;
     result?;
     Ok(loaded)

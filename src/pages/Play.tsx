@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, PROFILE_LABEL, errText, fmt1, fmtInt, IniOption, LogReport, Overview, ProfileKey, Slot } from "../api";
 import { valueLabel } from "../labels";
 import { Button, Field, Notice, Readout, Segmented, Select, Toggle } from "../ui";
+import { CrashCard } from "./CrashCard";
 
 const INPUT_HINT: Record<string, string> = {
   auto: "Mando y teclado con ratón a la vez, como viene LarpCity.",
@@ -19,7 +20,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   const [mods, setMods] = useState<{ main: number; sandbox: number } | null>(null);
   const [pipelines, setPipelines] = useState<number | null>(null);
   const [live, setLive] = useState<LogReport | null>(null);
-  const [busy, setBusy] = useState<ProfileKey | null>(null);
+  const [busy, setBusy] = useState<ProfileKey | "safe" | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
 
@@ -46,12 +47,13 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     try { await api.setConfig(patch); refresh(); } catch (e) { setMsg({ tone: "error", text: errText(e) }); }
   }
 
-  async function play(profile: ProfileKey) {
-    setBusy(profile);
+  async function play(profile: ProfileKey, safe = false) {
+    setBusy(safe ? "safe" : profile);
     setMsg(null);
     try {
-      const r = await api.play(profile);
+      const r = await api.play(profile, safe);
       const parts = [`LarpCity arrancado (proceso ${r.pid}).`];
+      if (safe) parts.push("Modo seguro: sin mods, solo esta partida.");
       if (r.backup) parts.push(`Copia de partidas: ${r.backup}.`);
       if (r.mods.length) parts.push(`Mods cargados: ${r.mods.join(", ")}.`);
       if (r.power) parts.push(r.power);
@@ -102,8 +104,12 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
               jugar en sandbox
             </Button>
           ) : null}
+          <Button kind="quiet" onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null} title="Una partida con todos los mods apagados, sin desinstalar nada">
+            sin mods
+          </Button>
         </div>
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+        <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
         {running ? (
           <Notice tone="info">El juego está abierto. Los ajustes gráficos se cambian ahora desde el menú F10 dentro del juego.</Notice>
         ) : null}

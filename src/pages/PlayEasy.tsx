@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errText, fmt1, fmtStamp, IniOption, LogReport, Overview, PortsState, PROFILE_LABEL, ProfileKey, Slot } from "../api";
 import { PRESETS } from "../labels";
 import { Button, Notice, Readout } from "../ui";
+import { CrashCard } from "./CrashCard";
 
 // Jugar, the easy way: one big button, the three ways to play as cards, and a line saying how the
 // game is set up with a link to change it. The full launch ticket lives in expert mode.
@@ -49,13 +50,13 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
     return () => window.clearInterval(t);
   }, [running]);
 
-  const play = async (profile: ProfileKey) => {
-    setBusy(profile);
+  const play = async (profile: ProfileKey, safe = false) => {
+    setBusy(safe ? "safe" : profile);
     setMsg(null);
     try {
-      const r = await api.play(profile);
+      const r = await api.play(profile, safe);
       power.current = r.power ?? "";
-      setMsg({ tone: "ok", text: `${OPENING} La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
+      setMsg({ tone: "ok", text: `${OPENING}${safe ? " Sin mods, solo esta vez." : ""} La ventana tarda unos segundos en aparecer.${r.power ? ` ${r.power}` : ""}` });
       refresh();
     } catch (e) {
       setMsg({ tone: "error", text: errText(e) });
@@ -99,6 +100,8 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       </section>
 
+      <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
+
       {running ? (
         <dl className="readouts" aria-label="Cómo va">
           <Readout label="fps del juego" value={sample ? fmt1(sample.fps) : "esperando"} live />
@@ -117,6 +120,13 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
               {ov.sandbox_ready
                 ? <Button onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null}>jugar en sandbox</Button>
                 : <Button onClick={makeSandbox} busy={busy === "mk-sandbox"} disabled={running || busy !== null}>crear mi sandbox</Button>}
+            </div>
+          </div>
+          <div className="card">
+            <span className="card__title">Sin mods</span>
+            <span className="card__line">Una partida con todos los mods apagados, sin desinstalar nada. Si el juego falla, así sabes si es por un mod.</span>
+            <div className="card__actions">
+              <Button onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null}>jugar sin mods</Button>
             </div>
           </div>
           <a className="card" href="#coop">
