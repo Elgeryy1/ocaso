@@ -9,6 +9,7 @@ mod mods;
 mod perf;
 mod power;
 mod ports;
+mod ps5;
 mod transfer;
 mod saves;
 mod setup;
@@ -222,8 +223,48 @@ struct LaunchResult {
     power: Option<String>,
 }
 
+#[derive(Serialize)]
+struct OtherCache {
+    id: String,
+    name: String,
+    files: u64,
+}
+
+#[derive(Serialize)]
+struct CacheStatus {
+    name: String,
+    has_cache: bool,
+    /// Another LarpCity on the list that already has its shader cache built (the fullest one).
+    other: Option<OtherCache>,
+}
+
+/// Asked before every launch: does the LarpCity to play have its shader cache, and does another?
 #[tauri::command]
-async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String) -> Res<LaunchResult> {
+async fn cache_status(state: State<'_, AppState>) -> Res<CacheStatus> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    let p = paths(&state)?;
+    blocking(move || {
+        let name = cfg.ports.iter().find(|q| q.id == cfg.active_port).map(|q| q.name.clone()).unwrap_or_else(|| "LarpCity".into());
+        let has_cache = p.cache().is_dir();
+        let other = if has_cache {
+            None
+        } else {
+            cfg.ports
+                .iter()
+                .filter(|q| q.kind == "larpcity" && q.id != cfg.active_port && util::is_larp_root(std::path::Path::new(&q.root)))
+                .filter_map(|q| {
+                    let files = util::count_files(&std::path::Path::new(&q.root).join("cache").join("pipelines"));
+                    (files > 0).then(|| OtherCache { id: q.id.clone(), name: q.name.clone(), files })
+                })
+                .max_by_key(|o| o.files)
+        };
+        Ok(CacheStatus { name, has_cache, other })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String, new_cache: Option<bool>) -> Res<LaunchResult> {
     let p = paths(&state)?;
     let prof = Profile::parse(&profile)?;
     let cfg = state.cfg.lock().unwrap().clone();
@@ -281,7 +322,7 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
         })
         .await?
     };
-    let mut child = launch::spawn(&p, &plan)?;
+    let mut child = launch::spawn(&p, &plan, new_cache.unwrap_or(false))?;
     let pid = child.id();
     let now = chrono::Local::now();
     let start = SessionStart {
@@ -1120,11 +1161,12 @@ async fn transfer_restore(state: State<'_, AppState>, place: String, file: Strin
 async fn transfer_ps5(app: tauri::AppHandle, state: State<'_, AppState>, path: String) -> Res<String> {
     let tools = state.local_dir.join("herramientas");
     let app2 = app.clone();
+    // Ocaso converts it itself (ps5.rs): no other program runs.
     blocking(move || {
-        transfer::ps5_convert(&tools, std::path::Path::new(path.trim().trim_matches('"')), move |done, total, stage| {
-            let _ = app2.emit("transfer-progress", (done, total, stage.to_string()));
+        ps5::convert_save(&tools, std::path::Path::new(path.trim().trim_matches('"')), transfer::unzip_to_temp, move |stage| {
+            let _ = app2.emit("transfer-progress", (0u64, 0u64, stage.to_string()));
         })
-        .map(|p| p.to_string_lossy().into_owned())
+        .map(|c| c.folder)
     })
     .await
 }
@@ -1442,7 +1484,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            overview, set_config, launch_plan, play, sessions, get_settings, set_settings, get_options, set_options,
+            overview, set_config, launch_plan, play, cache_status, sessions, get_settings, set_settings, get_options, set_options,
             get_controls, set_controls, list_slots, list_backups, backup_now, restore_backup, delete_backup, inspect_import, import_saves,
             init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,

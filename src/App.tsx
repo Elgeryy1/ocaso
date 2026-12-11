@@ -23,6 +23,7 @@ import { Icon } from "./icons";
 import { UpdateBanner, useSelfUpdate } from "./selfupdate";
 import { Button, Notice, Skeleton } from "./ui";
 import mark from "./assets/mark.svg";
+import { CacheAsk } from "./cacheAsk";
 
 type Page = { id: string; label: string; expert?: boolean; console?: boolean };
 const PAGES: Page[] = [
@@ -122,6 +123,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      <CacheAsk />
       <aside className="rail">
         <a className="wordmark" href={home} aria-label="Ocaso, inicio">
           <img className="wordmark__mark" src={mark} width={44} height={44} alt="" />

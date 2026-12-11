@@ -411,6 +411,11 @@ kbd { display: inline-flex; align-items: center; min-height: 26px; padding: 0 va
 /* ---------- first-run assistant ---------- */
 .wizard { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--s-xl) var(--s-lg); }
 .wizard__panel { width: min(760px, 100%); display: grid; gap: var(--s-lg); padding: var(--s-xl); border-radius: var(--r-lg); background: oklch(14% 0.05 295 / 0.72); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(20px); }
+.ask { width: min(560px, calc(100% - 32px)); display: grid; gap: var(--s-md); padding: var(--s-xl); border-radius: var(--r-lg); background: oklch(14% 0.05 295 / 0.96); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--ink); z-index: var(--z-modal); }
+.ask[open] { display: grid; }
+.ask::backdrop { background: oklch(8% 0.03 295 / 0.7); }
+.ask h2 { margin: 0; overflow-wrap: break-word; min-width: 0; }
+.ask p { margin: 0; color: var(--ink-2); }
 .wizard__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-md); }
 .wizard__dots { display: flex; gap: 6px; }
 .wizard__dot { width: 28px; height: 4px; border-radius: 4px; background: var(--glass-3); }

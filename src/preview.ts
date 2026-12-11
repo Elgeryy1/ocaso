@@ -125,6 +125,8 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   larp_setup: (a) => setupState(String(a.id ?? "larpcity-1"), a.id !== "larpcity-2"),
   larp_setup_game: (a) => ({ ...setupState(String(a.id), true), heap: { nvidia: true, vram_mb: 8151, current_mb: null, recommended_mb: 1024, ok: false } }),
   larp_setup_heap: (a) => setupState(String(a.id), true),
+  cache_status: () => ({ name: "LarpCity v1.3.0 (D:)", has_cache: false, other: { id: "larpcity-1", name: "LarpCity v1.3.0 (Descargas)", files: 94668 } }),
+  play: () => ({ pid: 4242, backup: null, mods: [], power: null }),
   coop_mod_state: () => ({ installed: true, bot: true, folder: "" }),
   init_coop_from: () => { overview.coop_ready = true; return "partidas copiadas desde sandbox"; },
   zip_logs: () => "C:\\Users\\jugador\\Desktop\\ocaso-informe.zip",

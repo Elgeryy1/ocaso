@@ -4,8 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errText, FoundSave, Overview, SaveScan, TransferState, XboxCode, XboxStatus } from "../api";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
 
-// "Traer mi partida": from an Xbox (Save Garage downloads the cloud save), a PS5 (gta6-ps5-to-victory
-// converts a decrypted save), another port on this PC, or any folder or zip. Ocaso reads the save,
+// "Traer mi partida": from an Xbox (xbox.rs downloads the cloud save), a PS5 (ps5.rs converts a
+// decrypted save), another port on this PC, or any folder or zip. Ocaso reads the save,
 // checks its two parts belong together, zips what the destination has, writes, reads it back.
 
 type From = "xbox" | "ps5" | "port" | "file";
@@ -190,7 +190,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
       {from === "ps5" ? (
         <section className="group" aria-labelledby="ps5-h">
           <h2 id="ps5-h">desde la PS5</h2>
-          <Notice tone="info">En pruebas. La conversión la hace gta6-ps5-to-victory, un programa libre que Ocaso descarga y comprueba la primera vez.</Notice>
+          <Notice tone="info">En pruebas. Ocaso convierte la partida él mismo, sin otros programas: comprueba que la convertida sea idéntica a la de tu PS5 antes de traerla, y tu archivo de PS5 no se toca.</Notice>
           <ol className="steps">
             <li><span>Consigue tu partida <strong>descifrada</strong>, el archivo <code>PPSA38500_saves_dec.zip</code>:
               <ul className="plain" style={{ marginTop: 6 }}>

@@ -426,7 +426,7 @@ fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn unzip_to_temp(zip_path: &Path) -> Res<PathBuf> {
+pub(crate) fn unzip_to_temp(zip_path: &Path) -> Res<PathBuf> {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = std::env::temp_dir().join(format!("ocaso-partida-{}-{}-{n}", crate::util::stamp(), std::process::id()));
@@ -837,49 +837,6 @@ pub fn xbox_downloads() -> Vec<String> {
     v.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
 }
 
-pub const PS5_REPO: &str = "Noamb15/gta6-ps5-to-victory";
-const PS5_TOOL: &str = "gta6save.exe";
-
-/// PS5: turns a decrypted PS5 save (Garlic Save Manager's PPSA38500_saves_dec.zip, or the same
-/// from garlicsaves.com) into a VIctory import zip with gta6-ps5-to-victory, downloaded from its
-/// GitHub releases and checked against GitHub's SHA-256. Returns the zip it made.
-pub fn ps5_convert(tools: &Path, ps5_save: &Path, progress: impl Fn(u64, u64, &str)) -> Res<PathBuf> {
-    if !ps5_save.exists() {
-        return Err(format!("no existe {}", ps5_save.display()));
-    }
-    let name = ps5_save.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-    if name.ends_with(".zip") && !name.contains("dec") {
-        return Err("esa parece la copia cifrada (PPSA38500_saves.zip). Hace falta la descifrada: en Garlic Save Manager, «Export All Decrypted» (PPSA38500_saves_dec.zip)".into());
-    }
-    let rel = crate::update::github_latest(PS5_REPO).map_err(|e| format!("gta6-ps5-to-victory: {e}"))?;
-    let asset = rel.assets.iter().find(|a| a.name.eq_ignore_ascii_case(PS5_TOOL)).cloned().ok_or("su última versión no trae gta6save.exe")?;
-    let dir = tools.join("gta6-ps5-to-victory").join(&rel.tag_name);
-    let exe = dir.join(PS5_TOOL);
-    if !exe.is_file() {
-        fs::create_dir_all(&dir).map_err(err("crear la carpeta de herramientas"))?;
-        crate::update::download_checked(&asset, PS5_REPO, &exe, &progress)?;
-    }
-    progress(0, 0, "convirtiendo la partida de PS5");
-    let out = std::env::temp_dir().join(format!("ocaso-ps5-{}", crate::util::stamp()));
-    fs::create_dir_all(&out).map_err(err("crear una carpeta temporal"))?;
-    let run = crate::util::hidden_command(&exe)
-        .arg("ps5-to-victory")
-        .arg(ps5_save)
-        .arg(&out)
-        .current_dir(&dir)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(err("ejecutar gta6save.exe"))?;
-    let text = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
-    let zip = fs::read_dir(&out).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "zip"));
-    match (run.status.success(), zip) {
-        (true, Some(z)) => Ok(z),
-        _ => {
-            let last: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).rev().take(4).collect();
-            Err(format!("la conversión de PS5 no salió: {}", last.into_iter().rev().collect::<Vec<_>>().join(" ")))
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {

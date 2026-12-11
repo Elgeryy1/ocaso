@@ -1,5 +1,6 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { previewInvoke } from "./preview";
+import { askNoCache, CacheStatus } from "./cacheAsk";
 
 // In a plain browser during development there is no backend: the preview answers instead.
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -131,7 +132,18 @@ export const api = {
   overview: () => invoke<Overview>("overview"),
   setConfig: (patch: Partial<LauncherConfig>) => invoke<LauncherConfig>("set_config", { patch }),
   launchPlan: (profile: ProfileKey) => invoke<LaunchPlan>("launch_plan", { profile }),
-  play: (profile: ProfileKey) => invoke<{ pid: number; backup: string | null; mods: string[]; power: string | null }>("play", { profile }),
+  // Every launch asks first whether this LarpCity has its shader cache (cacheAsk.tsx).
+  play: async (profile: ProfileKey) => {
+    const c = await invoke<CacheStatus>("cache_status");
+    let newCache = false;
+    if (!c.has_cache) {
+      const a = await askNoCache(c);
+      if (a === "cancel") throw "No se ha abierto el juego.";
+      if (a === "other" && c.other) await invoke("ports_activate", { id: c.other.id });
+      else newCache = true;
+    }
+    return invoke<{ pid: number; backup: string | null; mods: string[]; power: string | null }>("play", { profile, newCache });
+  },
   powerStatus: () => invoke<PowerStatus>("power_status"),
   discordState: () => invoke<DiscordState>("discord_state"),
   discordSet: (config: DiscordConfig) => invoke<DiscordState>("discord_set", { config }),

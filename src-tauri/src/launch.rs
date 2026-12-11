@@ -95,14 +95,19 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
     })
 }
 
-/// Spawns larp.exe; returns the child so the caller can wait on it in a thread.
-pub fn spawn(paths: &Paths, plan: &LaunchPlan) -> Res<std::process::Child> {
+/// Spawns larp.exe; returns the child so the caller can wait on it in a thread. `new_cache`: the
+/// player was told this LarpCity has no shader cache yet and chose to build one (a new install).
+pub fn spawn(paths: &Paths, plan: &LaunchPlan, new_cache: bool) -> Res<std::process::Child> {
     if let Some(pid) = larp_running() {
         return Err(format!("LarpCity ya está en marcha (proceso {pid})"));
     }
     if !paths.cache().is_dir() {
-        // Never create or rebuild it here: a missing cache means a wrong folder, not a cache to make.
-        return Err(format!("no encuentro la caché en {}: comprueba la carpeta de LarpCity", paths.cache().display()));
+        // Never without asking: a missing cache can mean a wrong folder, and a first build takes
+        // 30 to 60 minutes. The app asks first (cache_status) and passes new_cache.
+        if !new_cache {
+            return Err(format!("este LarpCity aún no tiene caché de shaders ({}): la primera partida la prepara y tarda 30 a 60 minutos", paths.cache().display()));
+        }
+        fs::create_dir_all(paths.cache()).map_err(err("crear la carpeta de la caché"))?;
     }
     fs::create_dir_all(paths.logs()).map_err(err("crear logs"))?;
     fs::create_dir_all(&plan.data_dir).map_err(err("crear la carpeta de datos"))?;
