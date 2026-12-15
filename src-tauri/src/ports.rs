@@ -63,11 +63,22 @@ pub struct PortKind {
 
 pub const KINDS: &[PortKind] = &[
     PortKind {
+        kind: "vodka",
+        name: "VODKA",
+        repo: "skuza-oss/vodka",
+        about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.",
+        best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; no vale para AMD ni Intel.",
+        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». El co-op y los controles de Ocaso son solo para LarpCity.",
+        how: "install",
+        asset: "vodka-win64.zip",
+        managed: true,
+    },
+    PortKind {
         kind: "larpcity",
         name: "LarpCity",
         repo: "larpcity/larp",
         about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.",
-        best_for: "Recomendado para casi todos, sobre todo con gráfica NVIDIA.",
+        best_for: "El original y el más usado. Para gráficas AMD o Intel, y para jugar en co-op.",
         warn: "",
         how: "install",
         asset: "",
@@ -94,17 +105,6 @@ pub const KINDS: &[PortKind] = &[
         how: "install",
         asset: "darner.exe",
         managed: false,
-    },
-    PortKind {
-        kind: "vodka",
-        name: "VODKA",
-        repo: "skuza-oss/vodka",
-        about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.",
-        best_for: "Para gráficas NVIDIA GeForce RTX. No vale para AMD ni Intel.",
-        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». El co-op y los controles de Ocaso son solo para LarpCity.",
-        how: "install",
-        asset: "vodka-win64.zip",
-        managed: true,
     },
 ];
 

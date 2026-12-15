@@ -186,9 +186,9 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             {offers.map((o) => {
               const have = st?.ports.some((p) => p.kind === o.kind);
               return (
-                <article key={o.kind} className={"card" + (o.kind === "larpcity" ? " card--sun" : "")} aria-label={o.name}>
+                <article key={o.kind} className={"card" + (o.kind === "vodka" ? " card--sun" : "")} aria-label={o.name}>
                   <div className="row">
-                    {o.kind === "larpcity" ? <span className="pill pill--sun">{t("recomendado")}</span> : null}
+                    {o.kind === "vodka" ? <span className="pill pill--sun">{t("recomendado")}</span> : null}
                     {have ? <span className="pill pill--ok">{t("ya lo tienes")}</span> : null}
                   </div>
                   <span className="card__title">{o.name}</span>

@@ -67,8 +67,8 @@ Ocaso only brings in projects whose downloads can be checked. Every file is veri
 
 | Port | How Ocaso handles it | Who it's for |
 |---|---|---|
-| [**LarpCity**](https://github.com/larpcity/larp) | Installs and sets it up by itself, without `configure.cmd`: finds your game and checks it's complete, and prepares the NVIDIA driver. Then it fully manages it: graphics, controls, mods, saves and co-op. | The most used. Recommended for almost everyone. |
-| [**VODKA**](https://github.com/skuza-oss/vodka) | A version of LarpCity built for more fps. Downloads it (checked against its SHA-256), installs it separately, fetches what it needs (Direct3D 12, SDL3, DLSS, FSR and Streamline, each file checked) and you play it from “play”, without its own program. Its saves and cache live in its own folder: neither the game nor your LarpCity are touched. | NVIDIA RTX graphics cards. |
+| [**VODKA**](https://github.com/skuza-oss/vodka) | A version of LarpCity built for more fps. Downloads it (checked against its SHA-256), installs it separately, fetches what it needs (Direct3D 12, SDL3, DLSS, FSR and Streamline, each file checked) and you play it from “play”, without its own program. Its saves and cache live in its own folder: neither the game nor your LarpCity are touched. | **Recommended: the one that runs best.** NVIDIA RTX graphics cards. |
+| [**LarpCity**](https://github.com/larpcity/larp) | Installs and sets it up by itself, without `configure.cmd`: finds your game and checks it's complete, and prepares the NVIDIA driver. Then it fully manages it: graphics, controls, mods, saves and co-op. | The original and the most used. AMD or Intel graphics cards, and co-op. |
 | [**Darner**](https://github.com/tyr0nsur/Darner) | A single `darner.exe`: installs it separately, opens it with your game and keeps it up to date. You tune it from its own menu. | Anyone who wants to try an alternative. |
 | [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Installs it separately and opens it with your game. You tune it from its own menu. | Mostly AMD graphics cards. |
 
