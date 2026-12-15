@@ -23,6 +23,23 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.12.1-alpha",
+          "date": "2026-12-15",
+          "changelog": "",
+          "url": "https://github.com/ACDevkit/Kerosene/releases/download/v0.12.1-alpha/Kerosene-0.12.1-alpha-larp.zip",
+          "sha256": "c37936f81447fedcf4291df5c6453ef8808c725db894169f2a0861d62d47b806",
+          "size": 7825247,
+          "library": "mods",
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.10.2-alpha",
           "date": "2026-12-10",
           "changelog": "Vehicle mods (live custom paint and nitrous), every controller supported, simpler installer.",
@@ -55,6 +72,34 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.6.0",
+          "date": "2026-12-15",
+          "changelog": "",
+          "url": "https://github.com/letilav0/VISE/releases/download/v0.6.0/VISE-Runner-Bundle-0.6.0-windows-x64.zip",
+          "sha256": "b4ca6e45c62f8eab523cbfc78bdc386831e7e908ee271f745964c14f002515ae",
+          "size": 5943331,
+          "beside_exe": [
+            "VISE-Runner-Bundle-0.6.0-windows-x64/xinput1_4.dll",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/vise_core.dll",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/vise.ini",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/vise-bundle.json",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/plugins/vise-luau.asi",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/plugins/vise-menu.asi",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/plugins/vise-mnk.asi",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/plugins/vise-vfs.asi",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/profiles/",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/scripts/lib/",
+            "VISE-Runner-Bundle-0.6.0-windows-x64/licenses/"
+          ],
+          "beside_base": "VISE-Runner-Bundle-0.6.0-windows-x64/",
+          "keep": [
+            "vise.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity"
@@ -184,6 +229,19 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.5.0",
+          "date": "2026-12-12",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.5.0/SimpleCamera_0.5.0.zip",
+          "sha256": "18eaadcbe21b9b7bba0008102ed54c0ed9eb5c6da4ffe8d2b4a00649e5862eeb",
+          "size": 864727,
+          "library": "ViceHook"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.4.0",
           "date": "2026-12-11",
           "changelog": "",
@@ -226,6 +284,22 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.5.0",
+          "date": "2026-12-12",
+          "changelog": "",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.5.0/SimpleCamera_0.5.0.zip",
+          "sha256": "18eaadcbe21b9b7bba0008102ed54c0ed9eb5c6da4ffe8d2b4a00649e5862eeb",
+          "size": 864727,
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
+          "beside_base": "VISE/",
+          "beside_dir": "plugins/"
+        },
         {
           "ports": [
             "larpcity"
@@ -360,6 +434,24 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.2.0",
+          "date": "2026-12-13",
+          "changelog": "",
+          "url": "https://github.com/ApolloVulpez/QuicksilverVI/releases/download/v0.2.0/QuicksilverVI-0.2.0.zip",
+          "sha256": "f9fe0da4c17f065648dd1ba1567060a0621fdc77b4091148830bceeb39e32c76",
+          "size": 224116,
+          "beside_exe": [
+            "plugins/quicksilver.asi",
+            "quicksilver.ini"
+          ],
+          "keep": [
+            "quicksilver.ini"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.1.0",
           "date": "2026-12-09",
           "changelog": "First release: slow-motion toggle and speed keys, all set in quicksilver.ini.",
@@ -395,6 +487,20 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.35.2",
+          "date": "2026-12-15",
+          "changelog": "",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.35.2/ModmeeCharacterEditor-0.35.2.zip",
+          "sha256": "1495a70f4f0c79ec7cc185ce11670132324f331baf310bda5ab1a3f8466a1d4a",
+          "size": 5957594,
+          "beside_exe": [
+            "plugins/"
+          ]
+        },
         {
           "ports": [
             "larpcity"
@@ -447,6 +553,23 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.9.1",
+          "date": "2026-12-14",
+          "changelog": "",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.9.1/ViceHook-0.9.1-windows-x64.zip",
+          "sha256": "0b6c9c6c129ca954ed0a4e02f0c4e2cb16fc832214a157d0a21dc8a090c149a6",
+          "size": 1632794,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -863,6 +986,27 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.0.31",
+          "date": "2026-12-14",
+          "changelog": "",
+          "url": "https://github.com/iMex6K/ExtendedShops/releases/download/v1.0.31/ExtendedShops-1.0.31.zip",
+          "sha256": "327e8f05276e6817bb55dd6aa2d617712de07e632529b3c1e36b9011cc1378b6",
+          "size": 12687470,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "bin/plugins/"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": [
+            "plugins/ExtendedShops/ExtendedShops.ini"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.10.0",
           "date": "2026-12-10",
           "changelog": "Release 0.10.0 of Extended Shops.",
@@ -1080,6 +1224,27 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.8.1",
+          "date": "2026-12-12",
+          "changelog": "",
+          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.8.1/Kickback-1.8.1.zip",
+          "sha256": "a8cfb0751153845b14a70f1c0d785c411211a24371c3ac26d083b129628cf146",
+          "size": 176698,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/Kickback.ini"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.7.0",
           "date": "2026-12-11",
           "changelog": "",
@@ -1271,6 +1436,24 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.12.0",
+          "date": "2026-12-14",
+          "changelog": "",
+          "url": "https://github.com/Printathan/LarpFPV/releases/download/v0.12.0/LarpFPV-v0.12.0.zip",
+          "sha256": "bf8eae77863f4a249c1b5cb58adf139c97b7c0333bb270e7a0d5ac83abcac6c2",
+          "size": 7684660,
+          "library": "Larp/mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.8",
           "date": "2026-12-11",
           "changelog": "Runs on Vodka as well as Larp (same zip); better drone collisions with floors and cars.",
@@ -1355,6 +1538,25 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.2.0",
+          "date": "2026-12-13",
+          "changelog": "",
+          "url": "https://github.com/PEVsufferer/ViceMon/releases/download/v1.2.0/ViceMon-v1.2.0-win64.zip",
+          "sha256": "fd612be2dadc7f7fbe5216814d8e3e6ff9cb19a935bef525a4d8b87a4cdfc055",
+          "size": 602266,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceMon.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.1.0",
           "date": "2026-12-10",
           "changelog": "Release v1.1.0 (GitHub release notes only link the full changelog).",
@@ -1393,6 +1595,25 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.2.1",
+          "date": "2026-12-13",
+          "changelog": "",
+          "url": "https://github.com/PEVsufferer/ViceCam/releases/download/v1.2.1/ViceCam-v1.2.1-win64.zip",
+          "sha256": "a7b3726e34bfcb130dff18ed65dcc7162e26264275013d44f0ac9e655484edf6",
+          "size": 655104,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceCam.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -1517,6 +1738,23 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.5.0",
+          "date": "2026-12-12",
+          "changelog": "",
+          "url": "https://github.com/Alexr03/x3Vice/releases/download/v0.5.0/x3Vice-v0.5.0.zip",
+          "sha256": "73a64dbf8ae5adbab9faab419a19db9d36c8d8e012ba3996eb15473eb355b0b9",
+          "size": 4943826,
+          "library": ".",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.4.1",
           "date": "2026-12-08",
           "changelog": "**Full Changelog**: https://github.com/Alexr03/x3Vice/compare/v0.4.0...v0.4.1",
@@ -1591,6 +1829,25 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.8.1",
+          "date": "2026-12-14",
+          "changelog": "",
+          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.8.1/scripthook-vi-0.8.1-runner.zip",
+          "sha256": "c2517101ee034bdf8839f23b0d39285d47fbc84b1d3cf08f58463f67f26f2e02",
+          "size": 11023916,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "runner/"
+          ],
+          "beside_base": "runner/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -1747,6 +2004,25 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.3.1-alpha",
+          "date": "2026-12-13",
+          "changelog": "",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.3.1-alpha/CookieTrainer-1.3.1-alpha-larp.zip",
+          "sha256": "3e3fee33b38e5ee0994213d5b147c513fa9d6b5124beb21a950110f2e380d79a",
+          "size": 8433066,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.1.0-alpha",
           "date": "2026-12-09",
           "changelog": "**Kerosene 0.10.0, merged.** Everything Kerosene 0.10.0-alpha added and fixed is now in Cookie Trainer, under Cookie Trainer's names and themes. Kerosene's full notes are kept belo",
@@ -1785,6 +2061,25 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "9.10.4-zh",
+          "date": "2026-12-12",
+          "changelog": "",
+          "url": "https://github.com/woq/Kerosene-zh/releases/download/v9.10.4-zh/Kerosene-9.10.4-zh-larp.zip",
+          "sha256": "f36512d37bf5f7dc8d16808ae7a0fad32ceae066ae8272e97303c5c1c79f41e7",
+          "size": 3999047,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -1829,6 +2124,23 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.3.1-alpha",
+          "date": "2026-12-13",
+          "changelog": "",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.3.1-alpha/CookieAddons-1.3.1-alpha-addon.zip",
+          "sha256": "2903f520ebd8c2aadd9350dfafd126f29fa267de326f137bb4ccecfb86675fb1",
+          "size": 169094,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
