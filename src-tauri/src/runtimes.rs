@@ -503,11 +503,13 @@ pub fn status(root: &Path, comp: &Component, card: &Card, check_signatures: bool
             damaged.push(mem.name.to_string());
         }
     }
+    // Only a license text missing: the component works ("ok"); reinstalling it brings the text back.
+    let programs_missing = missing.iter().filter(|m| !is_license(m)).count();
     let state = if !damaged.is_empty() {
         "damaged"
     } else if missing.len() == comp.members.len() {
         "missing"
-    } else if !missing.is_empty() {
+    } else if programs_missing > 0 {
         "partial"
     } else {
         "ok"
@@ -549,7 +551,7 @@ pub fn verified(root: &Path, comp: &Component) -> bool {
 /// needs for the component to work. VODKA's own install may lack a license text (SDL3's
 /// sdl3-license.txt on 0.7.6), which changes nothing in the game.
 pub fn usable(root: &Path, comp: &Component) -> bool {
-    comp.members.iter().filter(|mem| !mem.name.ends_with(".txt")).all(|mem| sha256_file(&comp.target(root, mem)).as_deref() == Some(mem.sha256))
+    comp.members.iter().filter(|mem| !is_license(mem.name)).all(|mem| sha256_file(&comp.target(root, mem)).as_deref() == Some(mem.sha256))
 }
 
 /// The default components (what VODKA needs to start) with a program file (a DLL) missing or
@@ -562,9 +564,16 @@ pub fn missing_defaults(root: &Path) -> Vec<&'static Component> {
         .collect()
 }
 
-/// Every default file is there (a quick look, without hashing: for lists shown often).
+/// Every default program file is there (a quick look, without hashing: for lists shown often).
+/// License texts do not count: VODKA 0.7.6's own install has SDL3.dll but no sdl3-license.txt,
+/// and a port shown as "falta configurar" for that was wrong.
 pub fn defaults_present(root: &Path) -> bool {
-    CATALOG.iter().filter(|c| c.default).all(|c| c.members.iter().all(|mem| c.target(root, mem).is_file()))
+    CATALOG.iter().filter(|c| c.default).all(|c| c.members.iter().filter(|mem| !is_license(mem.name)).all(|mem| c.target(root, mem).is_file()))
+}
+
+/// A license text of a component: shipped with it, never read by the game.
+fn is_license(name: &str) -> bool {
+    name.ends_with(".txt")
 }
 
 // ---------- download ----------
@@ -977,6 +986,23 @@ pub fn needs(root: &Path, settings: &dyn Fn(&str) -> String, card: &Card) -> Vec
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn a_missing_license_text_is_not_a_missing_component() {
+        let root = tmp("lic");
+        for c in CATALOG.iter().filter(|c| c.default) {
+            for mem in c.members.iter().filter(|m| !is_license(m.name)) {
+                let p = c.target(&root, mem);
+                fs::create_dir_all(p.parent().unwrap()).unwrap();
+                fs::write(p, b"x").unwrap();
+            }
+        }
+        assert!(defaults_present(&root), "SDL3.dll without sdl3-license.txt is a VODKA that is set up");
+        let sdl = lookup("sdl").unwrap();
+        fs::remove_file(sdl.target(&root, &sdl.members[0])).unwrap();
+        assert!(!defaults_present(&root), "a missing DLL still counts");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     fn tmp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ocaso-rt-test-{tag}-{}", std::process::id()));

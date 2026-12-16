@@ -195,8 +195,17 @@ pub fn write_settings(
     let p = paths.settings_ini(profile);
     let text = read_text(&p)?;
     let opts = parse_settings(&text);
+    // VODKA: an option of its own table that this settings.ini does not have yet (written by an
+    // older VODKA, e.g. frame_warp before 0.7.5) is still accepted; it is checked against that
+    // table (check_ini_changes) and added where VODKA adds it (`added_in_section`).
+    let missing_ok = |k: &str| paths.vodka && crate::vodka_settings::def(k).is_some_and(|d| d.store == crate::vodka_settings::Store::Ini);
     for (k, v) in &changes {
-        let o = opts.iter().find(|o| &o.key == k).ok_or(format!("{k} no es una opción de esta versión de LarpCity"))?;
+        let Some(o) = opts.iter().find(|o| &o.key == k) else {
+            if missing_ok(k) {
+                continue;
+            }
+            return Err(if paths.vodka { format!("{k} no es una opción de VODKA") } else { format!("{k} no es una opción de esta versión de LarpCity") });
+        };
         let ok = v == "default"
             || o.values.iter().any(|x| x == v)
             || o.range.map(|(a, b)| v.parse::<f64>().map(|x| x >= a && x <= b).unwrap_or(false)).unwrap_or(false)
@@ -209,17 +218,58 @@ pub fn write_settings(
         // VODKA 0.7.5's own table and the combinations it refuses (vodka_settings.rs).
         crate::vodka_settings::check_ini_changes(&opts, &changes, &crate::hw_profiles::card())?;
     }
-    let changed: HashMap<String, String> = changes
+    let (present, added): (HashMap<String, String>, HashMap<String, String>) = changes
         .into_iter()
-        .filter(|(k, v)| opts.iter().any(|o| &o.key == k && &o.value != v))
-        .collect();
-    if changed.is_empty() {
+        .filter(|(k, v)| match opts.iter().find(|o| &o.key == k) {
+            Some(o) => &o.value != v,
+            None => v != "default", // "default" for a missing key is what the game does already
+        })
+        .partition(|(k, _)| opts.iter().any(|o| &o.key == k));
+    if present.is_empty() && added.is_empty() {
         return Ok(0);
     }
+    let n = present.len() + added.len();
     backup_file(paths, &p, profile.key())?;
-    let new_text = set_values(&text, &changed, false);
+    let new_text = added_in_section(&set_values(&text, &present, false), "picture", &added);
     write_atomic(&p, new_text.as_bytes())?;
-    Ok(changed.len())
+    Ok(n)
+}
+
+/// `key = value` lines added after the last entry of `[section]` (after its header when it has
+/// none; at the end, under a new header, when the file has no such section), as VODKA's own
+/// settings file does (larp-hle settings/file.rs, `set`). Keeps the file's line ending.
+pub fn added_in_section(text: &str, section: &str, added: &HashMap<String, String>) -> String {
+    if added.is_empty() {
+        return text.to_string();
+    }
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut new: Vec<(&String, &String)> = added.iter().collect();
+    new.sort();
+    let new: Vec<String> = new.into_iter().map(|(k, v)| format!("{k} = {v}")).collect();
+    let is_header = |l: &str| l.trim().starts_with('[') && l.trim().ends_with(']');
+    let is_entry = |l: &str| {
+        let t = l.trim();
+        !t.is_empty() && !t.starts_with([';', '#', '[']) && t.contains('=')
+    };
+    match lines.iter().position(|l| l.trim().eq_ignore_ascii_case(&format!("[{section}]"))) {
+        Some(h) => {
+            let end = lines[h + 1..].iter().position(|l| is_header(l)).map_or(lines.len(), |n| h + 1 + n);
+            let at = (h + 1..end).rev().find(|&i| is_entry(&lines[i])).map_or(h + 1, |i| i + 1);
+            for (j, l) in new.into_iter().enumerate() {
+                lines.insert(at + j, l);
+            }
+        }
+        None => {
+            lines.push(format!("[{section}]"));
+            lines.extend(new);
+        }
+    }
+    let mut out = lines.join(nl);
+    if text.ends_with('\n') || text.is_empty() {
+        out.push_str(nl);
+    }
+    out
 }
 
 // ---------- options.ini ----------
@@ -300,6 +350,45 @@ pub fn write_controls(paths: &Paths, changes: HashMap<String, String>) -> Res<()
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vodka_options_missing_from_an_older_file_are_added_in_their_section() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("ocaso-ini-vodka-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("shader-replace")).unwrap();
+        fs::write(root.join("vodka.exe"), b"MZ").unwrap();
+        let paths = Paths::new(&root.to_string_lossy()).unwrap();
+        assert!(paths.vodka);
+        let ini = paths.settings_ini(crate::util::Profile::Main);
+        fs::create_dir_all(ini.parent().unwrap()).unwrap();
+        // An older VODKA's file: no frame_warp in it.
+        let old = "; head\r\n[picture]\r\n; Upscaler.\r\n; Values: default, off, dlss, fsr, xess. Takes effect at once.\r\nupscaler = dlss\r\n\r\n[untested]\r\n; Water.\r\n; Values: default, 0, 1, 2, 3. Takes effect at once.\r\nwater_quality = default\r\n";
+        fs::write(&ini, old).unwrap();
+        let ch = |k: &str, v: &str| HashMap::from([(k.to_string(), v.to_string())]);
+        assert_eq!(write_settings(&paths, crate::util::Profile::Main, ch("frame_warp", "default")).unwrap(), 0, "default on a missing key changes nothing");
+        assert!(write_settings(&paths, crate::util::Profile::Main, ch("frame_warp", "maybe")).is_err(), "VODKA's own values only");
+        assert!(write_settings(&paths, crate::util::Profile::Main, ch("not_a_vodka_key", "on")).unwrap_err().contains("no es una opción de VODKA"));
+        let mut both = ch("frame_warp_reach", "1.5");
+        both.insert("upscaler".into(), "fsr".into());
+        assert_eq!(write_settings(&paths, crate::util::Profile::Main, both).unwrap(), 2);
+        let now = fs::read_to_string(&ini).unwrap();
+        let (picture, untested) = now.split_once("[untested]").unwrap();
+        assert!(picture.contains("upscaler = fsr\r\nframe_warp_reach = 1.5\r\n"), "{now}");
+        assert!(!untested.contains("frame_warp"));
+        assert!(now.starts_with("; head\r\n") && now.contains("water_quality = default"));
+        assert!(!now.replace("\r\n", "").contains('\n'), "CRLF kept");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn added_lines_go_after_the_sections_last_entry() {
+        let add = HashMap::from([("b".to_string(), "2".to_string())]);
+        assert_eq!(added_in_section("[picture]\na = 1\n; note\n\n[x]\nc = 3\n", "picture", &add), "[picture]\na = 1\nb = 2\n; note\n\n[x]\nc = 3\n");
+        assert_eq!(added_in_section("[picture]\n[x]\n", "picture", &add), "[picture]\nb = 2\n[x]\n");
+        assert_eq!(added_in_section("a = 1\n", "picture", &add), "a = 1\n[picture]\nb = 2\n");
+    }
+
     #[test]
     fn keeps_comments_and_crlf() {
         let t = "[picture]\r\n; Upscaler. What upscales.\r\n; Values: default, off, dlss. Takes effect at once. LARP_UPSCALER wins over it.\r\nupscaler = default\r\n";
