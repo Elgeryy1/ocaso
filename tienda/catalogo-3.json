@@ -317,7 +317,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.5.0",
           "date": "2026-12-12",
@@ -386,7 +387,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.1.0",
           "date": "2026-12-10",
@@ -423,7 +425,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.1.0",
           "date": "2026-12-10",
@@ -463,7 +466,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.2.0",
           "date": "2026-12-13",
@@ -520,7 +524,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.35.2",
           "date": "2026-12-15",
@@ -704,7 +709,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "3.0.0",
           "date": "2026-12-11",
@@ -1015,21 +1021,22 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
-          "version": "1.0.31",
-          "date": "2026-12-14",
-          "changelog": "",
-          "url": "https://github.com/iMex6K/ExtendedShops/releases/download/v1.0.31/ExtendedShops-1.0.31.zip",
-          "sha256": "327e8f05276e6817bb55dd6aa2d617712de07e632529b3c1e36b9011cc1378b6",
-          "size": 12687470,
+          "version": "1.1.2",
+          "date": "2026-12-15",
+          "changelog": "Last GPL-3.0 version: 1.2.0 moved to PolyForm Strict, which is not open source, so the store stays on 1.1.2. (1.0.31 was removed from GitHub by its author.)",
+          "url": "https://github.com/iMex6K/ExtendedShops/releases/download/v1.1.2/ExtendedShops-1.1.2.zip",
+          "sha256": "e04601319fe66b52831d69829dfa20ac3758321b9b482ba83abcbdfd1e6aff3b",
+          "size": 12921575,
           "library": "",
           "library_only": [],
           "beside_exe": [
-            "ExtendedShops-1.0.31/bin/plugins/",
-            "ExtendedShops-1.0.31/bin/scripts/"
+            "ExtendedShops-1.1.2/bin/plugins/",
+            "ExtendedShops-1.1.2/bin/scripts/"
           ],
-          "beside_base": "ExtendedShops-1.0.31/bin/",
+          "beside_base": "ExtendedShops-1.1.2/bin/",
           "beside_dir": "",
           "keep": [
             "plugins/ExtendedShops/ExtendedShops.ini"
@@ -1062,7 +1069,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.2.0",
           "date": "2026-12-11",
@@ -1147,7 +1155,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.0.0",
           "date": "2026-12-10",
@@ -1317,7 +1326,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.2.0",
           "date": "2026-12-09",
@@ -1359,7 +1369,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.2.0",
           "date": "2026-12-07",
@@ -1502,7 +1513,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.2.0",
           "date": "2026-12-13",
@@ -1563,7 +1575,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.2.1",
           "date": "2026-12-13",
@@ -1624,7 +1637,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "3.1.1",
           "date": "2026-12-13",
@@ -1774,7 +1788,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "0.2.1",
           "date": "2026-12-11",
@@ -1812,86 +1827,6 @@
       ]
     },
     {
-      "id": "scripthook-vi",
-      "name": "ScriptHook VI",
-      "author": "modpapi",
-      "page": "https://github.com/modpapi/scripthook-vi",
-      "license": "GPL-3.0",
-      "category": "frameworks",
-      "featured": false,
-      "experimental": true,
-      "about": "Gancho de scripts con su SDK para C y C++ y un menú de ejemplo. Lleva su propio cargador, así que no va junto a Kerosene, VISE ni los menús basados en ellos.",
-      "about_en": "Script hook with a C/C++ SDK, typed NativeDB and a sample trainer (F4). Plugins (.asi) go in shvi\\plugins.",
-      "how": "F4 abre el menú de ejemplo. Otros plugins .asi van en la carpeta shvi\\plugins.",
-      "how_en": "Press F4 in game for the trainer.",
-      "trainer": true,
-      "loader": "xinput1_4.dll",
-      "requires": [],
-      "conflicts": [
-        "vicehook"
-      ],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.8.1",
-          "date": "2026-12-14",
-          "changelog": "",
-          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.8.1/scripthook-vi-0.8.1-runner.zip",
-          "sha256": "c2517101ee034bdf8839f23b0d39285d47fbc84b1d3cf08f58463f67f26f2e02",
-          "size": 11023916,
-          "library": "",
-          "library_only": [],
-          "beside_exe": [
-            "runner/"
-          ],
-          "beside_base": "runner/",
-          "beside_dir": "",
-          "keep": []
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.3.1",
-          "date": "2026-12-11",
-          "changelog": "",
-          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.3.1/scripthook-vi-0.3.1-runner.zip",
-          "sha256": "88995f55b81d1924f34b2f925c0b721866e12eafe91945e9dd0e11da0ae00f74",
-          "size": 11992598,
-          "library": "",
-          "library_only": [],
-          "beside_exe": [
-            "runner/"
-          ],
-          "beside_base": "runner/",
-          "beside_dir": "",
-          "keep": []
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.1.0",
-          "date": "2026-12-11",
-          "changelog": "The first release. Pre-alpha: story mode only, stay offline. Target: GTA VI Xbox Series exe 1.0.2.1 (PE timestamp 1794606036) on Windows under a VIctory-based layer, and the PS5 ga",
-          "url": "https://github.com/modpapi/scripthook-vi/releases/download/v0.1.0/scripthook-vi-0.1.0-runner.zip",
-          "sha256": "a4b0d80f3358ce38572110cadbc290707c349d482645962357a73bb38b0173c5",
-          "size": 10326850,
-          "library": "",
-          "library_only": [],
-          "beside_exe": [
-            "runner/"
-          ],
-          "beside_base": "runner/",
-          "beside_dir": "",
-          "keep": []
-        }
-      ]
-    },
-    {
       "id": "riptide",
       "name": "Riptide",
       "author": "Dev-gu",
@@ -1913,8 +1848,7 @@
         "vicehook",
         "leonidatools",
         "cookie-trainer",
-        "kerosene-zh",
-        "scripthook-vi"
+        "kerosene-zh"
       ],
       "images": [],
       "builds": [
@@ -2128,7 +2062,8 @@
       "builds": [
         {
           "ports": [
-            "larpcity"
+            "larpcity",
+            "vodka"
           ],
           "version": "1.3.1-alpha",
           "date": "2026-12-13",
@@ -2477,6 +2412,49 @@
           "library": ".",
           "library_only": [],
           "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ]
+    },
+    {
+      "id": "vi-emotes",
+      "name": "VI Emotes",
+      "author": "skicarver522",
+      "page": "https://github.com/skicarver522/VI-Emotes",
+      "license": "MIT",
+      "category": "roleplay",
+      "featured": false,
+      "experimental": true,
+      "about": "Rueda de 118 bailes y gestos al estilo de Fortnite, con su música, también andando. La gente de alrededor puede bailar contigo (modo fiesta, hasta 500 personas). Las animaciones y canciones vienen de Fortnite y de Red Dead Redemption 2: la licencia MIT del mod cubre su código, no eso. Pesa unos 480 MB.",
+      "about_en": "A wheel of 118 Fortnite-style emotes and dances, with their music, walking ones too. People around you can dance along (party mode, up to 500). The animations and songs come from Fortnite and Red Dead Redemption 2: the mod's MIT licence covers its code, not those. About 480 MB.",
+      "how": "Mantén pulsada la B (o la cruceta izquierda del mando) para abrir la rueda y suelta para bailar; Y activa el modo fiesta y R lo para todo. Necesita VODKA 0.7.6 o posterior. Sus ajustes están en el menú de VISE (Insert), «VI Emotes».",
+      "how_en": "Hold B (or D-pad left on a pad) to open the wheel and release to dance; Y turns party mode on and R stops everything. Needs VODKA 0.7.6 or newer. Its settings are in VISE's menu (Insert), “VI Emotes”.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "vodka"
+          ],
+          "version": "1.1.1",
+          "date": "2026-12-16",
+          "changelog": "- 3 new emotes on page 1 and pause-menu sync of music and animation.\n- Reset / unstuck button (R) and party mode that keeps NPCs dancing until you unlock them.",
+          "url": "https://github.com/skicarver522/VI-Emotes/releases/download/v1.1.1/VI-Emotes-v1.1.1.zip",
+          "sha256": "eecc18b5f991e7f7e22cddd11105b68a399e0891e34cd15dc063a5bbff0d047c",
+          "size": 500748691,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/vi-emotes-pose.asi",
+            "scripts/"
+          ],
           "beside_base": "",
           "beside_dir": "",
           "keep": []
