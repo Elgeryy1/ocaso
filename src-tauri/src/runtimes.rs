@@ -518,6 +518,13 @@ pub fn verified(root: &Path, comp: &Component) -> bool {
     comp.members.iter().all(|mem| sha256_file(&comp.target(root, mem)).as_deref() == Some(mem.sha256))
 }
 
+/// Every program file of `comp` (all but license texts) there and matching its pin: what the game
+/// needs for the component to work. VODKA's own install may lack a license text (SDL3's
+/// sdl3-license.txt on 0.7.6), which changes nothing in the game.
+pub fn usable(root: &Path, comp: &Component) -> bool {
+    comp.members.iter().filter(|mem| !mem.name.ends_with(".txt")).all(|mem| sha256_file(&comp.target(root, mem)).as_deref() == Some(mem.sha256))
+}
+
 /// The default components (what VODKA needs to start) with a program file (a DLL) missing or
 /// different from its pin. A license text alone does not stop the game: `install_defaults` still
 /// brings it back.
@@ -934,7 +941,7 @@ pub fn needs(root: &Path, settings: &dyn Fn(&str) -> String, card: &Card) -> Vec
         .into_iter()
         .filter_map(|(id, why)| {
             let comp = lookup(id).ok()?;
-            Some(Need { id: id.into(), title: comp.title.into(), why: why.into(), ready: verified(root, comp) })
+            Some(Need { id: id.into(), title: comp.title.into(), why: why.into(), ready: usable(root, comp) })
         })
         .collect()
 }

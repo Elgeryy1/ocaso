@@ -1150,6 +1150,7 @@ async fn ports_update(app: tauri::AppHandle, state: State<'_, AppState>, id: Str
         let mut next = cfg.clone();
         if let Some(q) = next.ports.iter_mut().find(|q| q.id == id) {
             q.version = tag;
+            ports::sync_name(q, &q.version.clone());
         }
         util::save_config(&state.app_dir, &next)?;
         *cfg = next;
@@ -1591,6 +1592,11 @@ pub fn run() {
                     let _ = w.set_fullscreen(true);
                     let _ = w.set_focus();
                 }
+            }
+            // A VODKA updated since it was added still showed its old version in its name.
+            for q in cfg.ports.iter_mut().filter(|q| q.kind == "vodka") {
+                let now = vodka_update::installed_version(std::path::Path::new(&q.root)).unwrap_or_else(|| q.version.clone());
+                ports::sync_name(q, &now);
             }
             let _ = util::save_config(&app_dir, &cfg);
             // Ocaso closed during a safe-mode game: its mods go back where they were.

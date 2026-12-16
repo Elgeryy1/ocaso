@@ -25,7 +25,8 @@ use std::path::{Path, PathBuf};
 // several versions per mod) from 2.2.0. The older ones stay as they are for those versions.
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/Elgeryy1/ocaso/main/tienda/catalogo-3.json";
 pub const CATALOG_VERSION: u32 = 3;
-const MAX_DOWNLOAD: u64 = 256 * 1024 * 1024;
+/// 512 MiB since 3.1.1 (VI Emotes is 478 MiB); older Ocaso versions refuse a file over 256 MiB.
+const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 const MAX_IMAGE: u64 = 6 * 1024 * 1024;
 /// How many versions of each mod stay downloaded, to go back to one without the internet.
 const KEEP_VERSIONS: usize = 3;
@@ -218,7 +219,9 @@ fn client() -> Res<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
         .user_agent(concat!("Ocaso/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
-        .timeout(std::time::Duration::from_secs(600))
+        .connect_timeout(std::time::Duration::from_secs(20))
+        // a whole download of up to 512 MiB on a slow connection
+        .timeout(std::time::Duration::from_secs(3600))
         .build()
         .map_err(err("preparar la conexión"))
 }

@@ -1214,6 +1214,7 @@ fn store_version(state: &State<'_, AppState>, id: &str, tag: &str) -> Res<()> {
     let mut next = cfg.clone();
     if let Some(q) = next.ports.iter_mut().find(|q| q.id == id) {
         q.version = tag.to_string();
+        crate::ports::sync_name(q, tag);
     }
     crate::util::save_config(&state.app_dir, &next)?;
     *cfg = next;

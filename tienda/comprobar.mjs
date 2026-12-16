@@ -28,7 +28,7 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 
 const CATEGORIES = ["gameplay", "vehicles", "graphics", "performance", "textures", "characters", "clothing", "sound", "roleplay", "ai", "combat", "cameras", "interface", "controllers", "maps", "menus", "frameworks", "tools"];
 const PORTS = ["larpcity", "vodka"];
-const MAX_DOWNLOAD = 256 * 1024 * 1024;
+const MAX_DOWNLOAD = 512 * 1024 * 1024; // Ocaso 3.1.1 and later; older ones stop at 256 MiB
 
 const problems = [];
 const notes = [];

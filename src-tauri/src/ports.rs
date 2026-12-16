@@ -42,6 +42,29 @@ pub struct Port {
     pub game_dir: String,
 }
 
+/// A name that carries a version ("VODKA v0.5.5") follows the version Ocaso knows it has now
+/// (`version`, or what is on disk): after an update it no longer shows the old one. Returns whether
+/// the name changed. A name the player gave without a version is left alone.
+pub fn sync_name(p: &mut Port, now: &str) -> bool {
+    let now = now.trim();
+    if now.is_empty() {
+        return false;
+    }
+    let want = if now.starts_with('v') { now.to_string() } else { format!("v{now}") };
+    let words: Vec<String> = p.name.split(' ').map(|w| {
+        let rest = w.strip_prefix('v').unwrap_or("");
+        let is_ver = rest.split('.').count() >= 2 && rest.split('.').all(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+        if is_ver { want.clone() } else { w.to_string() }
+    }).collect();
+    let name = words.join(" ");
+    if name != p.name {
+        p.name = name;
+        true
+    } else {
+        false
+    }
+}
+
 /// A kind of port Ocaso knows.
 #[derive(Clone, Serialize)]
 pub struct PortKind {
@@ -753,6 +776,22 @@ pub fn port_game_dir(cfg: &mut LauncherConfig, id: &str, dir: Option<String>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_versioned_name_follows_the_version() {
+        let mut p = Port { name: "VODKA v0.5.5".into(), ..Default::default() };
+        assert!(sync_name(&mut p, "v0.7.6"));
+        assert_eq!(p.name, "VODKA v0.7.6");
+        assert!(!sync_name(&mut p, "0.7.6"), "same version: nothing changes");
+        let mut q = Port { name: "LarpCity v1.3.0 (Descargas)".into(), ..Default::default() };
+        sync_name(&mut q, "1.3.1");
+        assert_eq!(q.name, "LarpCity v1.3.1 (Descargas)");
+        let mut mine = Port { name: "mi VODKA".into(), ..Default::default() };
+        assert!(!sync_name(&mut mine, "v0.7.6"), "a name without a version is the player's");
+        assert!(!sync_name(&mut p, ""));
+        let mut odd = Port { name: "VODKA vodka".into(), ..Default::default() };
+        assert!(!sync_name(&mut odd, "v1.0.0"));
+    }
 
     /// The real VODKA release: installed from GitHub into a test folder, found, then updated over a
     /// pretend older version. The player's folders (data, cache, settings.ini) must come through

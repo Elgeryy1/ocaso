@@ -13,7 +13,7 @@ Ocaso lee el catálogo de aquí en cada visita a «tienda» y solo enseña los m
 Ocaso rechaza lo que no lo cumpla, y `comprobar.mjs` también:
 
 - **Código abierto y con licencia**, para el modo historia o el sandbox sin conexión. Nada de trampas para jugar en línea, nada que salte protecciones del juego o del sistema.
-- **Su archivo es una versión publicada en su propio GitHub** (`page` + `/releases/download/…`), de 256 MB como mucho, con su **SHA-256** y su tamaño. Si el hash no coincide, no se instala.
+- **Su archivo es una versión publicada en su propio GitHub** (`page` + `/releases/download/…`), de 512 MB como mucho (Ocaso 3.1.0 y anteriores: 256 MB), con su **SHA-256** y su tamaño. Si el hash no coincide, no se instala.
 - **Se instala copiando archivos**: nada de instaladores `.exe`, scripts que haya que ejecutar ni parches al ejecutable o a los archivos del juego.
 - **Sus archivos van donde dice su propia guía.** Los puertos solo se marcan como compatibles (`ports`) cuando su documentación lo dice.
 
