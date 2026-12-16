@@ -68,7 +68,9 @@ export function ConsoleHome({ ov, refresh, openPower }: { ov: Overview; refresh:
 const Tile = forwardRef<HTMLButtonElement, { title: string; line?: string; onClick: () => void; big?: boolean; busy?: boolean; disabled?: boolean }>(
   function Tile({ title, line, onClick, big, busy, disabled }, ref) {
     return (
-      <button ref={ref} type="button" className={`tile${big ? " tile--big" : ""}`} onClick={onClick} disabled={disabled} aria-busy={busy || undefined}>
+      // The tile that is starting keeps the focus (aria-disabled), so the pad does not lose its place.
+      <button ref={ref} type="button" className={`tile${big ? " tile--big" : ""}`} onClick={busy ? undefined : onClick} disabled={disabled && !busy}
+        aria-disabled={busy || undefined} aria-busy={busy || undefined}>
         <span className="tile__title">{busy ? t("arrancando…") : title}</span>
         {line ? <span className="tile__line">{line}</span> : null}
       </button>

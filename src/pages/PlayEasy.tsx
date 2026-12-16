@@ -45,10 +45,12 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
 
   useEffect(() => {
     if (!running) { setLive(null); return; }
-    const poll = () => api.perfReport().then(setLive).catch(() => undefined);
+    // Paused while Ocaso is hidden (minimised, behind the game): nobody is looking.
+    const poll = () => { if (!document.hidden) api.perfReport(true).then(setLive).catch(() => undefined); };
     poll();
     const timer = window.setInterval(poll, 3000);
-    return () => window.clearInterval(timer);
+    document.addEventListener("visibilitychange", poll);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
   }, [running]);
 
   const play = async (profile: ProfileKey, safe = false) => {
@@ -101,13 +103,13 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       </section>
 
-      <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
+      <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} disabled={busy !== null} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
 
       {running ? (
         <dl className="readouts" aria-label={t("Cómo va")}>
           <Readout label={t("fps del juego")} value={sample ? fmt1(sample.fps) : t("esperando")} live />
           <Readout label={t("uso de la gráfica")} value={sample?.gpu_busy != null ? `${Math.round(sample.gpu_busy)} %` : t("esperando")} />
-          <Readout label={t("memoria de la gráfica")} value={sample?.vram_used ? `${fmt1(sample.vram_used / 1024)} de ${fmt1((sample.vram_budget ?? 0) / 1024)} GB` : t("esperando")} />
+          <Readout label={t("memoria de la gráfica")} value={sample?.vram_used ? t("{used} de {total} GB", { used: fmt1(sample.vram_used / 1024), total: fmt1((sample.vram_budget ?? 0) / 1024) }) : t("esperando")} />
         </dl>
       ) : null}
 

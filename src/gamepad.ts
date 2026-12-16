@@ -174,7 +174,8 @@ export function startGamepad(h: PadHandlers): () => void {
         if (key === "a") activate();
         else if (key === "b") {
           const dlg = document.querySelector<HTMLDialogElement>("dialog[open]");
-          if (dlg) dlg.close();
+          // Same as Escape: a "cancel" first, so a dialog waiting for an answer hears "no".
+          if (dlg) { if (dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close(); }
           else h.back();
         } else if (document.querySelector("dialog[open]")) {
           // LB, RB and Start do nothing while a dialog is open.

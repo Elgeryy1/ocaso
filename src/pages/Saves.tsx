@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, PROFILE_LABEL, Backup, errText, fmtMB, Overview, ProfileKey, Slot } from "../api";
 import { t } from "../i18n";
 import { Button, Field, Notice, PageHead, Segmented, Skeleton, useLoad } from "../ui";
@@ -110,7 +111,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           <div className="empty empty--inline">
             <h3>{t("sin partidas en este perfil")}</h3>
             <p>{profile === "sandbox" ? (ov.sandbox_ready ? t("Juega en sandbox para crear una, o copia aquí las de historia.") : t("Prepara el sandbox desde jugar.")) : t("Guarda una partida en el juego y aparecerá aquí.")}</p>
-            {profile === "sandbox" && ov.sandbox_ready ? <Button onClick={copyToSandbox} busy={busy === "copy"} disabled={running}>{t("copiar partidas de historia")}</Button> : null}
+            {profile === "sandbox" && ov.sandbox_ready ? <Button onClick={copyToSandbox} busy={busy === "copy"} disabled={running || busy !== null}>{t("copiar partidas de historia")}</Button> : null}
           </div>
         ) : null}
         {slots.data && slots.data.length > 0 ? (
@@ -129,10 +130,10 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           </table>
         ) : null}
         <div className="row">
-          <Button onClick={importZip} busy={busy === "import"} disabled={running || (profile === "sandbox" && !ov.sandbox_ready)}>{t("importar .zip")}</Button>
-          <Button kind="quiet" onClick={() => api.openFolder(`saves-${profile}`)}>{t("abrir carpeta")}</Button>
+          <Button onClick={importZip} busy={busy === "import"} disabled={running || busy !== null || (profile === "sandbox" && !ov.sandbox_ready)}>{t("importar .zip")}</Button>
+          <Button kind="quiet" onClick={() => api.openFolder(`saves-${profile}`).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("abrir carpeta")}</Button>
           {profile === "sandbox" && ov.sandbox_ready && slots.data?.length ? (
-            <Button kind="quiet" onClick={copyToSandbox} busy={busy === "copy"} disabled={running}>{t("volver a copiar las de historia")}</Button>
+            <Button kind="quiet" onClick={copyToSandbox} busy={busy === "copy"} disabled={running || busy !== null}>{t("volver a copiar las de historia")}</Button>
           ) : null}
         </div>
       </section>
@@ -145,7 +146,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           <Field label={t("Nombre de la copia (opcional)")} htmlFor="bk-label" hint={t("Por ejemplo: antes de la misión del puerto.")}>
             <input id="bk-label" name="label" className="input" value={label} maxLength={40} autoComplete="off" onChange={(e) => setLabel(e.target.value)} />
           </Field>
-          <Button kind="primary" type="submit" busy={busy === "backup"}>{t("hacer copia ahora")}</Button>
+          <Button kind="primary" type="submit" busy={busy === "backup"} disabled={busy !== null}>{t("hacer copia ahora")}</Button>
         </form>
         {backups.loading && !backups.data ? <Skeleton rows={3} /> : null}
         {backups.data && backups.data.length === 0 ? (
@@ -161,8 +162,8 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   <td className="num">{b.created}</td>
                   <td className="num">{fmtMB(b.size)}</td>
                   <td className="cell-actions">
-                    <Button kind="quiet" onClick={() => restore(b)} busy={busy === b.file} disabled={running}>{t("restaurar")}</Button>
-                    <Button kind="quiet" onClick={() => remove(b)}>{t("borrar")}</Button>
+                    <Button kind="quiet" onClick={() => restore(b)} busy={busy === b.file} disabled={running || busy !== null}>{t("restaurar")}</Button>
+                    <Button kind="quiet" onClick={() => remove(b)} disabled={busy !== null}>{t("borrar")}</Button>
                   </td>
                 </tr>
               ))}

@@ -41,10 +41,12 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
 
   useEffect(() => {
     if (!running) { setLive(null); return; }
-    const poll = () => api.perfReport().then(setLive).catch(() => undefined);
+    // Paused while Ocaso is hidden (minimised, behind the game): nobody is looking.
+    const poll = () => { if (!document.hidden) api.perfReport(true).then(setLive).catch(() => undefined); };
     poll();
     const timer = window.setInterval(poll, 3000);
-    return () => window.clearInterval(timer);
+    document.addEventListener("visibilitychange", poll);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
   }, [running]);
 
   const lastSave = slots?.find((s) => s.kind === "partida");
@@ -93,7 +95,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   return (
     <div className="play">
       <section className="play__hero" aria-labelledby="play-title">
-        <h1 id="play-title" className="play__head">
+        <h1 id="play-title" className="play__head" tabIndex={-1}>
           <span className="verb">{t("sigue")}</span> {t("donde lo dejaste.")}
         </h1>
         <p className="lead">
@@ -130,7 +132,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             </ul>
           </section>
         ) : null}
-        <CrashCard last={ov.last_session} running={running} isVodka={isVodka} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
+        <CrashCard last={ov.last_session} running={running} isVodka={isVodka} busy={busy === "safe"} disabled={busy !== null} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
         {running ? (
           <Notice tone="info">{t("El juego está abierto. Los ajustes gráficos se cambian ahora desde el menú F10 dentro del juego.")}</Notice>
         ) : null}

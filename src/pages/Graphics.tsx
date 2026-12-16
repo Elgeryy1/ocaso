@@ -271,8 +271,10 @@ function VodkaGraphics({ running }: { running: boolean }) {
     if (!view) return;
     const values: Record<string, string> = { ...view.ini };
     for (const d of view.defs) if (d.store === "ini" && draft[d.key] !== undefined) values[d.key] = draft[d.key];
-    const id = window.setTimeout(() => { vodkaApi.check(values).then(setIssues).catch(() => undefined); }, 150);
-    return () => window.clearTimeout(id);
+    // An answer for older values that arrives late is dropped.
+    let live = true;
+    const id = window.setTimeout(() => { vodkaApi.check(values).then((r) => { if (live) setIssues(r); }).catch(() => undefined); }, 150);
+    return () => { live = false; window.clearTimeout(id); };
   }, [draft, view]);
 
   const changedKeys = new Set(changed.map((d) => d.key));

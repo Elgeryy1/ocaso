@@ -35,7 +35,6 @@ const en: Record<string, string> = {
   "Instalar": "Install",
   "instalar": "install",
   "actualizar": "update",
-  "volver": "go back",
   "cancelar": "cancel",
   "No se pudo instalar {name}: {error}": "Couldn't install {name}: {error}",
   "Lo instalado antes se queda.": "What was installed before stays.",
@@ -161,5 +160,6 @@ const en: Record<string, string> = {
   "LarpCity no trae trainer propio: su opción LARP_TRAINER, que el launcher deja activada, solo comparte el mando con un menú externo. El proyecto no recomienda ningún mod menu ni da enlaces a ninguno. Si eliges uno, lee su código o su fuente, añádelo aquí y actívalo solo en el sandbox: así tus partidas de historia no lo cargan nunca.": "LarpCity has no trainer of its own: its LARP_TRAINER option, which the launcher leaves on, only shares the controller with an outside menu. The project doesn't recommend any mod menu or link to any. If you pick one, read its code or its source, add it here and turn it on only in the sandbox: that way your story games never load it.",
   "abrir la biblioteca de mods": "open the mod library",
   "abrir Larp\\mods": "open Larp\\mods",
+  "{mod} en {profile}": "{mod} in {profile}",
 };
 export default en;

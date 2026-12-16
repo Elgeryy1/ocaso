@@ -48,10 +48,11 @@ export function Segmented({
   );
 }
 
-export function Toggle({ id, checked, onChange, label, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+/** `ariaLabel`: a fuller name for screen readers when the visible label alone is ambiguous (one per row of a table). */
+export function Toggle({ id, checked, onChange, label, disabled, ariaLabel }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; ariaLabel?: string }) {
   return (
     <label className="toggle" htmlFor={id}>
-      <input id={id} type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input id={id} type="checkbox" role="switch" checked={checked} disabled={disabled} aria-label={ariaLabel} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle__track" aria-hidden="true"><span className="toggle__thumb" /></span>
       <span className="toggle__label">{label}</span>
     </label>
@@ -59,13 +60,18 @@ export function Toggle({ id, checked, onChange, label, disabled }: { id: string;
 }
 
 export function Button({
-  children, onClick, kind = "secondary", disabled, busy, type = "button", title, big,
+  children, onClick, kind = "secondary", disabled, busy, type = "button", title, big, expanded,
 }: {
   children: ReactNode; onClick?: () => void; kind?: "primary" | "secondary" | "quiet" | "danger"; disabled?: boolean;
-  busy?: boolean; type?: "button" | "submit"; title?: string; big?: boolean;
+  busy?: boolean; type?: "button" | "submit"; title?: string; big?: boolean; expanded?: boolean;
 }) {
+  // While busy the button stays focusable (aria-disabled, clicks ignored), even if the page also
+  // disables it: a disabled button drops the focus to the page, and keyboard and pad players
+  // would start over from the top.
   return (
-    <button type={type} className={`btn btn--${kind}${big ? " btn--big" : ""}`} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} title={title}>
+    <button type={type} className={`btn btn--${kind}${big ? " btn--big" : ""}`} disabled={disabled && !busy}
+      onClick={(e) => { if (busy) { e.preventDefault(); return; } onClick?.(); }}
+      aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-expanded={expanded} title={title}>
       {busy ? <span className="spinner keep-motion" aria-hidden="true" /> : null}
       <span>{children}</span>
     </button>

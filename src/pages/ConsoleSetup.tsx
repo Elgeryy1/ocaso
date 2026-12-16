@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, ConsoleSetupState, errText, GHelperState } from "../api";
 import { Button, Field, Notice, Readout, Select } from "../ui";
 import { t } from "../i18n";

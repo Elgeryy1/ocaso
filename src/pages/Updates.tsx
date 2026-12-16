@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, fmtMB, Overview, Port, UpdateInfo } from "../api";
 import { vodkaUpdateApi, VodkaCache, VodkaVersions } from "../api-vodka-update";
@@ -152,7 +152,7 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
           ))}
           <div className="row">
             <Button kind="primary" onClick={() => move(latest.tag, "install")} busy={busy === "install"} disabled={running || !!busy}>{t("actualizar a {v}", { v: latest.tag })}</Button>
-            <Button kind="quiet" onClick={() => openUrl(latest.url)}>{t("ver en GitHub")}</Button>
+            <Button kind="quiet" onClick={() => openUrl(latest.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver en GitHub")}</Button>
           </div>
           {info.installed && info.installed !== info.known && latest.tag !== info.known ? (
             <p className="muted">{t("Ocaso está preparado para VODKA {v}: las opciones nuevas de otras versiones no salen aquí.", { v: info.known })}</p>
@@ -261,7 +261,7 @@ function LarpUpdates({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           <pre className="logbox notes" tabIndex={0} aria-label={t("Notas de la versión")}>{info.notes || t("Sin notas.")}</pre>
           <div className="row">
             <Button kind="primary" onClick={install} busy={installing} disabled={running || !info.asset}>{t("actualizar a {v}", { v: info.latest })}</Button>
-            <Button kind="quiet" onClick={() => openUrl(info.url)}>{t("ver en GitHub")}</Button>
+            <Button kind="quiet" onClick={() => openUrl(info.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver en GitHub")}</Button>
           </div>
           {running ? <p className="muted">{t("Cierra el juego para actualizar.")}</p> : null}
           {installing && progress ? (

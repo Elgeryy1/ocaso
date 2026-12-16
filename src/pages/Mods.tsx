@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, errText, fmtMB, ModsState } from "../api";
 import { Button, Notice, PageHead, Skeleton, Toggle, useLoad } from "../ui";
 import { t } from "../i18n";
@@ -9,6 +10,8 @@ export function Mods({ running }: { running: boolean }) {
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [open1, setOpen1] = useState<string | null>(null);
+  // Switches being saved: a second press while one is on its way is ignored.
+  const [pending, setPending] = useState<Set<string>>(new Set());
 
   async function add(kind: "folder" | "files") {
     setMsg(null);
@@ -30,8 +33,14 @@ export function Mods({ running }: { running: boolean }) {
   }
 
   async function toggle(id: string, profile: "main" | "sandbox" | "coop", on: boolean) {
+    const key = `${id}:${profile}`;
+    if (pending.has(key)) return;
+    setPending((p) => new Set(p).add(key));
     try { await api.modsToggle(id, profile, on); reload(); } catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
+    finally { setPending((p) => { const n = new Set(p); n.delete(key); return n; }); }
   }
+
+  const openFolder = (which: string) => api.openFolder(which).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
 
   async function remove(id: string, name: string) {
     const ok = await ask(t("Se borra la copia de «{name}» que guarda Ocaso y deja de cargarse en los dos perfiles. Los archivos originales que elegiste no se tocan.", { name }), { title: t("Quitar mod"), kind: "warning", okLabel: t("quitar"), cancelLabel: t("cancelar") });
@@ -76,9 +85,9 @@ export function Mods({ running }: { running: boolean }) {
                       <span className="action__hint">{t("añadido el {date}", { date: info.added })}</span>
                     </th>
                     <td><span className="readout-inline">{info.loadable.join(", ")}</span></td>
-                    <td><Toggle id={`m-${info.id}-main`} label={t("historia")} checked={main} onChange={(v) => toggle(info.id, "main", v)} /></td>
-                    <td><Toggle id={`m-${info.id}-sb`} label={t("sandbox")} checked={sandbox} onChange={(v) => toggle(info.id, "sandbox", v)} /></td>
-                    <td><Toggle id={`m-${info.id}-co`} label="online" checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-main`} label={t("historia")} ariaLabel={t("{mod} en {profile}", { mod: info.name, profile: t("historia") })} checked={main} onChange={(v) => toggle(info.id, "main", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-sb`} label={t("sandbox")} ariaLabel={t("{mod} en {profile}", { mod: info.name, profile: t("sandbox") })} checked={sandbox} onChange={(v) => toggle(info.id, "sandbox", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-co`} label="online" ariaLabel={t("{mod} en {profile}", { mod: info.name, profile: "online" })} checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
                     <td className="cell-actions">
                       <Button kind="quiet" onClick={() => setOpen1(open1 === info.id ? null : info.id)}>{open1 === info.id ? t("ocultar") : t("archivos")}</Button>
                       <Button kind="quiet" onClick={() => remove(info.id, info.name)} disabled={running}>{t("quitar")}</Button>
@@ -119,8 +128,8 @@ export function Mods({ running }: { running: boolean }) {
           {t("LarpCity no trae trainer propio: su opción LARP_TRAINER, que el launcher deja activada, solo comparte el mando con un menú externo. El proyecto no recomienda ningún mod menu ni da enlaces a ninguno. Si eliges uno, lee su código o su fuente, añádelo aquí y actívalo solo en el sandbox: así tus partidas de historia no lo cargan nunca.")}
         </p>
         <div className="row">
-          <Button kind="quiet" onClick={() => api.openFolder("mod-library")}>{t("abrir la biblioteca de mods")}</Button>
-          <Button kind="quiet" onClick={() => api.openFolder("mods")}>{t("abrir Larp\\mods")}</Button>
+          <Button kind="quiet" onClick={() => openFolder("mod-library")}>{t("abrir la biblioteca de mods")}</Button>
+          <Button kind="quiet" onClick={() => openFolder("mods")}>{t("abrir Larp\\mods")}</Button>
         </div>
       </section>
     </div>

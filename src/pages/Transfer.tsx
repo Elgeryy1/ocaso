@@ -5,6 +5,7 @@ import { api, errText, FoundSave, Overview, SaveScan, TransferState, XboxCode, X
 import { LOCALE, t } from "../i18n";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
 import { XboxUpload } from "./XboxUpload";
+import { ask } from "../confirm";
 
 // "Traer mi partida": from an Xbox (xbox.rs downloads the cloud save), a PS5 (ps5.rs converts a
 // decrypted save), another port on this PC, or any folder or zip. Ocaso reads the save,
@@ -160,9 +161,9 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
 
       <section className="stack" aria-labelledby="from-h">
         <h2 id="from-h">{t("¿de dónde viene?")}</h2>
-        <div className="choice choice--4" role="radiogroup" aria-label={t("De dónde viene la partida")}>
+        <div className="choice choice--4" role="group" aria-label={t("De dónde viene la partida")}>
           {sourceCards.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={from === c.id} className={"card" + (from === c.id ? " card--active card--sun" : "")} onClick={() => { setFrom(c.id); setScan(null); setSource(null); setMsg(null); }}>
+            <button key={c.id} type="button" aria-pressed={from === c.id} className={"card" + (from === c.id ? " card--active card--sun" : "")} onClick={() => { setFrom(c.id); setScan(null); setSource(null); setMsg(null); }}>
               <span className="card__title">{c.title}</span>
               <span className="card__line">{c.line}</span>
             </button>
@@ -177,12 +178,12 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
             <li><span>{t("En la Xbox,")} <strong>{t("guarda, cierra el juego")}</strong> {t("y espera un par de minutos encendida, para que la partida suba a la nube.")}</span></li>
             <li><span>
               {xb?.signed_in ? (
-                <>{t("Sesión iniciada")}{xb.gamertag ? <> {t("como")} <strong>{xb.gamertag}</strong></> : null}. <Button kind="quiet" onClick={() => api.xboxLogout().then(() => setXb({ signed_in: false, gamertag: "" }))}>{t("cerrar sesión")}</Button></>
+                <>{t("Sesión iniciada")}{xb.gamertag ? <> {t("como")} <strong>{xb.gamertag}</strong></> : null}. <Button kind="quiet" onClick={() => api.xboxLogout().then(() => setXb({ signed_in: false, gamertag: "" })).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("cerrar sesión")}</Button></>
               ) : xcode ? (
                 <>
                   {t("En la ventana de Microsoft escribe este código y entra con tu cuenta de Xbox. Ocaso no ve tu contraseña.")}
                   <span className="xcode" aria-label={t("Código para Microsoft")}>{xcode.user_code}</span>
-                  <span className="row"><Button onClick={() => api.inappSite("microsoft")}>{t("abrir otra vez la ventana")}</Button><Button kind="quiet" onClick={() => { setXcode(null); api.xboxLogout(); }}>{t("cancelar")}</Button></span>
+                  <span className="row"><Button onClick={() => api.inappSite("microsoft").catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("abrir otra vez la ventana")}</Button><Button kind="quiet" onClick={() => { setXcode(null); api.xboxLogout().catch(() => undefined); }}>{t("cancelar")}</Button></span>
                 </>
               ) : (
                 <>{t("Inicia sesión con tu cuenta de Xbox. Se abre la página de Microsoft dentro de Ocaso y solo te pide un código.")}
@@ -266,9 +267,11 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
           <h2 id="pick-h">{t("elige qué traer y dónde")}</h2>
           <div className="row">
             <label className="field__label" htmlFor="tr-target">{t("Llevar a")}</label>
-            <select id="tr-target" className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
-              {writable.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            </select>
+            <div className="select">
+              <select id="tr-target" value={target} onChange={(e) => setTarget(e.target.value)}>
+                {writable.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </div>
           </div>
           <ul className="plain">
             {scan.saves.filter((c) => c.story || c.name.startsWith("sin-nombre")).map((c) => {
@@ -282,9 +285,11 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
                     <p>{t(c.label)}{c.saved ? `, ${when(c.saved)}` : ""}. {t(c.kind)}.</p>
                     {!c.ok ? <p className="muted">{t("No se puede traer: {why}.", { why: c.problems.map((p) => t(p)).join("; ") })}</p> : to && there ? <p className="muted">{t("Sustituye a «{name}» (queda guardada en una copia).", { name: there.title || t(there.label) })}</p> : null}
                   </div>
-                  <select className="select" aria-label={t("Ranura de destino")} value={to} disabled={!c.ok || !to} onChange={(e) => setPicks((p) => ({ ...p, [c.id]: e.target.value }))}>
-                    {SLOTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                  </select>
+                  <div className="select">
+                    <select aria-label={t("Ranura de destino")} value={to} disabled={!c.ok || !to} onChange={(e) => setPicks((p) => ({ ...p, [c.id]: e.target.value }))}>
+                      {SLOTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                    </select>
+                  </div>
                 </li>
               );
             })}
@@ -307,7 +312,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
             {st.backups.slice(0, 8).map((b) => (
               <li key={b.place + b.file} className="row">
                 <span><strong>{labelOf(b.place)}</strong>: {b.file.replace(/\.zip$/, "")}</span>
-                <Button kind="quiet" onClick={() => { if (window.confirm(t("¿Dejar {place} como estaba en esa copia?", { place: labelOf(b.place) }))) run("restore", async () => { setMsg({ tone: "ok", text: t(await api.transferRestore(b.place, b.file)) }); load(); }); }} disabled={running || busy !== null}>{t("volver a esta")}</Button>
+                <Button kind="quiet" onClick={async () => { if (await ask(t("¿Dejar {place} como estaba en esa copia?", { place: labelOf(b.place) }), { kind: "warning", okLabel: t("volver a esta"), cancelLabel: t("cancelar") })) run("restore", async () => { setMsg({ tone: "ok", text: t(await api.transferRestore(b.place, b.file)) }); load(); }); }} disabled={running || busy !== null}>{t("volver a esta")}</Button>
               </li>
             ))}
           </ul>

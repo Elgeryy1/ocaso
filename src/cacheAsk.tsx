@@ -43,7 +43,8 @@ export function CacheAsk() {
   if (!ask) return null;
   const { s } = ask;
   return (
-    <dialog ref={ref} className="ask" aria-labelledby="ask-h" onCancel={(e) => { e.preventDefault(); answer("cancel"); }}>
+    <dialog ref={ref} className="ask" aria-labelledby="ask-h" onCancel={(e) => { e.preventDefault(); answer("cancel"); }}
+      onClose={() => { if (ask) answer("cancel"); }}>
       <h2 id="ask-h">{t("{name} aún no tiene caché de shaders", { name: s.name })}</h2>
       <p>{t("La primera partida con él la prepara: tarda ")}<strong>{t("30 a 60 minutos")}</strong>{t(", con una barra arriba, y el juego no responde hasta que llega al 100 %. Después ya arranca rápido.")}</p>
       {s.other ? (

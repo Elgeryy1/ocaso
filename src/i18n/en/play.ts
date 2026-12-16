@@ -1,5 +1,6 @@
 // English for part of the app: exact Spanish text -> English. Filled in by hand.
 const en: Record<string, string> = {
+  "{used} de {total} GB": "{used} of {total} GB",
   // Play.tsx
   "Mando y teclado con ratón a la vez, como viene LarpCity.": "Controller and keyboard with mouse at the same time, the way LarpCity comes.",
   "Solo teclado y ratón: el juego ignora el mando. Se aplica al arrancar.": "Keyboard and mouse only: the game ignores the controller. Takes effect when the game starts.",
@@ -110,7 +111,6 @@ const en: Record<string, string> = {
   "envía 1.000 $ al otro jugador": "sends $1,000 to the other player",
   "AvPág": "Page Down",
   "guarda el coche en el que vas o pide tu coche": "stores the car you're in, or calls your car",
-  "Inicio": "Home",
   "panel de red: ping, retardo y distancia al otro jugador": "network panel: ping, lag and distance to the other player",
   "tu-ip": "your-ip",
   "LarpCity arrancado en co-op (proceso {pid}).": "LarpCity started in co-op (process {pid}).",
@@ -175,7 +175,6 @@ const en: Record<string, string> = {
   "Tecla": "Key",
   "Qué hace": "What it does",
   "Las F5 a F10 siguen siendo de LarpCity; el mod original las usaba y aquí se han movido para que no choquen.": "F5 to F10 still belong to LarpCity; the original mod used them and they've been moved here so they don't clash.",
-  "antes de jugar": "before you play",
   "Tu amigo necesita su propio juego, LarpCity 1.3 y Ocaso, la misma versión que tú.": "Your friend needs their own game, LarpCity 1.3 and Ocaso, the same version as you.",
   "La primera vez que seas anfitrión, Windows pregunta si larp.exe puede recibir conexiones: acepta para tu red.": "The first time you host, Windows asks whether larp.exe can receive connections: accept for your network.",
   "Si tu router no acepta UPnP, la invitación sale con tu IP local y solo sirve en tu casa: abre a mano el puerto UDP {port} hacia este PC y pásale tu IP pública.": "If your router doesn't support UPnP, the invitation comes with your local IP and only works at your place: open UDP port {port} to this PC by hand and give your friend your public IP.",
@@ -238,7 +237,6 @@ const en: Record<string, string> = {
   "tu amigo": "your friend",
   "arrancando": "starting",
   "en el juego": "in the game",
-  "listo": "ready",
   "cargando": "loading",
   "Dentro del juego, la tecla": "Inside the game, the",
   "abre el menú del co-op.": "key opens the co-op menu.",

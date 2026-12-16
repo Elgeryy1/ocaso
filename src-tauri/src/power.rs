@@ -101,9 +101,17 @@ pub fn before_launch(paths: &Paths, profile: Profile, cfg: &mut crate::util::Lau
     Ok((None, false))
 }
 
-/// Watches the GPU while `running` says the game is on. Calls `hot` once each time the
-/// temperature stays at or above HOT_C for two reads in a row, and returns the highest seen.
-pub fn watch(running: impl Fn() -> bool, hot: impl Fn(f64)) -> Option<f64> {
+/// How often the GPU is read while playing: every read starts nvidia-smi (a new process that
+/// starts NVML, 0.1-0.3 s), which can show as a hitch in the game. Laptops, where the warning
+/// matters, more often.
+pub fn watch_every(laptop_mode: bool) -> std::time::Duration {
+    std::time::Duration::from_secs(if laptop_mode { 30 } else { 60 })
+}
+
+/// Watches the GPU while `running` says the game is on, reading it `every` so often. Calls `hot`
+/// once each time the temperature stays at or above HOT_C for two reads in a row, and returns
+/// the highest seen, within a second of `running` turning false.
+pub fn watch(running: impl Fn() -> bool, every: std::time::Duration, hot: impl Fn(f64)) -> Option<f64> {
     let mut max: Option<f64> = None;
     let mut streak = 0;
     let mut warned = false;
@@ -125,7 +133,10 @@ pub fn watch(running: impl Fn() -> bool, hot: impl Fn(f64)) -> Option<f64> {
         } else if max.is_none() {
             return None; // no NVIDIA GPU to read
         }
-        std::thread::sleep(std::time::Duration::from_secs(15));
+        let until = std::time::Instant::now() + every;
+        while running() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_secs(1).min(every));
+        }
     }
     max
 }

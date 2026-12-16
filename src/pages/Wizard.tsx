@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmt1, Hardware, Overview, PortsState, UpdateInfo } from "../api";
@@ -19,6 +19,13 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
   const i = STEPS.indexOf(step);
   const next = () => setStep(STEPS[Math.min(i + 1, STEPS.length - 1)]);
   const back = () => setStep(STEPS[Math.max(i - 1, 0)]);
+  // Each new step takes the focus to its title: the old buttons are gone, and a screen reader
+  // announces the new step. Not on the first screen, where nothing was focused yet.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    document.getElementById("wiz-title")?.focus({ preventScroll: true });
+  }, [step]);
 
   const finish = async () => {
     await api.setConfig({ onboarded: true }).catch(() => undefined);
@@ -59,7 +66,7 @@ function Hello({ onNext }: { onNext: () => void }) {
   return (
     <>
       <div className="wizard__sun" aria-hidden="true" />
-      <h1 id="wiz-title">{t("Bienvenido a Ocaso")}</h1>
+      <h1 id="wiz-title" tabIndex={-1}>{t("Bienvenido a Ocaso")}</h1>
       <p className="lead">{t("En unos minutos te dejo el juego listo: busco LarpCity (o lo descargo), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
       <Foot onNext={onNext} nextLabel={t("empezar")} />
       <div className="row" style={{ justifyContent: "center" }}>
@@ -126,7 +133,7 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
 
   return (
     <>
-      <h1 id="wiz-title">LarpCity</h1>
+      <h1 id="wiz-title" tabIndex={-1}>LarpCity</h1>
       <p className="lead">{t("LarpCity es el programa que hace funcionar el juego en tu PC. Ocaso lo maneja por ti.")}</p>
       <fieldset className="options" disabled={busy === "install" || busy === "add"} style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="visually-hidden">{t("Qué LarpCity usar")}</legend>
@@ -172,7 +179,7 @@ function GameStep({ portId, refresh, onNext, onBack }: { portId: string | null; 
   const [ready, setReady] = useState(false);
   return (
     <>
-      <h1 id="wiz-title">{t("Configurar LarpCity")}</h1>
+      <h1 id="wiz-title" tabIndex={-1}>{t("Configurar LarpCity")}</h1>
       <p className="lead">{t("Lo que haría su configure.cmd, hecho desde aquí: decirle dónde está el juego y preparar el driver de NVIDIA.")}</p>
       <LarpSetup id={portId} activate onChange={(st) => { if (st.ready !== ready) { setReady(st.ready); refresh(); } }} />
       <Foot onBack={onBack} onNext={onNext} nextLabel={ready ? t("siguiente") : t("lo haré luego")} />
@@ -205,8 +212,8 @@ function PcStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => 
 
   return (
     <>
-      <h1 id="wiz-title">{t("Tu PC")}</h1>
-      {!rec ? <p className="muted">{t("Mirando tu gráfica…")}</p> : (
+      <h1 id="wiz-title" tabIndex={-1}>{t("Tu PC")}</h1>
+      {!rec ? (err ? null : <p className="muted">{t("Mirando tu gráfica…")}</p>) : (
         <>
           <p className="lead">{t("{gpu}{vram}. Te recomiendo esto:", { gpu: rec.gpu || t("Gráfica sin identificar"), vram: rec.vramGb ? `, ${Math.round(rec.vramGb)} GB` : "" })}</p>
           <div className="cards">
@@ -219,7 +226,7 @@ function PcStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => 
         </>
       )}
       {err ? <Notice tone="error">{t(err)}</Notice> : null}
-      <Foot onBack={onBack} onNext={apply} nextLabel={t("aplicar y seguir")} busy={busy} nextDisabled={!rec} />
+      <Foot onBack={onBack} onNext={apply} nextLabel={rec ? t("aplicar y seguir") : t("siguiente")} busy={busy} nextDisabled={!rec && !err} />
     </>
   );
 }
@@ -244,7 +251,7 @@ function InputStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () 
   ] as const;
   return (
     <>
-      <h1 id="wiz-title">{t("¿Con qué juegas?")}</h1>
+      <h1 id="wiz-title" tabIndex={-1}>{t("¿Con qué juegas?")}</h1>
       <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="visually-hidden">{t("Cómo juegas")}</legend>
         {opts.map((o) => (
@@ -263,7 +270,7 @@ function Done({ onFinish }: { onFinish: () => void }) {
   return (
     <>
       <div className="wizard__sun" aria-hidden="true" />
-      <h1 id="wiz-title">{t("Todo listo")}</h1>
+      <h1 id="wiz-title" tabIndex={-1}>{t("Todo listo")}</h1>
       <p className="lead">{t("La primera partida tarda más en cargar y va a tirones un rato: el juego está preparando sus gráficos para tu PC. Después ya va fino. Si algo falla, mira en {help}.", { help: t("Ayuda") })}</p>
       <Foot onNext={onFinish} nextLabel={t("ir a jugar")} />
     </>

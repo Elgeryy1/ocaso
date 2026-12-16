@@ -661,14 +661,26 @@ pub fn backup_place(backups: &Path, p: &Place, why: &str) -> Res<Option<PathBuf>
     }
     let dir = backups.join(p.id.replace(':', "-"));
     fs::create_dir_all(&dir).map_err(err("crear la carpeta de copias"))?;
-    let file = dir.join(format!("{}-{why}.zip", crate::util::stamp()));
-    let mut z = zip::ZipWriter::new(fs::File::create(&file).map_err(err("crear la copia"))?);
-    for part in ["saves", "storage"] {
-        if td.join(part).is_dir() {
-            zip_into(&mut z, td, &td.join(part))?;
+    let name = format!("{}-{why}.zip", crate::util::stamp());
+    let file = dir.join(&name);
+    // Written under another name and renamed when complete: a copy that fails halfway never shows
+    // up as a backup.
+    let tmp = dir.join(format!("~{name}.part"));
+    let written = (|| -> Res<()> {
+        let mut z = zip::ZipWriter::new(fs::File::create(&tmp).map_err(err("crear la copia"))?);
+        for part in ["saves", "storage"] {
+            if td.join(part).is_dir() {
+                zip_into(&mut z, td, &td.join(part))?;
+            }
         }
+        z.finish().map_err(err("cerrar la copia"))?;
+        Ok(())
+    })()
+    .and_then(|_| fs::rename(&tmp, &file).map_err(err("guardar la copia")));
+    if let Err(e) = written {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
     }
-    z.finish().map_err(err("cerrar la copia"))?;
     Ok(Some(file))
 }
 
@@ -820,17 +832,70 @@ pub fn restore(backups: &Path, p: &Place, file: &str) -> Res<String> {
     let now = backup_place(backups, p, "antes-de-restaurar")?;
     let tmp = unzip_to_temp(&zip_path)?;
     let td = PathBuf::from(&p.title_dir);
-    for part in ["saves", "storage"] {
-        if tmp.join(part).is_dir() {
-            let dest = td.join(part);
-            if dest.is_dir() {
-                fs::remove_dir_all(&dest).map_err(err("cambiar las partidas"))?;
+    let swapped = swap_in(&tmp, &td);
+    let _ = fs::remove_dir_all(&tmp);
+    swapped?;
+    Ok(format!("{} vuelve a como estaba.{}", p.label, now.map(|n| format!(" Lo de antes queda en {}.", n.file_name().unwrap_or_default().to_string_lossy())).unwrap_or_default()))
+}
+
+/// Puts `from`'s saves and storage folders in place of `td`'s: each is copied beside its target first,
+/// then swapped by rename, so a failure leaves the current ones as they were.
+fn swap_in(from: &Path, td: &Path) -> Res<()> {
+    let st = crate::util::stamp();
+    let parts: Vec<&str> = ["saves", "storage"].into_iter().filter(|part| from.join(part).is_dir()).collect();
+    let mut staged: Vec<PathBuf> = vec![];
+    for part in &parts {
+        let s = td.join(format!("{part}.restoring-{st}"));
+        let _ = fs::remove_dir_all(&s);
+        staged.push(s.clone());
+        if let Err(e) = crate::util::copy_dir(&from.join(part), &s) {
+            for s in &staged {
+                let _ = fs::remove_dir_all(s);
             }
-            crate::util::copy_dir(&tmp.join(part), &dest)?;
+            return Err(format!("no se ha cambiado nada: {e}"));
         }
     }
-    let _ = fs::remove_dir_all(&tmp);
-    Ok(format!("{} vuelve a como estaba.{}", p.label, now.map(|n| format!(" Lo de antes queda en {}.", n.file_name().unwrap_or_default().to_string_lossy())).unwrap_or_default()))
+    // (target, where the old one was put aside)
+    let mut done: Vec<(PathBuf, Option<PathBuf>)> = vec![];
+    for (part, s) in parts.iter().zip(&staged) {
+        let dest = td.join(part);
+        let aside = td.join(format!("{part}.before-restore-{st}"));
+        let moved = if dest.exists() { fs::rename(&dest, &aside).map(|_| Some(aside.clone())) } else { Ok(None) };
+        let step = match moved {
+            Ok(a) => match fs::rename(s, &dest) {
+                Ok(()) => Ok(a),
+                Err(e) => {
+                    if let Some(a) = &a {
+                        let _ = fs::rename(a, &dest);
+                    }
+                    Err(e)
+                }
+            },
+            Err(e) => Err(e),
+        };
+        match step {
+            Ok(a) => done.push((dest, a)),
+            Err(e) => {
+                for (d, a) in done.iter().rev() {
+                    let _ = fs::remove_dir_all(d);
+                    if let Some(a) = a {
+                        let _ = fs::rename(a, d);
+                    }
+                }
+                for s in &staged {
+                    let _ = fs::remove_dir_all(s);
+                }
+                return Err(format!("no se pudieron colocar las partidas ({e}): siguen como estaban"));
+            }
+        }
+    }
+    // The old ones are in the zip made before: the folders set aside can go.
+    for (_, a) in &done {
+        if let Some(a) = a {
+            let _ = fs::remove_dir_all(a);
+        }
+    }
+    Ok(())
 }
 
 // ---------- consoles ----------
@@ -903,6 +968,7 @@ mod tests {
 
     #[test]
     fn xbox_files_go_into_a_port_and_read_back() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
         let base = std::env::temp_dir().join(format!("ocaso-transfer-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         // An Xbox download: one folder per slot with the two named files.
@@ -952,6 +1018,10 @@ mod tests {
         let (_, file, _) = list_backups(&backups).into_iter().next().unwrap();
         restore(&backups, &place, &file).unwrap();
         assert_eq!(read_container_dir(&slot3).unwrap().blob(DATA).unwrap(), old.blob(DATA).unwrap());
+        let mut left: Vec<String> = fs::read_dir(&td).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["saves"], "nothing set aside is left behind");
+        assert!(list_backups(&backups).iter().all(|(_, f, _)| !f.starts_with('~')));
         let _ = fs::remove_dir_all(&base);
     }
 }

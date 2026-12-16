@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmtMB, ShopHistory, ShopOffer, ShopPack, ShopState } from "../api";
 import { lang, LOCALE, pick, t } from "../i18n";

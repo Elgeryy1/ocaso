@@ -106,11 +106,26 @@ pub fn config_path(app_dir: &Path) -> PathBuf {
     app_dir.join("launcher.json")
 }
 
+/// A launcher.json that cannot be read (cut short by a power cut, or from another Ocaso version) is
+/// moved aside as launcher.json.danado-<stamp> before the defaults are used, so saving them never
+/// destroys the player's ports and settings: they can still be recovered from it.
 pub fn load_config(app_dir: &Path) -> LauncherConfig {
-    let mut cfg: LauncherConfig = fs::read_to_string(config_path(app_dir))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let path = config_path(app_dir);
+    let parsed = match fs::read(&path) {
+        Ok(raw) => match String::from_utf8(raw).map_err(|e| e.to_string()).and_then(|s| serde_json::from_str::<LauncherConfig>(&s).map_err(|e| e.to_string())) {
+            Ok(c) => Some(c),
+            Err(why) => {
+                let aside = app_dir.join(format!("launcher.json.danado-{}", stamp()));
+                if fs::rename(&path, &aside).is_err() {
+                    let _ = fs::copy(&path, &aside);
+                }
+                eprintln!("launcher.json no se puede leer ({why}): apartado en {}", aside.display());
+                None
+            }
+        },
+        Err(_) => None,
+    };
+    let mut cfg: LauncherConfig = parsed.unwrap_or_default();
     if cfg.larp_root.is_empty() {
         if let Some(found) = guess_root() {
             cfg.larp_root = found.to_string_lossy().into_owned();
@@ -132,7 +147,7 @@ pub fn load_config(app_dir: &Path) -> LauncherConfig {
 pub fn save_config(app_dir: &Path, cfg: &LauncherConfig) -> Res<()> {
     fs::create_dir_all(app_dir).map_err(err("crear la carpeta de configuración"))?;
     let s = serde_json::to_string_pretty(cfg).map_err(err("serializar la configuración"))?;
-    fs::write(config_path(app_dir), s).map_err(err("guardar la configuración"))
+    write_atomic(&config_path(app_dir), s.as_bytes()).map_err(|e| format!("guardar la configuración: {e}"))
 }
 
 /// A Larp folder has bin\larp.exe and at least one of data\, cache\ or game-dir.txt.
@@ -411,6 +426,27 @@ pub fn ensure_not_running(what: &str) -> Res<()> {
 #[cfg(test)]
 mod drive_tests {
     use super::*;
+
+    /// A launcher.json cut short is set aside (not overwritten), and saving goes through a temporary file.
+    #[test]
+    fn a_broken_launcher_json_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("ocaso-config-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cut: &[u8] = br#"{"larp_root": "C:\\Lar"#;
+        fs::write(config_path(&dir), cut).unwrap();
+        let mut cfg = load_config(&dir);
+        assert_eq!(cfg.mode, "facil");
+        let aside: Vec<_> = fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("launcher.json.danado-")).collect();
+        assert_eq!(aside.len(), 1);
+        assert_eq!(fs::read(aside[0].path()).unwrap(), cut);
+        assert!(!config_path(&dir).exists());
+        cfg.mode = "experto".into();
+        save_config(&dir, &cfg).unwrap();
+        assert_eq!(load_config(&dir).mode, "experto");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "no temporary file left");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_missing_drive_is_named_and_a_present_one_is_not() {

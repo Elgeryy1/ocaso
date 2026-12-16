@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, CacheProgress, Check, errText, fmtInt, LogReport } from "../api";
 import { LOCALE, t } from "../i18n";
 import { Button, Notice, PageHead, Skeleton, useLoad } from "../ui";

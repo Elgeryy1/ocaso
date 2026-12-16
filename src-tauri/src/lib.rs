@@ -184,7 +184,12 @@ struct ConfigPatch {
 }
 
 #[tauri::command]
-fn set_config(state: State<AppState>, patch: ConfigPatch) -> Res<LauncherConfig> {
+async fn set_config(app: tauri::AppHandle, patch: ConfigPatch) -> Res<LauncherConfig> {
+    // a new larp_root goes through ports::add (canonicalize, the process list): off the window's thread
+    blocking(move || set_config_now(&app.state(), patch)).await
+}
+
+fn set_config_now(state: &State<AppState>, patch: ConfigPatch) -> Res<LauncherConfig> {
     let mut cfg = state.cfg.lock().unwrap();
     if let Some(r) = patch.larp_root {
         Paths::new(&r)?;
@@ -229,11 +234,12 @@ fn set_config(state: State<AppState>, patch: ConfigPatch) -> Res<LauncherConfig>
 // ---------- launch ----------
 
 #[tauri::command]
-fn launch_plan(state: State<AppState>, profile: String) -> Res<launch::LaunchPlan> {
+async fn launch_plan(state: State<'_, AppState>, profile: String) -> Res<launch::LaunchPlan> {
     let p = paths(&state)?;
     let cfg = state.cfg.lock().unwrap().clone();
     let req = launch::LaunchRequest { profile: Profile::parse(&profile)?, series_s: cfg.console == "s", intro: cfg.intro, hdr: cfg.hdr, input: cfg.input.clone(), prompts: cfg.prompts.clone() };
-    launch::plan(&p, &req)
+    // VODKA's plan hashes its runtime DLLs: off the window's thread
+    blocking(move || launch::plan(&p, &req)).await
 }
 
 #[derive(Serialize)]
@@ -320,14 +326,21 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
         }
     };
     let req = launch::LaunchRequest { profile: prof, series_s: cfg.console == "s" || battery_s, intro: cfg.intro, hdr: cfg.hdr, input: cfg.input.clone(), prompts: cfg.prompts.clone() };
-    let plan = launch::plan(&p, &req)?;
-    let (backup, loaded) = {
+    // VODKA's plan hashes its runtime DLLs (~160 MB the first time): not on an async worker
+    let (p, plan) = blocking(move || launch::plan(&p, &req).map(|plan| (p, plan))).await?;
+    let (backup, loaded, backup_warn) = {
         let p2 = Paths::new(&cfg.larp_root)?;
         let keep = cfg.keep_auto_backups;
         let do_backup = cfg.backup_before_launch;
         blocking(move || {
             util::ensure_no_port_running("jugar")?;
-            let b = if do_backup { saves::backup(&p2, prof, "antes-de-jugar", true, keep)?.map(|b| b.name) } else { None };
+            // A backup that fails (full disk, a save file another program holds) never stops the
+            // game: the player is told instead. saves::backup leaves nothing half-written behind.
+            let (b, warn) = match do_backup.then(|| saves::backup(&p2, prof, "antes-de-jugar", true, keep)) {
+                Some(Ok(x)) => (x.map(|b| b.name), None),
+                Some(Err(e)) => (None, Some(format!("No se pudo hacer la copia de tus partidas antes de jugar ({e}); juegas igual."))),
+                None => (None, None),
+            };
             let mut m = if safe { mods::sync_none(&p2)? } else { mods::sync(&p2, prof)? };
             if safe {
                 crash::set_aside(&p2)?;
@@ -339,13 +352,16 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
                     }
                 }
             }
-            Ok((b, m))
+            Ok((b, m, warn))
         })
         .await?
     };
     // VODKA, like its own launcher does before every game: NVIDIA's shader-heap profile for
     // vodka.exe (Windows asks once if it needs administrator rights).
-    let mut power_note = power_note;
+    let mut power_note = match (power_note, backup_warn) {
+        (Some(a), Some(w)) => Some(format!("{w} {a}")),
+        (a, w) => w.or(a),
+    };
     if p.vodka {
         let (exe, root) = (p.larp_exe(), p.root.clone());
         if let Some(n) = blocking(move || Ok(vodka::nvprofile(&exe, &root))).await? {
@@ -366,17 +382,17 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
     *state.session.lock().unwrap() = Some(start.clone());
     let _ = app.emit("game-started", &start);
     let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    // GPU temperature: a warning when it stays too high, the peak kept for the session record.
-    let gpu_max = std::sync::Arc::new(Mutex::new(None::<f64>));
-    {
-        let (alive, gpu_max, app3) = (alive.clone(), gpu_max.clone(), app.clone());
+    // GPU temperature: a warning when it stays too high, the peak kept for the session record
+    // (the thread is joined when the game ends: it answers within a second).
+    let gpu_watch = {
+        let (alive, app3) = (alive.clone(), app.clone());
+        let every = power::watch_every(cfg.laptop_mode);
         std::thread::spawn(move || {
-            let m = power::watch(|| alive.load(std::sync::atomic::Ordering::Relaxed), |t| {
+            power::watch(|| alive.load(std::sync::atomic::Ordering::Relaxed), every, |t| {
                 let _ = app3.emit("gpu-hot", t);
-            });
-            *gpu_max.lock().unwrap() = m;
-        });
-    }
+            })
+        })
+    };
     // Discord: what is being played.
     {
         let port_name = cfg.ports.iter().find(|p| p.id == cfg.active_port).map(|p| p.name.clone()).unwrap_or_else(|| "LarpCity".into());
@@ -410,7 +426,7 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
             }
             let rep = perf::report(&p);
             let seconds = chrono::Local::now().timestamp() - start.started_ts;
-            let gpu_temp_max = *gpu_max.lock().unwrap();
+            let gpu_temp_max = gpu_watch.join().ok().flatten();
             let crashed = crash::explain(&crash::Ended { code, seconds, report: &rep, mods: &start.mods, safe: start.safe, closed_by_ocaso, vodka: p.vodka, gpu_temp_max });
             let before = read_sessions(&app2.state::<AppState>().app_dir).into_iter().last();
             let verdict = if start.safe { crash::verdict(crashed.is_none(), before.as_ref().and_then(|b| b.crash.as_ref())) } else { None };
@@ -616,17 +632,24 @@ fn console_resources(app: &tauri::AppHandle) -> std::path::PathBuf {
     app.path().resource_dir().map(|d| d.join("console")).unwrap_or_default()
 }
 
+/// Polled every few seconds by «ajustes»: reg.exe runs off the window's thread.
 #[tauri::command]
-fn console_setup_status(app: tauri::AppHandle) -> console::ConsoleSetup {
-    console::setup_status(&console_resources(&app))
+async fn console_setup_status(app: tauri::AppHandle) -> Res<console::ConsoleSetup> {
+    let res = console_resources(&app);
+    blocking(move || Ok(console::setup_status(&res))).await
 }
 
+/// Waits for the answer to Windows' permission prompt: never on the window's thread.
 #[tauri::command]
-fn console_setup(app: tauri::AppHandle, state: State<AppState>, action: String, performance: Option<String>) -> Res<()> {
+async fn console_setup(app: tauri::AppHandle, action: String, performance: Option<String>) -> Res<()> {
+    blocking(move || console_setup_now(&app, &app.state(), action, performance)).await
+}
+
+fn console_setup_now(app: &tauri::AppHandle, state: &State<AppState>, action: String, performance: Option<String>) -> Res<()> {
     if console::is_console() {
         return Err("esto se hace desde tu cuenta normal de Windows".into());
     }
-    let res = console_resources(&app);
+    let res = console_resources(app);
     let src = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).ok_or("no encuentro la carpeta del launcher")?;
     let src_s = src.to_string_lossy().into_owned();
     let conf = util::config_path(&state.app_dir).to_string_lossy().into_owned();
@@ -825,17 +848,25 @@ async fn heavy_processes() -> Res<Vec<system::HeavyProcess>> {
 }
 
 #[tauri::command]
-fn end_process(pid: u32) -> Res<()> {
-    if util::larp_running() == Some(pid) {
-        CLOSED_BY_OCASO.store(pid, std::sync::atomic::Ordering::SeqCst);
-    }
-    system::end_process(pid)
+async fn end_process(pid: u32) -> Res<()> {
+    blocking(move || {
+        if util::larp_running() == Some(pid) {
+            CLOSED_BY_OCASO.store(pid, std::sync::atomic::Ordering::SeqCst);
+        }
+        system::end_process(pid)
+    })
+    .await
 }
 
+/// `lite`: what «jugar» polls while the game runs (summary, last sample, last pacing line).
 #[tauri::command]
-async fn perf_report(state: State<'_, AppState>) -> Res<perf::LogReport> {
+async fn perf_report(state: State<'_, AppState>, lite: Option<bool>) -> Res<perf::LogReport> {
     let p = paths(&state)?;
-    blocking(move || Ok(perf::report(&p))).await
+    blocking(move || {
+        let r = perf::report(&p);
+        Ok(if lite.unwrap_or(false) { perf::lite(r) } else { r })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -863,8 +894,9 @@ async fn nv_profile(state: State<'_, AppState>) -> Res<()> {
 }
 
 #[tauri::command]
-fn create_shortcut(state: State<AppState>) -> Res<String> {
-    let r = system::create_shortcut()?;
+async fn create_shortcut(state: State<'_, AppState>) -> Res<String> {
+    // PowerShell takes a second or two
+    let r = blocking(system::create_shortcut).await?;
     let mut cfg = state.cfg.lock().unwrap();
     cfg.shortcut_offered = true;
     let _ = util::save_config(&state.app_dir, &cfg);
@@ -1025,24 +1057,26 @@ fn ports_change(state: &State<AppState>, f: impl FnOnce(&mut LauncherConfig) -> 
     Ok(ports_state(&cfg))
 }
 
+// These go through the process list and canonicalize every port (a sleeping NAS can take
+// seconds): off the window's thread.
 #[tauri::command]
-fn ports_add(state: State<AppState>, folder: String, name: Option<String>) -> Res<PortsState> {
-    ports_change(&state, |c| ports::add(c, &folder, name).map(|_| ()))
+async fn ports_add(app: tauri::AppHandle, folder: String, name: Option<String>) -> Res<PortsState> {
+    blocking(move || ports_change(&app.state(), |c| ports::add(c, &folder, name).map(|_| ()))).await
 }
 
 #[tauri::command]
-fn ports_activate(state: State<AppState>, id: String) -> Res<PortsState> {
-    ports_change(&state, |c| ports::activate(c, &id))
+async fn ports_activate(app: tauri::AppHandle, id: String) -> Res<PortsState> {
+    blocking(move || ports_change(&app.state(), |c| ports::activate(c, &id))).await
 }
 
 #[tauri::command]
-fn ports_remove(state: State<AppState>, id: String) -> Res<PortsState> {
-    ports_change(&state, |c| ports::remove(c, &id))
+async fn ports_remove(app: tauri::AppHandle, id: String) -> Res<PortsState> {
+    blocking(move || ports_change(&app.state(), |c| ports::remove(c, &id))).await
 }
 
 #[tauri::command]
-fn ports_rename(state: State<AppState>, id: String, name: String) -> Res<PortsState> {
-    ports_change(&state, |c| ports::rename(c, &id, &name))
+async fn ports_rename(app: tauri::AppHandle, id: String, name: String) -> Res<PortsState> {
+    blocking(move || ports_change(&app.state(), |c| ports::rename(c, &id, &name))).await
 }
 
 #[tauri::command]
@@ -1564,6 +1598,28 @@ fn migrate_legacy_config(app_dir: &std::path::Path) -> bool {
     true
 }
 
+/// The VODKA ports' names follow the version installed on disk; saved only when one changed.
+fn sync_vodka_names(state: &State<AppState>) {
+    let vodkas: Vec<(String, String, String)> = {
+        let cfg = state.cfg.lock().unwrap();
+        cfg.ports.iter().filter(|q| q.kind == "vodka").map(|q| (q.id.clone(), q.root.clone(), q.version.clone())).collect()
+    };
+    if vodkas.is_empty() {
+        return;
+    }
+    let found: Vec<(String, String)> = vodkas.into_iter().map(|(id, root, known)| (id, vodka_update::installed_version(std::path::Path::new(&root)).unwrap_or(known))).collect();
+    let mut cfg = state.cfg.lock().unwrap();
+    let mut changed = false;
+    for (id, now) in found {
+        if let Some(q) = cfg.ports.iter_mut().find(|q| q.id == id && q.kind == "vodka") {
+            changed |= ports::sync_name(q, &now);
+        }
+    }
+    if changed {
+        let _ = util::save_config(&state.app_dir, &cfg);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1593,11 +1649,6 @@ pub fn run() {
                     let _ = w.set_focus();
                 }
             }
-            // A VODKA updated since it was added still showed its old version in its name.
-            for q in cfg.ports.iter_mut().filter(|q| q.kind == "vodka") {
-                let now = vodka_update::installed_version(std::path::Path::new(&q.root)).unwrap_or_else(|| q.version.clone());
-                ports::sync_name(q, &now);
-            }
             let _ = util::save_config(&app_dir, &cfg);
             // Ocaso closed during a safe-mode game: its mods go back where they were.
             for port in &cfg.ports {
@@ -1609,6 +1660,10 @@ pub fn run() {
             // Nothing to join from Discord any more: the online mods have their own server lists.
             let discord = discord::Discord::start(cfg.discord.clone(), |_| {});
             app.manage(AppState { app_dir, cfg: Mutex::new(cfg), session: Mutex::new(None), bench: Default::default(), local_dir, discord });
+            // A VODKA updated since it was added still showed its old version in its name. Its
+            // version is read out of vodka-launcher.exe (~18 MB): after start-up, not before it.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || sync_vodka_names(&handle.state()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

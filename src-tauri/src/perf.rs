@@ -105,21 +105,44 @@ pub fn read_log_text(paths: &Paths) -> Option<(String, Option<String>)> {
 }
 
 pub fn parse(text: &str) -> LogReport {
-    static FPS: OnceLock<Regex> = OnceLock::new();
-    static MEM: OnceLock<Regex> = OnceLock::new();
-    static PACE: OnceLock<Regex> = OnceLock::new();
-    static CAP: OnceLock<Regex> = OnceLock::new();
-    static HEAP: OnceLock<Regex> = OnceLock::new();
-    static BUSY: OnceLock<Regex> = OnceLock::new();
-    let busy_re = re(&BUSY, r"the card about (\d+)% busy");
-    let fps_re = re(&FPS, r"^(\S+)\s+INFO larp_gpu::host: ([\d.]+) fps, ([\d.]+) ms/frame \(.*?; ([\d.]+) ms on the GPU.*?\), (\d+) draws/frame");
-    let mem_re = re(&MEM, r"card's own in use (\d+) MB of a budget of (\d+) MB, the PC's shared with the card in use (\d+) MB");
-    let pace_re = re(&PACE, r"times between presents over (\d+) frames: shortest [\d.]+ ms, median ([\d.]+), 95th percentile ([\d.]+), 99th ([\d.]+), longest ([\d.]+)");
-    let cap_re = re(&CAP, r"^dlss\s+(frame generation by )?(\S+?) (available|not there)(.*)$");
-    let heap_re = re(&HEAP, r"^nvidia\s+shader heap: (\d+) MiB");
-
-    let mut r = LogReport { found: true, ..Default::default() };
+    let mut p = Parser::new();
     for raw in text.lines() {
+        p.line(raw);
+    }
+    p.finish()
+}
+
+/// The log read line by line: what parse does to a whole text, kept between calls so a growing
+/// log is only read from where it was left (see `report`).
+#[derive(Clone)]
+struct Parser {
+    r: LogReport,
+    /// The last 25 lines that are not blank.
+    last: std::collections::VecDeque<String>,
+    /// Every line so far was blank.
+    blank: bool,
+}
+
+impl Parser {
+    fn new() -> Self {
+        Parser { r: LogReport { found: true, ..Default::default() }, last: Default::default(), blank: true }
+    }
+
+    fn line(&mut self, raw: &str) {
+        static FPS: OnceLock<Regex> = OnceLock::new();
+        static MEM: OnceLock<Regex> = OnceLock::new();
+        static PACE: OnceLock<Regex> = OnceLock::new();
+        static CAP: OnceLock<Regex> = OnceLock::new();
+        static HEAP: OnceLock<Regex> = OnceLock::new();
+        static BUSY: OnceLock<Regex> = OnceLock::new();
+        let busy_re = re(&BUSY, r"the card about (\d+)% busy");
+        let fps_re = re(&FPS, r"^(\S+)\s+INFO larp_gpu::host: ([\d.]+) fps, ([\d.]+) ms/frame \(.*?; ([\d.]+) ms on the GPU.*?\), (\d+) draws/frame");
+        let mem_re = re(&MEM, r"card's own in use (\d+) MB of a budget of (\d+) MB, the PC's shared with the card in use (\d+) MB");
+        let pace_re = re(&PACE, r"times between presents over (\d+) frames: shortest [\d.]+ ms, median ([\d.]+), 95th percentile ([\d.]+), 99th ([\d.]+), longest ([\d.]+)");
+        let cap_re = re(&CAP, r"^dlss\s+(frame generation by )?(\S+?) (available|not there)(.*)$");
+        let heap_re = re(&HEAP, r"^nvidia\s+shader heap: (\d+) MiB");
+
+        let r = &mut self.r;
         let line = strip_ansi(raw);
         let l = line.trim_end();
         if let Some(rest) = l.strip_prefix("build ") {
@@ -176,15 +199,23 @@ pub fn parse(text: &str) -> LogReport {
         if l.starts_with("exit ") || l.contains("title: ending") {
             r.exit_line = compact(l);
         }
+        if r.warnings.len() > 60 {
+            r.warnings.remove(0);
+        }
+        if !raw.trim().is_empty() {
+            self.blank = false;
+            self.last.push_back(compact(&line));
+            if self.last.len() > 25 {
+                self.last.pop_front();
+            }
+        }
     }
-    let n = r.warnings.len();
-    if n > 60 {
-        r.warnings.drain(0..n - 60);
+
+    fn finish(mut self) -> LogReport {
+        self.r.last_lines = self.last.into_iter().collect();
+        self.r.summary = summarize(&self.r.samples);
+        self.r
     }
-    r.last_lines = text.lines().rev().filter(|l| !l.trim().is_empty()).take(25).map(|l| compact(&strip_ansi(l))).collect();
-    r.last_lines.reverse();
-    r.summary = summarize(&r.samples);
-    r
 }
 
 fn compact(l: &str) -> String {
@@ -213,15 +244,108 @@ pub fn summarize(samples: &[Sample]) -> Summary {
     s
 }
 
+/// The report of the whole log, what parse(read_log_text) gives. play.log only grows while
+/// the game runs (a line of fps every 5 s, hours of them), so what was already parsed is kept
+/// and only the new complete lines are read; play.log.err is small and read whole each time.
 pub fn report(paths: &Paths) -> LogReport {
-    match read_log_text(paths) {
-        Some((t, m)) => {
-            let mut r = parse(&t);
-            r.modified = m;
-            r
-        }
-        None => LogReport::default(),
+    let log = paths.logs().join("play.log");
+    match follow(&log) {
+        Some(r) => r,
+        None => match read_log_text(paths) {
+            Some((t, m)) => {
+                let mut r = parse(&t);
+                r.modified = m;
+                r
+            }
+            None => LogReport::default(),
+        },
     }
+}
+
+/// What `report` keeps of the play.log it read last.
+struct Followed {
+    log: std::path::PathBuf,
+    /// The file's first bytes (up to HEAD): a new log in its place starts differently.
+    head: Vec<u8>,
+    /// Bytes parsed so far: always the end of a complete line.
+    offset: u64,
+    parser: Parser,
+}
+
+const HEAD: usize = 4096;
+static FOLLOWED: std::sync::Mutex<Option<Followed>> = std::sync::Mutex::new(None);
+
+/// `report` reading play.log from where it was left. None: play.log cannot be read this way
+/// (missing, UTF-16), and the whole-file path decides.
+fn follow(log: &std::path::Path) -> Option<LogReport> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = fs::File::open(log).ok()?;
+    let meta = f.metadata().ok()?;
+    let len = meta.len();
+    let mut head = vec![0u8; HEAD.min(len as usize)];
+    f.read_exact(&mut head).ok()?;
+    if head.starts_with(&[0xFF, 0xFE]) {
+        return None;
+    }
+    let mut kept = FOLLOWED.lock().unwrap();
+    let same = kept.as_ref().is_some_and(|k| k.log == log && k.offset <= len && head.starts_with(&k.head[..k.head.len().min(k.offset as usize)]));
+    if !same {
+        *kept = Some(Followed { log: log.to_path_buf(), head: vec![], offset: 0, parser: Parser::new() });
+    }
+    let k = kept.as_mut()?;
+    f.seek(SeekFrom::Start(k.offset)).ok()?;
+    let mut new = vec![];
+    f.read_to_end(&mut new).ok()?;
+    let at_start = k.offset == 0;
+    let (complete, partial) = match new.iter().rposition(|&b| b == b'\n') {
+        Some(i) => new.split_at(i + 1),
+        None => new.split_at(0),
+    };
+    // decode_text: the UTF-8 mark goes, only at the very start of the file
+    let bom = |b: &[u8], start: bool| -> String {
+        let b = if start { b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b) } else { b };
+        String::from_utf8_lossy(b).into_owned()
+    };
+    for raw in bom(complete, at_start).lines() {
+        k.parser.line(raw);
+    }
+    k.offset += complete.len() as u64;
+    k.head = head[..head.len().min(k.offset as usize)].to_vec();
+    // the unfinished last line and play.log.err: parsed on a copy, they change next time
+    let mut tail = bom(partial, at_start && complete.is_empty());
+    if let Ok(b) = fs::read(log.with_extension("log.err")) {
+        tail.push('\n');
+        tail.push_str(&decode_text(&b));
+    }
+    let mut p = k.parser.clone();
+    drop(kept);
+    for raw in tail.lines() {
+        p.line(raw);
+    }
+    if p.blank {
+        return Some(LogReport::default());
+    }
+    let mut r = p.finish();
+    r.modified = meta.modified().ok().map(|t| {
+        let dt: chrono::DateTime<chrono::Local> = t.into();
+        dt.format("%Y-%m-%d %H:%M").to_string()
+    });
+    Some(r)
+}
+
+/// What «jugar» shows while the game runs, polled every few seconds: the summary, the last
+/// sample and the last pacing line, without the whole history.
+pub fn lite(mut r: LogReport) -> LogReport {
+    fn keep_last<T>(v: &mut Vec<T>) {
+        let n = v.len();
+        v.drain(..n.saturating_sub(1));
+    }
+    keep_last(&mut r.samples);
+    keep_last(&mut r.pacing);
+    r.warnings.clear();
+    r.errors.clear();
+    r.last_lines.clear();
+    r
 }
 
 #[cfg(test)]
@@ -231,5 +355,83 @@ mod pipeline_tests {
         let log = "\x1b[2m2026-12-09T18:39:35Z\x1b[0m INFO larp_gpu::pipeline::make: pipelines: those of the title's creations in earlier runs are queued \x1b[3mlisted\x1b[0m\x1b[2m=\x1b[0m83538 \x1b[3mqueued\x1b[0m=83538\n";
         assert_eq!(super::pipelines_listed(log), Some(83538));
         assert_eq!(super::pipelines_listed("nothing"), None);
+    }
+}
+
+#[cfg(test)]
+mod follow_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn same(a: &LogReport, b: &LogReport) {
+        let j = |r: &LogReport| {
+            let mut v = serde_json::to_value(r).unwrap();
+            v.as_object_mut().unwrap().remove("modified");
+            v
+        };
+        assert_eq!(j(a), j(b));
+    }
+
+    #[test]
+    fn a_growing_log_reads_as_the_whole_file_does() {
+        let d = std::env::temp_dir().join(format!("ocaso-perf-follow-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let log = d.join("play.log");
+        let err = d.join("play.log.err");
+        let whole = |extra_err: Option<&str>| {
+            let mut t = decode_text(&fs::read(&log).unwrap());
+            if let Some(e) = extra_err {
+                t.push('\n');
+                t.push_str(e);
+            }
+            if t.trim().is_empty() { LogReport::default() } else { parse(&t) }
+        };
+        let fps = |i: u32| format!("2026-12-09T18:{:02}:00Z  INFO larp_gpu::host: {}.5 fps, 16.6 ms/frame (x; 9.1 ms on the GPU, the card about {}% busy), 1200 draws/frame\n", i % 60, 40 + i, 50 + i);
+        let mem = "card's own in use 5000 MB of a budget of 7000 MB, the PC's shared with the card in use 300 MB\n";
+        let pace = "times between presents over 300 frames: shortest 5.0 ms, median 16.7, 95th percentile 20.1, 99th 25.0, longest 40.0\n";
+        let mut chunks: Vec<String> = vec!["\u{feff}build 1.3.0\ngpu RTX\n".into(), "dlss frame generation by DLSSG: available: yes\n".into(), "nvidia shader heap: 1024 MiB\n".into()];
+        for i in 0..90 {
+            chunks.push(fps(i));
+            chunks.push(mem.into());
+            chunks.push(format!("2026 WARN something {i}\n"));
+            if i % 7 == 0 {
+                chunks.push(pace.into());
+                chunks.push(format!("2026 ERROR bad {i}\n"));
+            }
+        }
+        // half lines too: written in two pieces
+        let piece = fps(99);
+        let (a, b) = piece.split_at(30);
+        chunks.push(a.into());
+        chunks.push(b.into());
+        chunks.push("\x1b[2mexit 0\x1b[0m".into());
+
+        fs::write(&log, b"").unwrap();
+        assert!(!report_at(&log).found, "an empty log is no log");
+        for (n, c) in chunks.iter().enumerate() {
+            fs::OpenOptions::new().append(true).open(&log).unwrap().write_all(c.as_bytes()).unwrap();
+            if n % 3 == 0 {
+                fs::write(&err, "thread 'main' panicked at x\n").unwrap();
+                same(&report_at(&log), &whole(Some("thread 'main' panicked at x\n")));
+                fs::remove_file(&err).unwrap();
+            }
+            same(&report_at(&log), &whole(None));
+        }
+        let r = report_at(&log);
+        assert_eq!(r.warnings.len(), 60);
+        assert_eq!(r.last_lines.len(), 25);
+        assert_eq!(r.build, "1.3.0");
+        // a new game writes a new log in its place: read again from the start
+        fs::write(&log, fps(1)).unwrap();
+        same(&report_at(&log), &whole(None));
+        assert_eq!(report_at(&log).samples.len(), 1);
+        let l = lite(report_at(&log));
+        assert_eq!((l.samples.len(), l.pacing.len(), l.warnings.len()), (1, 0, 0));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    fn report_at(log: &std::path::Path) -> LogReport {
+        follow(log).unwrap()
     }
 }

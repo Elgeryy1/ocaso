@@ -17,7 +17,8 @@ const LINKS: Record<string, { href: string; label: string }> = {
   mods: { href: "#tienda", label: t("ver mis mods") },
 };
 
-export function CrashCard({ last, running, onSafe, busy, isVodka }: { last: SessionRecord | null; running: boolean; onSafe: () => void; busy: boolean; isVodka?: boolean }) {
+// `disabled`: another start is under way (busy covers only the safe one).
+export function CrashCard({ last, running, onSafe, busy, disabled, isVodka }: { last: SessionRecord | null; running: boolean; onSafe: () => void; busy: boolean; disabled?: boolean; isVodka?: boolean }) {
   const [seen, setSeen] = useState(() => localStorage.getItem(SEEN) ?? "");
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [zipping, setZipping] = useState(false);
@@ -55,8 +56,8 @@ export function CrashCard({ last, running, onSafe, busy, isVodka }: { last: Sess
       {c.mods.length ? <p className="muted">{t("Mods puestos: {mods}.", { mods: c.mods.join(", ") })}</p> : null}
       <div className="row">
         {c.fixes.map((f, i) => {
-          if (f === "safe") return <Button key={f} kind={i === 0 ? "primary" : "secondary"} onClick={onSafe} busy={busy} disabled={busy}>{t("jugar sin mods")}</Button>;
-          if (f === "vodka") return <Button key={f} kind="secondary" onClick={() => setVodka((x) => !x)} aria-expanded={vodka}>{vodka ? t("ocultar lo que dice VODKA") : t("qué dice VODKA y qué hacer")}</Button>;
+          if (f === "safe") return <Button key={f} kind={i === 0 ? "primary" : "secondary"} onClick={onSafe} busy={busy} disabled={disabled}>{t("jugar sin mods")}</Button>;
+          if (f === "vodka") return <Button key={f} kind="secondary" onClick={() => setVodka((x) => !x)} expanded={vodka}>{vodka ? t("ocultar lo que dice VODKA") : t("qué dice VODKA y qué hacer")}</Button>;
           if (f === "help") return <Button key={f} kind="quiet" onClick={report} busy={zipping}>{t("preparar informe para pedir ayuda")}</Button>;
           const l = LINKS[f];
           return l ? <a key={f} className={"btn " + (i === 0 ? "btn--primary" : "btn--secondary")} href={l.href}><span>{l.label}</span></a> : null;

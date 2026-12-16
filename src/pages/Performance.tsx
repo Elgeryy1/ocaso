@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, PROFILE_LABEL, errText, fmt1, fmtInt, fmtStamp, Hardware, HeavyProcess, LogReport, Sample, SessionRecord } from "../api";
 import { t } from "../i18n";
 import { Button, Notice, PageHead, Readout, Skeleton, useLoad } from "../ui";
@@ -190,7 +190,7 @@ export function Performance({ running, consoleMode = false }: { running: boolean
       <section className="group" aria-labelledby="pf-procs">
         <div className="group__head">
           <h2 id="pf-procs">{t("lo que más memoria usa ahora")}</h2>
-          <Button kind="quiet" onClick={() => { procs.reload(); hw.reload(); }}>{t("actualizar")}</Button>
+          <Button kind="quiet" onClick={() => { procs.reload(); hw.reload(); }}>{t("volver a mirar")}</Button>
         </div>
         {msg ? <Notice tone="info">{msg}</Notice> : null}
         {procs.loading && !procs.data ? <Skeleton rows={4} /> : null}

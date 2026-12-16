@@ -559,19 +559,35 @@ pub fn cache_report(cache: &Path, deep: bool, progress: &dyn Fn(u64, u64)) -> Ca
     if !r.exists {
         return r;
     }
+    // The type and size of every entry come with the directory listing (DirEntry::metadata is
+    // free on Windows; Path::is_file opens each file: ~250,000 of them in a big cache).
+    // What the walks below see but do not count anywhere still goes into total_bytes, so the
+    // cache is walked once: (bytes, it is a real file) of an entry, symlinks left out like dir_size.
+    let kind = |e: &fs::DirEntry| e.metadata().ok().filter(|m| !m.file_type().is_symlink()).map(|m| (m.len(), m.is_dir()));
+    let mut shaders_other = 0u64;
+    let mut pipes_other = 0u64;
     // Translations: shaders\<2 hex>\<62 hex>.
     let mut entries: Vec<(PathBuf, u64)> = vec![];
     for sub in fs::read_dir(cache.join("shaders")).into_iter().flatten().flatten() {
         let sname = sub.file_name().to_string_lossy().into_owned();
-        if !sub.path().is_dir() {
-            continue;
+        match kind(&sub) {
+            Some((_, true)) => {}
+            Some((len, false)) => {
+                shaders_other += len;
+                continue;
+            }
+            None => continue,
         }
         for e in fs::read_dir(sub.path()).into_iter().flatten().flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
-            let len = e.metadata().map(|m| m.len()).unwrap_or(0);
-            if !e.path().is_file() {
-                continue;
-            }
+            let len = match kind(&e) {
+                Some((len, false)) => len,
+                Some((_, true)) => {
+                    shaders_other += dir_size(&e.path()).1;
+                    continue;
+                }
+                None => continue,
+            };
             r.shaders.files += 1;
             r.shaders.bytes += len;
             if name.starts_with(".tmp-") {
@@ -588,16 +604,38 @@ pub fn cache_report(cache: &Path, deep: bool, progress: &dyn Fn(u64, u64)) -> Ca
     let mut blobs: Vec<PathBuf> = vec![];
     for d in fs::read_dir(&pipes).into_iter().flatten().flatten() {
         let dname = d.file_name().to_string_lossy().into_owned();
-        if !dname.starts_with("blobs") || !d.path().is_dir() {
-            continue;
+        match kind(&d) {
+            Some((_, true)) if dname.starts_with("blobs") => {}
+            Some((_, true)) => {
+                pipes_other += dir_size(&d.path()).1;
+                continue;
+            }
+            Some((len, false)) => {
+                pipes_other += len;
+                continue;
+            }
+            None => continue,
         }
         for sub in fs::read_dir(d.path()).into_iter().flatten().flatten() {
-            for e in fs::read_dir(sub.path()).into_iter().flatten().flatten() {
-                if !e.path().is_file() {
+            match kind(&sub) {
+                Some((_, true)) => {}
+                Some((len, false)) => {
+                    pipes_other += len;
                     continue;
                 }
+                None => continue,
+            }
+            for e in fs::read_dir(sub.path()).into_iter().flatten().flatten() {
+                let len = match kind(&e) {
+                    Some((len, false)) => len,
+                    Some((_, true)) => {
+                        pipes_other += dir_size(&e.path()).1;
+                        continue;
+                    }
+                    None => continue,
+                };
                 r.blobs.files += 1;
-                r.blobs.bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+                r.blobs.bytes += len;
                 if e.file_name().to_string_lossy().ends_with(".tmp") {
                     r.blobs.leftovers += 1;
                 } else {
@@ -662,7 +700,19 @@ pub fn cache_report(cache: &Path, deep: bool, progress: &dyn Fn(u64, u64)) -> Ca
     r.drawn_listed = fs::read_to_string(pipes.join("drawn-pipelines.txt")).ok().map(|t| t.lines().filter(|l| !l.trim().is_empty()).count() as u64);
     r.dstorage_bytes = dir_size(&cache.join("dstorage")).1;
     r.images_bytes = dir_size(&cache.join("images")).1;
-    r.total_bytes = dir_size(cache).1;
+    // The total without walking the cache a second time: what was counted above, the rest apart.
+    for e in fs::read_dir(cache).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        r.total_bytes += match kind(&e) {
+            Some((_, true)) if name == "shaders" => r.shaders.bytes + shaders_other,
+            Some((_, true)) if name == "pipelines" => r.blobs.bytes + pipes_other,
+            Some((_, true)) if name == "dstorage" => r.dstorage_bytes,
+            Some((_, true)) if name == "images" => r.images_bytes,
+            Some((_, true)) => dir_size(&e.path()).1,
+            Some((len, false)) => len,
+            None => 0,
+        };
+    }
     r.reusable = r.shaders.formats.get(SHADER_FORMAT).copied().unwrap_or(0) > 0;
     r.shaders.damaged.truncate(200);
     r.blobs.damaged.truncate(200);
@@ -1310,7 +1360,7 @@ pub async fn vodka_shader_prepare(app: tauri::AppHandle, state: tauri::State<'_,
         return Err(format!("no encuentro el juego en {}: dile a Ocaso dónde está en «ports», «configurar»", game_dir.display()));
     }
     // Balanced warms what Play draws: it takes Play's own environment.
-    let play_env = if mode == "balanced" { Some(crate::launch_plan(state.clone(), "main".into())?.env) } else { None };
+    let play_env = if mode == "balanced" { Some(crate::launch_plan(state.clone(), "main".into()).await?.env) } else { None };
     let env = prep_env(&p, &game_dir, &mode, play_env);
     crate::blocking(move || prepare(&p, &mode, env, &game_dir, |s| { let _ = app.emit("shader-prep", s); })).await
 }
@@ -1564,6 +1614,26 @@ mod tests {
         assert_eq!(deep.created_ok, [("created-pipelines.bin".to_string(), true), ("created-shaders.bin".to_string(), false)]);
         assert_eq!(deep.drawn_listed, Some(3));
         assert_eq!(crate::util::count_files(&cache), files_before, "looking never removes a file");
+        // the total, counted in the same walk, is what walking the whole cache gives
+        fs::create_dir_all(cache.join("dstorage").join("x")).unwrap();
+        fs::write(cache.join("dstorage").join("x").join("d.bin"), b"dstorage!").unwrap();
+        fs::create_dir_all(cache.join("images")).unwrap();
+        fs::write(cache.join("images").join("i.bin"), b"img").unwrap();
+        fs::create_dir_all(cache.join("other").join("deeper")).unwrap();
+        fs::write(cache.join("other").join("deeper").join("o.bin"), b"other bytes").unwrap();
+        fs::write(cache.join("loose.txt"), b"loose").unwrap();
+        fs::write(cache.join("shaders").join("loose"), b"in shaders").unwrap();
+        fs::create_dir_all(sh.join("nested")).unwrap();
+        fs::write(sh.join("nested").join("n"), b"nested").unwrap();
+        fs::write(cache.join("pipelines").join("blobs").join("stray"), b"stray").unwrap();
+        fs::create_dir_all(blobs.join("deep")).unwrap();
+        fs::write(blobs.join("deep").join("z"), b"zz").unwrap();
+        fs::create_dir_all(cache.join("pipelines").join("misc")).unwrap();
+        fs::write(cache.join("pipelines").join("misc").join("m"), b"misc").unwrap();
+        let again = cache_report(&cache, false, &|_, _| {});
+        assert_eq!(again.total_bytes, dir_size(&cache).1);
+        assert_eq!((again.shaders.files, again.blobs.files), (6, 4), "only entries where they belong are counted");
+        assert_eq!((again.dstorage_bytes, again.images_bytes), (9, 3));
         let _ = fs::remove_dir_all(&d);
     }
 

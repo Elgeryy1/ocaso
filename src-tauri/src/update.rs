@@ -167,8 +167,9 @@ pub fn latest_release(current: &str) -> Res<UpdateInfo> {
     })
 }
 
-/// Downloads, verifies (SHA256SUMS.txt when the release has one), extracts beside the
-/// current folder and runs the package's own migration. Returns the new Larp folder.
+/// Downloads, verifies (against SHA256SUMS.txt, else the SHA-256 GitHub publishes; never unchecked),
+/// extracts beside the current folder and runs the package's own migration. Returns the new Larp
+/// folder. A failure leaves neither the zip nor a half-made folder behind, so it can be retried.
 pub fn install(paths: &Paths, info: &UpdateInfo, progress: impl Fn(u64, u64, &str)) -> Res<PathBuf> {
     ensure_not_running("actualizar LarpCity")?;
     let asset = info.asset.clone().ok_or("esta versión no trae el zip FULL de Windows para NVIDIA")?;
@@ -183,9 +184,18 @@ pub fn install(paths: &Paths, info: &UpdateInfo, progress: impl Fn(u64, u64, &st
     let done = download_verified(info, &asset, &zip_path, &progress)?;
     // extract
     progress(done, asset.size, "descomprimiendo");
-    extract(&zip_path, &target)?;
-    let new_root = find_larp(&target).ok_or("el zip no contiene una carpeta Larp válida")?;
-    migrate_from_old(paths, &new_root, done, asset.size, &progress)?;
+    let made = (|| -> Res<PathBuf> {
+        extract(&zip_path, &target)?;
+        let new_root = find_larp(&target).ok_or("el zip no contiene una carpeta Larp válida")?;
+        migrate_from_old(paths, &new_root, done, asset.size, &progress)?;
+        Ok(new_root)
+    })();
+    let _ = fs::remove_file(&zip_path);
+    if made.is_err() {
+        // only the new folder: the current one was never written
+        let _ = fs::remove_dir_all(&target);
+    }
+    let new_root = made?;
     progress(done, asset.size, "listo");
     Ok(new_root)
 }
@@ -205,9 +215,12 @@ pub fn install_fresh(parent: &Path, progress: impl Fn(u64, u64, &str)) -> Res<Pa
     let zip_path = parent.join(&asset.name);
     let done = download_verified(&info, &asset, &zip_path, &progress)?;
     progress(done, asset.size, "descomprimiendo");
-    extract(&zip_path, &target)?;
+    let made = extract(&zip_path, &target).and_then(|_| find_larp(&target).ok_or_else(|| "el zip no contiene una carpeta Larp válida".to_string()));
     let _ = fs::remove_file(&zip_path);
-    let root = find_larp(&target).ok_or("el zip no contiene una carpeta Larp válida")?;
+    if made.is_err() {
+        let _ = fs::remove_dir_all(&target);
+    }
+    let root = made?;
     progress(done, asset.size, "listo");
     Ok(root)
 }
@@ -219,9 +232,46 @@ fn check_official(asset: &Asset) -> Res<()> {
     Ok(())
 }
 
-/// Downloads `asset` to `zip_path` and checks it against the release's SHA256SUMS.txt when it has
-/// one. Returns the bytes downloaded.
+/// The SHA-256 the zip must have: from the release's SHA256SUMS.txt, else the one GitHub publishes
+/// for the file. None of them: refused, since the zip's own script is run afterwards.
+fn expected_sha256(sums: Option<&str>, asset: &Asset) -> Res<String> {
+    let listed = sums.and_then(|text| {
+        text.lines()
+            .find(|l| l.trim_end().ends_with(&asset.name))
+            .and_then(|l| l.split_whitespace().next())
+            .map(|s| s.to_lowercase())
+    });
+    let published = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).map(|d| d.to_lowercase());
+    let want = listed.or(published).ok_or("no hay forma de comprobar el SHA-256 de este zip (la versión no trae SHA256SUMS.txt ni GitHub da su huella): no lo instalo")?;
+    if want.len() != 64 || !want.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("el SHA-256 publicado para este zip no es válido: no lo instalo".into());
+    }
+    Ok(want)
+}
+
+/// Downloads `asset` to `zip_path` (through a .part file) and checks it against the SHA-256 the
+/// release publishes. Returns the bytes downloaded.
 fn download_verified(info: &UpdateInfo, asset: &Asset, zip_path: &Path, progress: &impl Fn(u64, u64, &str)) -> Res<u64> {
+    let sums = match &info.sums {
+        Some(s) => Some(client()?.get(&s.browser_download_url).send().and_then(|r| r.error_for_status()).and_then(|r| r.text()).map_err(err("leer SHA256SUMS.txt"))?),
+        None => None,
+    };
+    let want = expected_sha256(sums.as_deref(), asset)?;
+    let part = zip_path.with_extension("zip.part");
+    let r = download_to(asset, &part, &want, progress);
+    match r {
+        Ok(done) => {
+            fs::rename(&part, zip_path).map_err(err("guardar el zip"))?;
+            Ok(done)
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&part);
+            Err(e)
+        }
+    }
+}
+
+fn download_to(asset: &Asset, part: &Path, want: &str, progress: &impl Fn(u64, u64, &str)) -> Res<u64> {
     progress(0, asset.size, "descargando");
     let mut resp = reqwest::blocking::Client::builder()
         .user_agent(UA)
@@ -232,7 +282,7 @@ fn download_verified(info: &UpdateInfo, asset: &Asset, zip_path: &Path, progress
         .map_err(err("descargar"))?
         .error_for_status()
         .map_err(err("descargar"))?;
-    let mut f = File::create(zip_path).map_err(err("crear el zip"))?;
+    let mut f = File::create(part).map_err(err("crear el zip"))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
     let mut done = 0u64;
@@ -247,25 +297,34 @@ fn download_verified(info: &UpdateInfo, asset: &Asset, zip_path: &Path, progress
         progress(done, asset.size, "descargando");
     }
     drop(f);
+    progress(done, asset.size, "comprobando SHA-256");
     let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if let Some(sums) = &info.sums {
-        progress(done, asset.size, "comprobando SHA-256");
-        let text = client()?.get(&sums.browser_download_url).send().and_then(|r| r.text()).map_err(err("leer SHA256SUMS.txt"))?;
-        let want = text
-            .lines()
-            .find(|l| l.ends_with(&asset.name))
-            .and_then(|l| l.split_whitespace().next())
-            .map(|s| s.to_lowercase());
-        match want {
-            Some(w) if w == got => {}
-            Some(_) => {
-                let _ = fs::remove_file(zip_path);
-                return Err("el SHA-256 del zip no coincide con el publicado: descarga descartada".into());
-            }
-            None => return Err("SHA256SUMS.txt no incluye este zip: no lo instalo".into()),
-        }
+    if got != want {
+        return Err("el SHA-256 del zip no coincide con el publicado: descarga descartada".into());
     }
     Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asset(digest: Option<&str>) -> Asset {
+        Asset { name: "Larp-1.2-windows-full.zip".into(), browser_download_url: String::new(), size: 0, digest: digest.map(|d| d.to_string()) }
+    }
+
+    #[test]
+    fn the_zip_is_never_installed_unchecked() {
+        let a = "a".repeat(64);
+        let b = "B".repeat(64);
+        let sums = format!("{a}  Larp-1.2-windows-full.zip\r\n{b}  otro.zip\n");
+        assert_eq!(expected_sha256(Some(&sums), &asset(None)).unwrap(), a);
+        assert_eq!(expected_sha256(None, &asset(Some(&format!("sha256:{b}")))).unwrap(), b.to_lowercase());
+        assert_eq!(expected_sha256(Some("nada"), &asset(Some(&format!("sha256:{b}")))).unwrap(), b.to_lowercase());
+        assert!(expected_sha256(None, &asset(None)).is_err());
+        assert!(expected_sha256(Some("nada"), &asset(None)).is_err());
+        assert!(expected_sha256(None, &asset(Some("sha256:xyz"))).is_err());
+    }
 }
 
 /// LarpCity's own migration, copy mode: the old folder keeps everything.

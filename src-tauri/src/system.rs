@@ -3,12 +3,11 @@
 use crate::perf;
 use crate::util::{count_files, err, hidden_command, larp_running, Paths, Res, TITLE_EXE};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::PathBuf;
 use sysinfo::{MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 pub struct Gpu {
     pub name: String,
     pub vram_mb: u32,
@@ -58,7 +57,25 @@ fn commit() -> (u64, u64) {
     (0, 0)
 }
 
+/// How long one nvidia-smi answer serves: «diagnóstico» alone asked it three times in a row, and
+/// each is a new process that starts NVML (0.1-0.3 s). Names, VRAM and driver do not change;
+/// the VRAM in use and the temperature are at most this old.
+const SMI_FRESH: std::time::Duration = std::time::Duration::from_secs(10);
+
 fn nvidia_smi() -> Vec<Gpu> {
+    static LAST: std::sync::Mutex<Option<(std::time::Instant, Vec<Gpu>)>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap();
+    if let Some((at, gpus)) = last.as_ref() {
+        if at.elapsed() < SMI_FRESH {
+            return gpus.clone();
+        }
+    }
+    let gpus = nvidia_smi_now();
+    *last = Some((std::time::Instant::now(), gpus.clone()));
+    gpus
+}
+
+fn nvidia_smi_now() -> Vec<Gpu> {
     let out = hidden_command("nvidia-smi")
         .args(["--query-gpu=name,memory.total,memory.used,driver_version,temperature.gpu", "--format=csv,noheader,nounits"])
         .output();
@@ -205,9 +222,9 @@ pub fn diagnose(paths: &Paths, deep: bool) -> Vec<Check> {
         } else {
             v.push(check("larp", "VODKA", "ok", "vodka.exe y sus componentes (Direct3D 12, SDL3, DLSS, FSR y Streamline) comprobados con su SHA-256.".into(), None));
         }
-    } else { match fs::read(paths.larp_exe()) {
-        Ok(bytes) => {
-            let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    } else { match crate::runtimes::sha256_file(&paths.larp_exe()).ok_or_else(|| fs::File::open(paths.larp_exe()).err().map(|e| e.to_string()).unwrap_or_else(|| "no se pudo leer".into())) {
+        // remembered by size and date (runtimes::sha256_file): 18 MB not hashed on every visit
+        Ok(got) => {
             if !sha.is_empty() && got == sha {
                 v.push(check("larp", "LarpCity", "ok", format!("{line}. larp.exe coincide con el SHA-256 de BUILD.txt."), None));
             } else if sha.is_empty() {

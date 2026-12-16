@@ -69,7 +69,6 @@ const en: Record<string, string> = {
   "«{name}» aún no tiene caché de shaders.\n\nLa primera partida con él tardará de 30 a 60 minutos en prepararla.{extra}\n\n¿Usarlo igualmente?":
     "«{name}» doesn't have a shader cache yet.\n\nThe first game with it will take 30 to 60 minutes to build it.{extra}\n\nUse it anyway?",
   "Ahora «jugar» abre «{name}».": "Now «play» opens «{name}».",
-  "Carpeta del juego (la que tiene game_scarlett_master.exe)": "Game folder (the one that has game_scarlett_master.exe)",
   "ports": "ports",
   "Los programas que hacen funcionar el juego en tu PC. Puedes tener varios y elegir con cuál juegas. Cada uno guarda sus propias partidas y su caché.":
     "The programs that make the game run on your PC. You can have several and choose which one you play with. Each one keeps its own saves and its cache.",
@@ -119,7 +118,6 @@ const en: Record<string, string> = {
   "ver en GitHub": "see on GitHub",
   "ya tengo uno": "I already have one",
   "Si ya tienes LarpCity, Darner, ReVIctory o VODKA en una carpeta, añádelo sin descargar nada.": "If you already have LarpCity, Darner, ReVIctory or VODKA in a folder, add it without downloading anything.",
-  "elegir carpeta": "pick a folder",
   "buscar en este PC": "search this PC",
   "añadir": "add",
   "No he encontrado otros ports en este PC.": "I haven't found any other ports on this PC.",
@@ -137,7 +135,6 @@ const en: Record<string, string> = {
     "I couldn't find the game on your drives. If it's on an external drive, connect it and search again, or pick the folder yourself.",
   "Buscando el juego en tus discos…": "Looking for the game on your drives…",
   "usar esta carpeta": "use this folder",
-  "elegir la carpeta yo": "pick the folder myself",
   "buscar en mi PC": "search my PC",
   "dejarla como estaba": "keep it as it was",
   "La carpeta del juego (la que tiene game_scarlett_master.exe)": "The game folder (the one that has game_scarlett_master.exe)",

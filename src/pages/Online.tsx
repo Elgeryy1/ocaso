@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, fmtMB, OnlineMod, OnlineProgress, OnlineState, Overview } from "../api";
@@ -24,8 +24,11 @@ export function Online({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<OnlineProgress | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const [saved, setSaved] = useState(false);
+  // Typed and not saved yet: a reload (after installing or opening) must not wipe it.
+  const editing = useRef(false);
 
-  const load = () => api.onlineState().then((s) => { setData(s); setName(s.name); }).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
+  const load = () => api.onlineState().then((s) => { setData(s); if (!editing.current) setName(s.name); }).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
   useEffect(() => { load(); }, []);
   useEffect(() => {
     if (!busy?.startsWith("install-")) return;
@@ -48,8 +51,13 @@ export function Online({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   };
 
   const saveName = () => {
-    if (name.trim() === (data?.name ?? "")) return;
-    api.onlineSetName(name).then((n) => { setName(n); setData((d) => (d ? { ...d, name: n } : d)); }).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
+    if (name.trim() === (data?.name ?? "")) { editing.current = false; return; }
+    api.onlineSetName(name).then((n) => {
+      editing.current = false;
+      setName(n);
+      setData((d) => (d ? { ...d, name: n } : d));
+      setSaved(true);
+    }).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
   };
 
   const card = (m: OnlineMod) => {
@@ -81,7 +89,7 @@ export function Online({ ov, refresh }: { ov: Overview; refresh: () => void }) {
               {t("instalar {name}", { name: m.name })}
             </Button>
           )}
-          <Button kind="quiet" onClick={() => openUrl(m.page)}>{t("ver en GitHub")}</Button>
+          <Button kind="quiet" onClick={() => openUrl(m.page).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver en GitHub")}</Button>
         </div>
       </article>
     );
@@ -99,7 +107,9 @@ export function Online({ ov, refresh }: { ov: Overview; refresh: () => void }) {
         <h2 id="name-h">{t("tu nombre")}</h2>
         <div className="row">
           <label className="field__label" htmlFor="online-name">{t("Cómo te ven los demás en VI:MP (AmericasM usa tu cuenta de su launcher)")}</label>
-          <input id="online-name" className="input" style={{ maxWidth: "18rem" }} value={name} maxLength={24} placeholder={t("el de Windows")} onChange={(e) => setName(e.target.value)} onBlur={saveName} />
+          <input id="online-name" className="input" style={{ maxWidth: "18rem" }} value={name} maxLength={24} placeholder={t("el de Windows")} onChange={(e) => { editing.current = true; setSaved(false); setName(e.target.value); }} onBlur={saveName}
+            onKeyDown={(e) => { if (e.key === "Enter") saveName(); }} />
+          {saved ? <span className="muted" role="status">{t("nombre guardado")}</span> : null}
         </div>
       </section>
 

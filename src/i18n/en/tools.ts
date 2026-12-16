@@ -59,7 +59,6 @@ const en: Record<string, string> = {
   "Avisos": "Warnings",
   "historia": "story",
   "lo que más memoria usa ahora": "what's using the most memory now",
-  "actualizar": "refresh",
   "Programa": "Program",
   "Memoria": "Memory",
   "Acciones": "Actions",

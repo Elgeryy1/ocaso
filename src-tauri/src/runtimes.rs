@@ -309,7 +309,34 @@ impl Component {
 
 // ---------- hashing ----------
 
+/// Hashes already worked out, by path and the (size, mtime) they had: the runtime DLLs are
+/// ~160 MB and are checked on every visit to «jugar», every launch and several pages.
+static HASHES: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (u64, std::time::SystemTime, String)>>> = std::sync::Mutex::new(None);
+
+/// A file changed this recently is hashed again each time (as git does with "racily clean"
+/// entries): two writes inside the clock's resolution could leave the same size and mtime.
+const SETTLED: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The SHA-256 of an installed file, from the memo while its size and mtime stay the same.
 pub fn sha256_file(p: &Path) -> Option<String> {
+    let stamp = |p: &Path| fs::metadata(p).ok().and_then(|m| Some((m.len(), m.modified().ok()?)));
+    let (len, mtime) = stamp(p)?;
+    if let Some((l, t, h)) = HASHES.lock().unwrap().as_ref().and_then(|m| m.get(p)) {
+        if *l == len && *t == mtime {
+            return Some(h.clone());
+        }
+    }
+    let h = sha256_raw(p)?;
+    let settled = std::time::SystemTime::now().duration_since(mtime).is_ok_and(|d| d >= SETTLED);
+    // only kept when the file did not change while it was being read
+    if settled && stamp(p) == Some((len, mtime)) {
+        HASHES.lock().unwrap().get_or_insert_with(Default::default).insert(p.to_path_buf(), (len, mtime, h.clone()));
+    }
+    Some(h)
+}
+
+/// The SHA-256 read from the disk every time (what was just downloaded is always checked this way).
+fn sha256_raw(p: &Path) -> Option<String> {
     let mut f = File::open(p).ok()?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
@@ -619,7 +646,7 @@ fn stage_files(comp: &Component, stage: &Path, fetch: Fetch, verify: &dyn Fn(&Pa
         }
     }
     for mem in comp.members {
-        if sha256_file(&stage.join(mem.name)).as_deref() != Some(mem.sha256) {
+        if sha256_raw(&stage.join(mem.name)).as_deref() != Some(mem.sha256) {
             return Err(format!("{}: {} no coincide con su SHA-256, no lo instalo", comp.title, mem.name));
         }
         check_signature(comp, mem, &stage.join(mem.name), verify)?;
@@ -960,6 +987,38 @@ mod tests {
 
     fn sha(b: &[u8]) -> String {
         hex(&Sha256::digest(b))
+    }
+
+    #[test]
+    fn hash_memo_follows_size_and_mtime() {
+        let d = tmp("memo");
+        let f = d.join("a.dll");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let write = |b: &[u8], t: std::time::SystemTime| {
+            fs::write(&f, b).unwrap();
+            File::options().write(true).open(&f).unwrap().set_modified(t).unwrap();
+        };
+        write(b"one", old);
+        assert_eq!(sha256_file(&f), Some(sha(b"one")));
+        assert!(HASHES.lock().unwrap().as_ref().unwrap().contains_key(&f), "a settled file is remembered");
+        // same size and mtime: the memo answers (proved by a content change it cannot see)
+        write(b"two", old);
+        assert_eq!(sha256_file(&f), Some(sha(b"one")));
+        // another mtime: hashed again
+        write(b"two", old + std::time::Duration::from_secs(1));
+        assert_eq!(sha256_file(&f), Some(sha(b"two")));
+        // another size: hashed again
+        write(b"three", old + std::time::Duration::from_secs(1));
+        assert_eq!(sha256_file(&f), Some(sha(b"three")));
+        // just written: never remembered, so a same-size rewrite right after is still seen
+        let g = d.join("b.dll");
+        fs::write(&g, b"new a").unwrap();
+        assert_eq!(sha256_file(&g), Some(sha(b"new a")));
+        assert!(!HASHES.lock().unwrap().as_ref().unwrap().contains_key(&g));
+        fs::write(&g, b"old a").unwrap();
+        assert_eq!(sha256_file(&g), Some(sha(b"old a")));
+        assert_eq!(sha256_file(&d.join("none.dll")), None);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

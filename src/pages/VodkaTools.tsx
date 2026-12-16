@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { errText, fmtInt } from "../api";
 import { Finding, mb, PrepMode, PrepResult, PrepState, ShaderStatus, VodkaDiagnosis, vodkaTools } from "../api-vodka-tools";
 import { LOCALE, t } from "../i18n";

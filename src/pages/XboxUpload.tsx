@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, CloudSlot, errText, FoundSave, SavePlace } from "../api";
 import { t } from "../i18n";
 import { Button, Field, Notice, Select } from "../ui";

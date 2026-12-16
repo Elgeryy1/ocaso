@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, Overview, PROFILE_LABEL } from "./api";
 import { Play } from "./pages/Play";
@@ -25,6 +25,7 @@ import { UpdateBanner, useSelfUpdate } from "./selfupdate";
 import { Button, Notice, Skeleton } from "./ui";
 import mark from "./assets/mark.svg";
 import { CacheAsk } from "./cacheAsk";
+import { ConfirmHost } from "./confirm";
 import { SettingsSearch } from "./SettingsSearch";
 import { t } from "./i18n";
 
@@ -70,15 +71,24 @@ export default function App() {
   const expert = ov?.config.mode === "experto" || consoleMode;
   const su = useSelfUpdate(!CONSOLE_START);
 
+  // The poll brings the same overview most of the time: only a change re-renders the page.
+  const last = useRef("");
   const refresh = useCallback(() => {
-    api.overview().then((o) => { setOv(o); setOvError(null); }).catch((e) => setOvError(String(e)));
+    api.overview().then((o) => {
+      const json = JSON.stringify(o);
+      if (json !== last.current) { last.current = json; setOv(o); }
+      setOvError(null);
+    }).catch((e) => setOvError(String(e)));
   }, []);
 
   const visible = PAGES.filter((p) => (p.console ? consoleMode : true) && (!p.expert || expert));
 
   useEffect(() => {
     refresh();
-    const iv = window.setInterval(refresh, 4000);
+    // No polling while the window is hidden (minimised, or behind the game in console mode).
+    const iv = window.setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
     const onHash = () => {
       setPage(hashPage());
       window.scrollTo(0, 0);
@@ -92,6 +102,7 @@ export default function App() {
     return () => {
       un3.then((f) => f());
       window.clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("hashchange", onHash);
       un1.then((f) => f());
       un2.then((f) => f());
@@ -118,7 +129,12 @@ export default function App() {
   // A page hidden by easy mode (an old bookmark, a link) still opens; it just is not in the menu.
   const showWizard = !!ov && !consoleMode && (wizard || !ov.config.onboarded);
   if (showWizard) {
-    return <Wizard ov={ov} refresh={refresh} onDone={() => { setWizard(false); window.location.hash = "jugar"; }} />;
+    return (
+      <>
+        <Wizard ov={ov} refresh={refresh} onDone={() => { setWizard(false); window.location.hash = "jugar"; }} />
+        <ConfirmHost />
+      </>
+    );
   }
 
   const needsRoot = !!ov && !ov.root_ok && !["ports", "ajustes", "ayuda"].includes(page);
@@ -127,6 +143,7 @@ export default function App() {
   return (
     <div className="shell">
       <CacheAsk />
+      <ConfirmHost />
       <aside className="rail">
         <a className="wordmark" href={home} aria-label={t("Ocaso, inicio")}>
           <img className="wordmark__mark" src={mark} width={44} height={44} alt="" />

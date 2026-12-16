@@ -163,7 +163,6 @@ const en: Record<string, string> = {
   "Solo mando. Se aplica la próxima vez que abras el juego.": "Controller only. It applies the next time you open the game.",
   "Solo teclado y ratón.": "Keyboard and mouse only.",
   "Mando y teclado a la vez, como viene.": "Controller and keyboard at the same time, as it comes.",
-  "Informe guardado en {path}. Pásaselo a quien te ayude: lleva los registros del juego, no tus partidas.": "Report saved in {path}. Give it to whoever is helping you: it has the game's logs, not your saves.",
   "Elige lo que te pasa. Te explico por qué y, si se puede arreglar con un botón, aquí está.": "Pick what's happening to you. I'll explain why and, if a button can fix it, it's right here.",
   "Me va lento o a pocos fps": "It's slow or low on fps",
   "Casi siempre es la memoria de la gráfica: el modo Series X pide más de lo que cabe en una de 8 GB y el juego se arrastra. Con Series S y el perfil rendimiento va mucho mejor.": "It's almost always the graphics card's memory: Series X mode asks for more than fits in an 8 GB one and the game crawls. With Series S and the performance profile it runs much better.",
@@ -261,5 +260,6 @@ const en: Record<string, string> = {
   "instalar modo consola": "install console mode",
   "Cierra el juego antes de reiniciar.": "Close the game before restarting.",
   "Para salir del modo consola: botón Start del mando, «volver a Windows». También se entra eligiendo la cuenta Consola en la pantalla de inicio. Ctrl+Alt+Supr funciona siempre.": "To leave console mode: Start button on the controller, \"back to Windows\". You can also get in by choosing the Console account on the sign-in screen. Ctrl+Alt+Del always works.",
+  "aceptar": "OK",
 };
 export default en;

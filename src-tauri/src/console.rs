@@ -84,13 +84,18 @@ pub struct ConsoleSetup {
     pub available: bool,
 }
 
-fn reg_value(name: &str) -> Option<String> {
-    let out = crate::util::hidden_command("reg.exe")
-        .args(["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon", "/v", name])
+/// Winlogon's values, read with one reg.exe instead of one per value.
+fn winlogon() -> String {
+    crate::util::hidden_command("reg.exe")
+        .args(["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"])
         .output()
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    text.lines().find(|l| l.trim_start().starts_with(name)).and_then(|l| l.split_whitespace().nth(2).map(|s| s.to_string()))
+        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+        .unwrap_or_default()
+}
+
+/// One value out of `reg query`'s listing ("    Name    REG_SZ    data").
+fn reg_value(listing: &str, name: &str) -> Option<String> {
+    listing.lines().find(|l| l.split_whitespace().next() == Some(name)).and_then(|l| l.split_whitespace().nth(2).map(|s| s.to_string()))
 }
 
 pub fn setup_status(resources: &std::path::Path) -> ConsoleSetup {
@@ -103,9 +108,10 @@ pub fn setup_status(resources: &std::path::Path) -> ConsoleSetup {
         }
     }
     if s.installed {
-        s.autologon_pending = reg_value("AutoAdminLogon").as_deref() == Some("1")
-            && reg_value("DefaultUserName").map(|u| u.eq_ignore_ascii_case(&s.user)).unwrap_or(false)
-            && reg_value("AutoLogonCount").map(|c| c != "0x0").unwrap_or(false);
+        let reg = winlogon();
+        s.autologon_pending = reg_value(&reg, "AutoAdminLogon").as_deref() == Some("1")
+            && reg_value(&reg, "DefaultUserName").map(|u| u.eq_ignore_ascii_case(&s.user)).unwrap_or(false)
+            && reg_value(&reg, "AutoLogonCount").map(|c| c != "0x0").unwrap_or(false);
     }
     s
 }
@@ -128,7 +134,14 @@ pub fn run_elevated(script: &std::path::Path, args: &[(&str, String)]) -> Res<()
         }
     }
     let (verb, exe, p) = (wide("runas"), wide("powershell.exe"), wide(&params));
+    // Called from a worker thread (console_setup runs in blocking()): ShellExecute wants COM set up
+    // on the calling thread, as Microsoft's documentation of ShellExecuteW says.
+    use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
+    let com = unsafe { CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32) } >= 0;
     let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), exe.as_ptr(), p.as_ptr(), std::ptr::null(), 1) } as isize;
+    if com {
+        unsafe { CoUninitialize() };
+    }
     if r <= 32 {
         return Err(if r == 5 { "Windows no dio permiso (se canceló la ventana de permisos)".into() } else { format!("no se pudo abrir el script ({r})") });
     }
@@ -168,8 +181,25 @@ pub fn ghelper_status() -> GHelper {
         _ => "desconocido",
     }
     .to_string();
+    // names only (polled every few seconds): no memory, CPU or exe path of every process
     let mut sys = sysinfo::System::new();
-    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing());
     let running = sys.processes().values().any(|p| p.name().to_string_lossy().eq_ignore_ascii_case("GHelper.exe"));
     GHelper { installed: true, running, performance, gpu }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_values_out_of_the_winlogon_listing() {
+        let listing = "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\r\n    AutoAdminLogon    REG_SZ    1\r\n    AutoLogonCount    REG_DWORD    0x2\r\n    DefaultUserName    REG_SZ    Consola\r\n    LegalNoticeText    REG_SZ    \r\n\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\AlternateShells\r\n";
+        assert_eq!(reg_value(listing, "AutoAdminLogon").as_deref(), Some("1"));
+        assert_eq!(reg_value(listing, "AutoLogonCount").as_deref(), Some("0x2"));
+        assert_eq!(reg_value(listing, "DefaultUserName").as_deref(), Some("Consola"));
+        assert_eq!(reg_value(listing, "LegalNoticeText"), None);
+        assert_eq!(reg_value(listing, "AutoAdmin"), None);
+        assert_eq!(reg_value("", "AutoAdminLogon"), None);
+    }
 }

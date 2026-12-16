@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { api, errText } from "../api";
 import { t } from "../i18n";
 import { CONTROL_GROUPS, keyFromEvent, keyFromMouse, keyName, SAFE_KEYS } from "../labels";
@@ -51,11 +51,17 @@ export function Controls({ running }: { running: boolean }) {
       else setCaptureNote(t("Esa tecla no está en la lista que LarpCity lee con seguridad. Asígnala desde F10, controles, dentro del juego."));
     };
     const onMouse = (e: MouseEvent) => {
+      // The row's own "cancel" button is a click, not a key to assign.
+      if (e.target instanceof Element && e.target.closest("[data-capture-cancel]")) return;
       const k = keyFromMouse(e.button);
       if (k) { e.preventDefault(); put(k); }
     };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("mousedown", onMouse, true);
+    // The instructions are under the row: bring them into view (clear of the save bar), and give the pad its way out.
+    const row = document.getElementById("capture-row");
+    row?.scrollIntoView({ block: "center" });
+    if (document.documentElement.classList.contains("pad-active")) row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
     return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("mousedown", onMouse, true); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capture]);
@@ -96,13 +102,6 @@ export function Controls({ running }: { running: boolean }) {
 
       {saved ? (
         <>
-          {capture ? (
-            <Notice tone="info">
-              {t("Pulsa la tecla o el botón del ratón para «{name}». Esc cancela, Supr la deja sin tecla.", { name: t(CONTROL_GROUPS.flatMap((g) => g.actions).find((a) => a.key === capture.key)?.name ?? "") })}
-              {captureNote ? <><br />{captureNote}</> : null}
-            </Notice>
-          ) : null}
-
           <div className="controls">
             {CONTROL_GROUPS.map((g) => (
               <section key={g.name} className="group" aria-labelledby={`cg-${g.name}`}>
@@ -117,7 +116,8 @@ export function Controls({ running }: { running: boolean }) {
                       const keys = split(value(a.key));
                       const dirty = a.key in draft && draft[a.key] !== (saved[a.key] ?? "none");
                       return (
-                        <tr key={a.key} className={capture?.key === a.key ? "is-capturing" : undefined}>
+                        <Fragment key={a.key}>
+                        <tr className={capture?.key === a.key ? "is-capturing" : undefined}>
                           <th scope="row">
                             <span className="action__name">{t(a.name)}</span>
                             {a.hint ? <span className="action__hint">{t(a.hint)}</span> : null}
@@ -133,6 +133,20 @@ export function Controls({ running }: { running: boolean }) {
                             <Button kind="quiet" onClick={() => setCapture({ key: a.key, add: true })}>{t("añadir")}</Button>
                           </td>
                         </tr>
+                        {capture?.key === a.key ? (
+                          <tr className="subrow is-capturing" id="capture-row">
+                            <td colSpan={3}>
+                              <div className="row">
+                                <p role="status">
+                                  {t("Pulsa la tecla o el botón del ratón para «{name}». Esc cancela, Supr la deja sin tecla.", { name: t(a.name) })}
+                                  {captureNote ? <><br />{captureNote}</> : null}
+                                </p>
+                                <button type="button" className="btn btn--quiet" data-capture-cancel onClick={() => { setCapture(null); setCaptureNote(null); }}><span>{t("cancelar")}</span></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>

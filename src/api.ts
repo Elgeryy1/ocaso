@@ -215,7 +215,8 @@ export const api = {
   hardware: () => invoke<Hardware>("hardware"),
   heavyProcesses: () => invoke<HeavyProcess[]>("heavy_processes"),
   endProcess: (pid: number) => invoke<void>("end_process", { pid }),
-  perfReport: () => invoke<LogReport>("perf_report"),
+  /** lite: summary, last sample and last pacing line only (what «jugar» polls while playing). */
+  perfReport: (lite = false) => invoke<LogReport>("perf_report", { lite }),
   diagnose: (deep: boolean) => invoke<Check[]>("diagnose", { deep }),
   pipelineCount: () => invoke<number>("pipeline_count"),
   zipLogs: () => invoke<string>("zip_logs"),

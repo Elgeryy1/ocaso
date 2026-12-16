@@ -15,6 +15,8 @@ export interface SelfUpdate {
   version: string;
   update: OcasoRelease | null;
   checking: boolean;
+  /** True once a check has answered: only then can Ocaso say it is up to date. */
+  checked: boolean;
   error: string | null;
   progress: { done: number; total: number } | null;
   /** The version being installed, "" when none. */
@@ -28,6 +30,7 @@ export function useSelfUpdate(auto: boolean): SelfUpdate {
   const [version, setVersion] = useState("");
   const [update, setUpdate] = useState<OcasoRelease | null>(null);
   const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [installing, setInstalling] = useState("");
@@ -38,6 +41,7 @@ export function useSelfUpdate(auto: boolean): SelfUpdate {
     setError(null);
     try {
       setUpdate(await api.ocasoCheck());
+      setChecked(true);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -49,7 +53,7 @@ export function useSelfUpdate(auto: boolean): SelfUpdate {
     if (!inTauri) { setVersion("2.1.10"); return; }
     getVersion().then(setVersion).catch(() => undefined);
     if (auto) {
-      const t = window.setTimeout(() => { api.ocasoCheck().then(setUpdate).catch(() => undefined); }, 4000);
+      const t = window.setTimeout(() => { api.ocasoCheck().then((u) => { setUpdate(u); setChecked(true); }).catch(() => undefined); }, 4000);
       return () => window.clearTimeout(t);
     }
   }, [auto]);
@@ -77,7 +81,7 @@ export function useSelfUpdate(auto: boolean): SelfUpdate {
     if (update) await installVersion(update.version);
   }, [update, installVersion]);
 
-  return { version, update, checking, error, progress, installing, checkNow, install, installVersion };
+  return { version, update, checking, checked, error, progress, installing, checkNow, install, installVersion };
 }
 
 /** The strip at the top of every page when a new Ocaso is out. */

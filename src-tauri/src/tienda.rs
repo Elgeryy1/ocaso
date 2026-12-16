@@ -159,6 +159,10 @@ pub struct Installed {
     /// When it was installed, YYYY-MM-DD HH:MM.
     #[serde(default)]
     pub when: String,
+    /// The files its build put in the library mod, relative to it: on an update only the others
+    /// (what the mod wrote while playing) come along.
+    #[serde(default)]
+    pub shipped: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -352,7 +356,7 @@ pub fn installed(paths: &Paths) -> Vec<Installed> {
 
 fn save_installed(paths: &Paths, i: &Installed) -> Res<()> {
     fs::create_dir_all(store_dir(paths)).map_err(err("crear la carpeta de la tienda"))?;
-    fs::write(store_dir(paths).join(format!("{}.json", i.id)), serde_json::to_string_pretty(i).unwrap()).map_err(err("guardar lo instalado"))
+    crate::util::write_atomic(&store_dir(paths).join(format!("{}.json", i.id)), serde_json::to_string_pretty(i).unwrap().as_bytes()).map_err(|e| format!("guardar lo instalado: {e}"))
 }
 
 /// Library mods the store made for trainers: never enabled in co-op.
@@ -828,34 +832,52 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
     }
 
     // 1. The library mod. On an update, files the mod wrote while playing (its settings, saved
-    //    outfits...) come along: whatever the old copy has that the new zip does not.
+    //    outfits...) come along: whatever the old copy has that the old build did not ship and the
+    //    new zip does not bring.
     let mut library_id = String::new();
+    let mut shipped = vec![];
     if lib_stage.is_dir() {
+        let mut rels = vec![];
+        files_under(&lib_stage, &lib_stage, &mut rels);
+        shipped = rels.iter().map(|r| r.to_string_lossy().replace('\\', "/")).collect();
+        shipped.sort();
         if let Some(o) = old.as_ref().filter(|o| !o.library_id.is_empty()) {
             let old_dir = crate::mods::library_dir(paths, &o.library_id);
-            carry_user_files(&old_dir, &old_dir, &lib_stage);
+            carry_user_files(&old_dir, &old_dir, &lib_stage, &o.shipped);
         }
         let info = crate::mods::add(paths, vec![lib_stage.to_string_lossy().into_owned()], Some(e.name.clone()))?;
         library_id = info.id.clone();
         let src = format!("tienda: {} {}", e.page, b.version);
-        crate::mods::set_source(paths, &library_id, &src)?;
-        crate::mods::set_enabled(paths, &library_id, crate::util::Profile::Main, true)?;
-        crate::mods::set_enabled(paths, &library_id, crate::util::Profile::Sandbox, true)?;
-        if !e.trainer {
-            if let Some(o) = old.as_ref() {
-                if !o.library_id.is_empty() && crate::mods::enabled_in(paths, &o.library_id, crate::util::Profile::Coop) {
-                    crate::mods::set_enabled(paths, &library_id, crate::util::Profile::Coop, true)?;
+        let enable = || -> Res<()> {
+            crate::mods::set_source(paths, &library_id, &src)?;
+            // An update keeps where the player had it on or off; a new install goes into historia and sandbox.
+            let before = old.as_ref().map(|o| o.library_id.clone()).filter(|id| !id.is_empty());
+            for p in [crate::util::Profile::Main, crate::util::Profile::Sandbox, crate::util::Profile::Coop] {
+                let on = match &before {
+                    Some(id) => crate::mods::enabled_in(paths, id, p),
+                    None => p != crate::util::Profile::Coop,
+                };
+                if on && !(e.trainer && p == crate::util::Profile::Coop) {
+                    crate::mods::set_enabled(paths, &library_id, p, true)?;
                 }
             }
+            Ok(())
+        };
+        if let Err(x) = enable() {
+            let _ = crate::mods::remove(paths, &library_id);
+            return Err(x);
         }
     }
 
     // 2. Beside the exe. A file that is ours from the old version is replaced; anything else is
     //    backed up first; settings files in `keep` stay as they are.
     let dir = exe_dir(paths);
-    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone(), conflicts: e.conflicts.clone(), when: now() };
+    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone(), conflicts: e.conflicts.clone(), when: now(), shipped };
     let backup_root = paths.backups().join(format!("tienda-{}-{}", e.id, crate::util::stamp()));
     let prior = inst.backups.len();
+    // For the undo: the files this run wrote, and the old version's files it replaced (copied first).
+    let mut wrote: Vec<String> = vec![];
+    let mut ours_before: Vec<(String, String)> = vec![];
     let placing = (|| -> Res<()> {
         for rel in &beside {
             let to = dir.join(rel);
@@ -867,13 +889,15 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
                 }
                 continue;
             }
-            if to.exists() && !was_ours {
-                let copy = backup_root.join(rel);
+            if to.exists() {
+                let copy = if was_ours { stage.join("anterior").join(rel) } else { backup_root.join(rel) };
                 fs::create_dir_all(copy.parent().unwrap()).map_err(err("hacer la copia de seguridad"))?;
                 fs::copy(&to, &copy).map_err(err("hacer la copia de seguridad"))?;
-                inst.backups.push((rel.clone(), copy.to_string_lossy().into_owned()));
+                let pair = (rel.clone(), copy.to_string_lossy().into_owned());
+                if was_ours { ours_before.push(pair) } else { inst.backups.push(pair) }
             }
             fs::create_dir_all(to.parent().unwrap()).map_err(err("crear la carpeta"))?;
+            wrote.push(rel.clone());
             fs::copy(beside_stage.join(rel), &to).map_err(err("poner un archivo del mod"))?;
             inst.placed.push(rel.clone());
         }
@@ -886,8 +910,11 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
         Ok(())
     })();
     if let Err(x) = placing {
-        // Undo: what was placed goes, what this run backed up comes back, the new library mod goes.
-        undo_beside(&dir, &Installed { placed: inst.placed.clone(), backups: inst.backups[prior..].to_vec(), ..Default::default() });
+        // Undo: what this run wrote goes, what it replaced (another program's files and the old
+        // version's) comes back, the new library mod goes: the old version stays as it was.
+        let mut back = inst.backups[prior..].to_vec();
+        back.extend(ours_before);
+        undo_beside(&dir, &Installed { placed: wrote, backups: back, ..Default::default() });
         if !library_id.is_empty() {
             let _ = crate::mods::remove(paths, &library_id);
         }
@@ -914,13 +941,20 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
     Ok(line)
 }
 
-fn carry_user_files(base: &Path, dir: &Path, into: &Path) {
+/// Copies into the new version what the old library copy has that the mod wrote itself: never a file
+/// the old build shipped (`shipped`, empty for mods installed before Ocaso kept that list) nor a
+/// .dll or .asi, so a file the new version renamed or dropped is not loaded beside its replacement.
+fn carry_user_files(base: &Path, dir: &Path, into: &Path, shipped: &[String]) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for x in rd.flatten() {
         let p = x.path();
         let Ok(rel) = p.strip_prefix(base) else { continue };
+        let key = rel.to_string_lossy().replace('\\', "/");
+        let lower = key.to_ascii_lowercase();
         if p.is_dir() {
-            carry_user_files(base, &p, into);
+            carry_user_files(base, &p, into, shipped);
+        } else if lower.ends_with(".dll") || lower.ends_with(".asi") || shipped.iter().any(|s| s.eq_ignore_ascii_case(&key)) {
+            continue;
         } else if rel != Path::new("mod.json") && !into.join(rel).exists() {
             let to = into.join(rel);
             if let Some(parent) = to.parent() {
@@ -1132,6 +1166,76 @@ mod tests {
         (root, paths)
     }
 
+    /// A store entry whose build is a zip made here, put where Ocaso keeps its downloads, so it
+    /// installs without the internet.
+    fn local_build(paths: &Paths, version: &str, files: &[(&str, &[u8])], library: &str, beside: &[&str]) -> Entry {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut buf);
+            for (name, bytes) in files {
+                z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(bytes).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        let bytes = buf.into_inner();
+        let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+        fs::create_dir_all(cache_dir(paths)).unwrap();
+        fs::write(cache_dir(paths).join(format!("{}.bin", cache_key("prueba", version))), &bytes).unwrap();
+        let b = Build {
+            ports: vec!["larpcity".into()],
+            version: version.into(),
+            url: "https://github.com/a/prueba/releases/download/v1/prueba.zip".into(),
+            sha256: sha,
+            library: library.into(),
+            beside_exe: beside.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
+        };
+        Entry { id: "prueba".into(), name: "Prueba".into(), page: "https://github.com/a/prueba".into(), builds: vec![b], ..Default::default() }
+    }
+
+    /// An update keeps the player's on/off per profile, brings what the mod wrote, and never a file
+    /// the old version shipped that the new one renamed or dropped.
+    #[test]
+    fn an_update_keeps_choices_and_drops_old_files() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (root, paths) = fake_larp("update-lib");
+        let v1 = local_build(&paths, "1.0", &[("Foo.asi", b"asi 1"), ("Foo/a.dll", b"a"), ("Foo/notes.txt", b"old")], ".", &[]);
+        install(&paths, &v1, |_, _, _| ()).unwrap();
+        let l1 = installed(&paths).remove(0).library_id;
+        assert!(crate::mods::enabled_in(&paths, &l1, crate::util::Profile::Sandbox));
+        crate::mods::set_enabled(&paths, &l1, crate::util::Profile::Sandbox, false).unwrap();
+        fs::write(crate::mods::library_dir(&paths, &l1).join("Foo").join("mine.txt"), b"mine").unwrap();
+        let v2 = local_build(&paths, "2.0", &[("Foo.asi", b"asi 2"), ("Foo/b.dll", b"b")], ".", &[]);
+        install(&paths, &v2, |_, _, _| ()).unwrap();
+        let i = installed(&paths).remove(0);
+        assert_eq!(i.shipped, ["Foo.asi", "Foo/b.dll"]);
+        let lib = crate::mods::library_dir(&paths, &i.library_id);
+        assert!(lib.join("Foo").join("mine.txt").is_file(), "what the mod wrote comes along");
+        assert!(!lib.join("Foo").join("a.dll").exists() && !lib.join("Foo").join("notes.txt").exists(), "what v1 shipped does not");
+        assert!(crate::mods::enabled_in(&paths, &i.library_id, crate::util::Profile::Main));
+        assert!(!crate::mods::enabled_in(&paths, &i.library_id, crate::util::Profile::Sandbox), "off where the player had it off");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// An update that fails halfway beside the exe leaves the old version's files as they were.
+    #[test]
+    fn a_failed_update_leaves_the_old_version_working() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (root, paths) = fake_larp("update-fail");
+        let bin = root.join("bin");
+        let v1 = local_build(&paths, "1.0", &[("loader.dll", b"loader 1"), ("x.dll", b"x 1")], "", &["loader.dll", "x.dll"]);
+        install(&paths, &v1, |_, _, _| ()).unwrap();
+        // v2 also brings y.dll, and something there cannot be backed up (a folder): it fails at that point
+        fs::create_dir_all(bin.join("y.dll")).unwrap();
+        let v2 = local_build(&paths, "2.0", &[("loader.dll", b"loader 2"), ("x.dll", b"x 2"), ("y.dll", b"y")], "", &["loader.dll", "x.dll", "y.dll"]);
+        assert!(install(&paths, &v2, |_, _, _| ()).is_err());
+        assert_eq!(fs::read(bin.join("loader.dll")).unwrap(), b"loader 1");
+        assert_eq!(fs::read(bin.join("x.dll")).unwrap(), b"x 1");
+        assert_eq!(installed(&paths)[0].version, "1.0");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// Every mod of the catalogue for real, each in a fresh test LarpCity (and VODKA when it is for
     /// it): what it needs first, then it; every file where the catalogue says; then everything
     /// removed and the folders as they were. OCASO_SOLO=id1,id2 limits it to some mods.
@@ -1277,6 +1381,7 @@ mod tests {
     #[test]
     #[ignore = "downloads about 10 MB of mods from GitHub"]
     fn real_addons_in_a_test_larpcity() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
         let c = catalog_file();
         let get = |id: &str| c.mods.iter().find(|e| e.id == id).unwrap().clone();
         let (root, paths) = fake_larp("addons");
@@ -1298,7 +1403,6 @@ mod tests {
         }
         assert!(!bin.join("plugins").exists() && !bin.join("scripts").exists() && !bin.join("xinput1_4.dll").exists());
         // The Kerosene side and a mod on its own: only the files each needs go into the library.
-        install(&paths, &get("vi-vignette"), |_, _, _| ()).unwrap();
         install(&paths, &get("kerosene"), |_, _, _| ()).unwrap();
         for id in ["spotify-radio", "imz-map-editor", "simplecamera-kerosene"] {
             install(&paths, &get(id), |_, _, _| ()).unwrap();
@@ -1311,7 +1415,6 @@ mod tests {
             v
         };
         assert_eq!(files("spotify-radio"), ["SpotifyRadio.asi", "mod.json"]);
-        assert_eq!(files("vi-vignette"), ["mod.json", "vi_vignette.dll"]);
         assert_eq!(files("imz-map-editor"), ["IMZMapEditor", "IMZMapEditor.asi", "mod.json"]);
         assert_eq!(files("simplecamera-kerosene"), ["SimpleCamera.asi", "mod.json"]);
         assert!(remove(&paths, "kerosene").is_err());

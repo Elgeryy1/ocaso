@@ -20,6 +20,7 @@ export default {
   "El juego está abierto: ciérralo para abrir el online desde aquí.": "The game is open: close it to open online from here.",
   "{name} es un menú de trucos y se cargaría en el online: quítalo en «tienda» para jugar con otros.": "{name} is a cheat menu and it would load online: remove it in “store” to play with others.",
   "tu nombre": "your name",
+  "nombre guardado": "name saved",
   "Cómo te ven los demás en VI:MP (AmericasM usa tu cuenta de su launcher)": "How others see you in VI:MP (AmericasM uses your account in its launcher)",
   "el de Windows": "your Windows one",
   "elige multijugador": "pick a multiplayer",

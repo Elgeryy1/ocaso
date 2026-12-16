@@ -162,6 +162,7 @@ const en: Record<string, string> = {
 export default en;
 
 export const TEMPLATES: [string, string][] = [
+  ["No se pudo hacer la copia de tus partidas antes de jugar ({0}); juegas igual.", "Your saves couldn't be backed up before playing ({0}); you're playing anyway."],
   // ---------- util.rs ----------
   // "jugar" and "actualizar LarpCity" are also interface words ("play", "update LarpCity"): whole sentences here
   ["el juego está abierto ({0}): ciérralo antes de jugar", "the game is open ({0}): close it before playing"],

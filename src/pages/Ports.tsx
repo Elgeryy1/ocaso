@@ -6,6 +6,7 @@ import { api, errText, fmt1, FoundPort, Overview, PortOffer, PortsState, PortVie
 import { Button, Notice, PageHead, Skeleton } from "../ui";
 import { t } from "../i18n";
 import { LarpSetup } from "./LarpSetup";
+import { ask } from "../confirm";
 
 // Every program that can run the game, side by side. LarpCity is the one Ocaso drives fully and
 // "jugar" uses the active one; ReVIctory, Darner and VODKA open with their own menus. The catalogue below
@@ -78,17 +79,17 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     }
   };
   const detect = () => act("detect", async () => { setFound(await api.portsDetect()); });
-  const remove = (p: PortView) => {
-    if (!window.confirm(t("¿Quitar «{name}» de la lista?\n\nSu carpeta ({root}) se queda como está, con sus partidas y su caché. Puedes volver a añadirla cuando quieras.", { name: p.name, root: p.root }))) return;
+  const remove = async (p: PortView) => {
+    if (!(await ask(t("¿Quitar «{name}» de la lista?\n\nSu carpeta ({root}) se queda como está, con sus partidas y su caché. Puedes volver a añadirla cuando quieras.", { name: p.name, root: p.root }), { kind: "warning", okLabel: t("quitar"), cancelLabel: t("cancelar") }))) return;
     act(`rm-${p.id}`, () => api.portsRemove(p.id), t("«{name}» ya no está en la lista. Su carpeta sigue en su sitio.", { name: p.name }));
   };
   // Switching only picks which LarpCity «jugar» opens. One without a shader cache is said out loud:
   // its first game spends 30 to 60 minutes building it, and the player's own cache is in the other.
-  const pickPort = (p: PortView) => {
+  const pickPort = async (p: PortView) => {
     if (!p.has_cache) {
       const withCache = st?.ports.find((q) => q.managed && q.has_cache && q.id !== p.id);
       const extra = withCache ? t("\n\n«{name}» ya tiene la suya: con ese no esperas.", { name: withCache.name }) : "";
-      if (!window.confirm(t("«{name}» aún no tiene caché de shaders.\n\nLa primera partida con él tardará de 30 a 60 minutos en prepararla.{extra}\n\n¿Usarlo igualmente?", { name: p.name, extra }))) return;
+      if (!(await ask(t("«{name}» aún no tiene caché de shaders.\n\nLa primera partida con él tardará de 30 a 60 minutos en prepararla.{extra}\n\n¿Usarlo igualmente?", { name: p.name, extra }), { kind: "warning" }))) return;
     }
     act(`on-${p.id}`, () => api.portsActivate(p.id), t("Ahora «jugar» abre «{name}».", { name: p.name }));
   };
@@ -207,7 +208,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     ) : (
                       <Button onClick={addFolder} disabled={running || busy !== null}>{t("ya lo tengo: elegir carpeta")}</Button>
                     )}
-                    <Button kind="quiet" onClick={() => openUrl(o.how === "update" ? `https://github.com/${o.repo}` : o.page)}>{t("ver en GitHub")}</Button>
+                    <Button kind="quiet" onClick={() => openUrl(o.how === "update" ? `https://github.com/${o.repo}` : o.page).catch((e) => setErr(errText(e)))}>{t("ver en GitHub")}</Button>
                   </div>
                 </article>
               );

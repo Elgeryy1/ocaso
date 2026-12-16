@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "../confirm";
 import { api, DiscordConfig, DiscordState, errText, OcasoRelease, Overview, PowerStatus } from "../api";
 import { Button, Field, Notice, PageHead, Readout, Segmented, Select, Toggle } from "../ui";
 import { ConsoleSetupSection } from "./ConsoleSetup";
@@ -52,6 +53,9 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
     if (ok) await su.installVersion(v);
   }
 
+  // Opening a folder can fail (it was moved, Explorer refused): say so instead of doing nothing.
+  const openFolder = (which: string) => api.openFolder(which).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
+
   async function shortcut() {
     setBusy(true);
     try { const p = await api.createShortcut(); setMsg({ tone: "ok", text: t("Acceso directo creado: {path}", { path: p }) }); }
@@ -91,7 +95,7 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
           {su.update ? <Button kind="primary" onClick={su.install} busy={su.installing === su.update.version} disabled={!!ov.running_pid || !!su.installing}>{t("instalar {version}", { version: su.update.version + (su.update.beta ? " (beta)" : "") })}</Button> : null}
           <Button kind="quiet" onClick={loadVersions} busy={versionsBusy}>{versions ? t("volver a mirar las versiones") : t("ver todas las versiones")}</Button>
         </div>
-        {!su.checking && !su.update && su.version && !su.error ? <p className="muted">{t("Tienes la última versión de tu canal.")}</p> : null}
+        {su.checked && !su.checking && !su.update && su.version && !su.error ? <p className="muted">{t("Tienes la última versión de tu canal.")}</p> : null}
         {su.error ? <Notice tone="warn">{t(su.error)}</Notice> : null}
         {su.installing ? <p className="muted" role="status">{su.progress?.total
           ? t("Instalando la {version} ({pct} %)… Ocaso se cerrará y se abrirá con esa versión.", { version: su.installing, pct: Math.round((su.progress.done / su.progress.total) * 100) })
@@ -125,8 +129,8 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
         <div className="row">
           <a className="btn btn--secondary" href="#ports"><span>{t("cambiar en ports")}</span></a>
           {cfg.mode === "experto" ? <Button kind="quiet" onClick={pickRoot}>{t("elegir carpeta a mano")}</Button> : null}
-          {ov.root_ok ? <Button kind="quiet" onClick={() => api.openFolder("root")}>{t("abrir")}</Button> : null}
-          {ov.root_ok ? <Button kind="quiet" onClick={() => api.openFolder("game")}>{t("abrir carpeta del juego")}</Button> : null}
+          {ov.root_ok ? <Button kind="quiet" onClick={() => openFolder("root")}>{t("abrir")}</Button> : null}
+          {ov.root_ok ? <Button kind="quiet" onClick={() => openFolder("game")}>{t("abrir carpeta del juego")}</Button> : null}
         </div>
       </section>
 
@@ -139,7 +143,7 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
               onChange={(v) => set({ keep_auto_backups: parseInt(v) })} />
           </Field>
           <p className="group__line">{t("Antes de cambiar settings.ini, options.ini o controls.ini, Ocaso guarda el archivo anterior en enhanced\\backups\\config. La caché de shaders y pipelines no se toca nunca.")}</p>
-          <div className="row"><Button kind="quiet" onClick={() => api.openFolder("backups")} disabled={!ov.root_ok}>{t("abrir copias")}</Button></div>
+          <div className="row"><Button kind="quiet" onClick={() => openFolder("backups")} disabled={!ov.root_ok}>{t("abrir copias")}</Button></div>
         </div>
       </section>
 
@@ -159,13 +163,16 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
 
 function LaptopSection({ on, refresh }: { on: boolean; refresh: () => void }) {
   const [st, setSt] = useState<PowerStatus | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => { api.powerStatus().then(setSt).catch(() => setSt(null)); }, [on]);
   return (
     <section className="group" aria-labelledby="ls-laptop">
       <h2 id="ls-laptop">{t("portátil")}</h2>
       <p className="group__line">{t("Con batería, el juego arranca con el perfil rendimiento y en Series S. Al jugar con el cargador vuelve tu configuración, y si la gráfica pasa de 87 °C Ocaso te avisa.")}</p>
+      {err ? <Notice tone="error">{err}</Notice> : null}
       <div className="stack">
-        <Toggle id="ls-laptop-on" label={t("modo portátil")} checked={on !== false} onChange={(v) => api.setConfig({ laptop_mode: v }).then(refresh)} />
+        <Toggle id="ls-laptop-on" label={t("modo portátil")} checked={on !== false}
+          onChange={(v) => api.setConfig({ laptop_mode: v }).then(() => { setErr(null); refresh(); }).catch((e) => setErr(t(errText(e))))} />
         {st ? (
           <p className="muted">
             {[
@@ -188,7 +195,12 @@ function DiscordSection() {
   const [st, setSt] = useState<DiscordState | null>(null);
   const [id, setId] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const load = () => api.discordState().then((s) => { setSt(s); setId((cur) => cur || s.config.app_id); }).catch(() => undefined);
+  // The field takes the saved ID once; after that it is the player's, even empty.
+  const filled = useRef(false);
+  const load = () => api.discordState().then((s) => {
+    setSt(s);
+    if (!filled.current) { filled.current = true; setId(s.config.app_id); }
+  }).catch(() => undefined);
   useEffect(() => { load(); const t = window.setInterval(load, 4000); return () => window.clearInterval(t); }, []);
   if (!st) return null;
   const save = (patch: Partial<DiscordConfig>) => api.discordSet({ ...st.config, ...patch }).then(() => { setErr(null); load(); }).catch((e) => setErr(t(errText(e))));
@@ -205,7 +217,7 @@ function DiscordSection() {
             <div className="row">
               <input id="ls-discord-id" className="input" inputMode="numeric" value={id} maxLength={24} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} />
               <Button onClick={() => save({ app_id: id })} disabled={id === st.config.app_id}>{t("guardar")}</Button>
-              <Button kind="quiet" onClick={() => openUrl("https://discord.com/developers/applications")}>{t("abrir Discord Developers")}</Button>
+              <Button kind="quiet" onClick={() => openUrl("https://discord.com/developers/applications").catch((e) => setErr(t(errText(e))))}>{t("abrir Discord Developers")}</Button>
             </div>
           </Field>
         </details>

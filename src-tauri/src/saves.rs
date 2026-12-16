@@ -153,10 +153,23 @@ pub fn backup(paths: &Paths, profile: Profile, label: &str, auto: bool, keep_aut
         .collect();
     let name = if clean.is_empty() { format!("{kind}-{}.zip", stamp()) } else { format!("{kind}-{}-{clean}.zip", stamp()) };
     let dest = dir.join(&name);
-    let files = zip_dir(&src, &dest)?;
+    // Written under another name and renamed when complete: a copy that fails halfway (a locked
+    // file, a full disk) never shows up as a backup nor counts among the automatic ones.
+    let part = dir.join(format!("~{name}.part"));
+    let files = match zip_dir(&src, &part) {
+        Ok(n) => n,
+        Err(e) => {
+            let _ = fs::remove_file(&part);
+            return Err(e);
+        }
+    };
     if files == 0 {
-        let _ = fs::remove_file(&dest);
+        let _ = fs::remove_file(&part);
         return Ok(None);
+    }
+    if let Err(e) = fs::rename(&part, &dest) {
+        let _ = fs::remove_file(&part);
+        return Err(format!("guardar la copia: {e}"));
     }
     if auto {
         rotate(&dir, "auto-", keep_auto.max(1) as usize);
@@ -471,6 +484,33 @@ fn profile_name(p: Profile) -> &'static str {
 #[cfg(test)]
 mod import_tests {
     use super::*;
+
+    /// A backup that cannot be completed leaves no zip behind; a good one is listed.
+    #[test]
+    fn a_failed_backup_leaves_nothing() {
+        let root = std::env::temp_dir().join(format!("ocaso-saves-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(root.join("data")).unwrap();
+        fs::write(root.join("bin").join("larp.exe"), b"MZ").unwrap();
+        let paths = Paths::new(&root.to_string_lossy()).unwrap();
+        let saves = paths.saves_dir(Profile::Main);
+        fs::create_dir_all(saves.join("a")).unwrap();
+        fs::write(saves.join("a").join("0"), b"partida").unwrap();
+        let ok = backup(&paths, Profile::Main, "", true, 10).unwrap().unwrap();
+        assert!(ok.auto && ok.size > 0);
+        // a file the copy cannot read: Windows will not open a file that is held exclusively
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _held = fs::OpenOptions::new().read(true).write(true).share_mode(0).open(saves.join("a").join("0")).unwrap();
+            assert!(backup(&paths, Profile::Main, "rota", true, 10).is_err());
+            let names: Vec<String> = fs::read_dir(backup_dir(&paths, Profile::Main)).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            assert_eq!(names.len(), 1, "{names:?}");
+        }
+        assert_eq!(list_backups(&paths, Profile::Main).len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn finds_the_saves_tree_anywhere() {
