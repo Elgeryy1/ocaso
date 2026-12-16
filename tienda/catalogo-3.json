@@ -75,6 +75,35 @@
       "builds": [
         {
           "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.6.2",
+          "date": "2026-12-15",
+          "changelog": "- Fixes the menu not showing with AMD-NR OptiScaler and ReShade.\n- DualSense adaptive triggers back, and DualShock 4 / DualSense read on ports without SDL3 (such as VODKA).\n- Faster vehicle spawn on VODKA, key bindings for menu rows and up to 64 Luau scripts.\n- New functions for mods (items for peds, bank balance, phone, map sprites), as VI Emotes and Leonida Exchange need.",
+          "url": "https://github.com/letilav0/VISE/releases/download/v0.6.2/VISE-Runner-Bundle-0.6.2-windows-x64.zip",
+          "sha256": "55b56d9967b983a8c5e0f09a433e051b9914887eb33e6e427603b5f421fc5cb2",
+          "size": 6045432,
+          "beside_exe": [
+            "VISE-Runner-Bundle-0.6.2-windows-x64/xinput1_4.dll",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/vise_core.dll",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/vise.ini",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/vise-bundle.json",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/plugins/vise-luau.asi",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/plugins/vise-menu.asi",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/plugins/vise-mnk.asi",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/plugins/vise-vfs.asi",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/profiles/",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/scripts/lib/",
+            "VISE-Runner-Bundle-0.6.2-windows-x64/licenses/"
+          ],
+          "beside_base": "VISE-Runner-Bundle-0.6.2-windows-x64/",
+          "keep": [
+            "vise.ini"
+          ]
+        },
+        {
+          "ports": [
             "larpcity"
           ],
           "version": "0.6.0",
