@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { valueLabel } from "../labels";
 import { Button, Field, Notice, Readout, Segmented, Select, Toggle } from "../ui";
 import { CrashCard } from "./CrashCard";
+import { VodkaPreflight, vodkaUpdateApi } from "../api-vodka-update";
 
 const INPUT_HINT: Record<string, string> = {
   auto: t("Mando y teclado con ratón a la vez, como viene LarpCity."),
@@ -24,6 +25,9 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   const [busy, setBusy] = useState<ProfileKey | "safe" | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const isVodka = ov.port_name === "VODKA";
+  // VODKA's check before playing (vodka_preflight, vodka_update.rs): shown only when it finds something.
+  const [pre, setPre] = useState<VodkaPreflight | null>(null);
 
   useEffect(() => {
     api.listSlots("main").then(setSlots).catch(() => setSlots([]));
@@ -31,7 +35,9 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     api.getOptions().then(setOpts).catch(() => setOpts(null));
     api.modsState().then((m) => setMods({ main: m.library.filter((x) => x.main).length, sandbox: m.library.filter((x) => x.sandbox).length })).catch(() => setMods(null));
     api.pipelineCount().then(setPipelines).catch(() => setPipelines(null));
-  }, [running]);
+    if (isVodka && !running) vodkaUpdateApi.preflight("main").then(setPre).catch(() => setPre(null));
+    else setPre(null);
+  }, [running, isVodka]);
 
   useEffect(() => {
     if (!running) { setLive(null); return; }
@@ -54,7 +60,7 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     try {
       const r = await api.play(profile, safe);
       const parts = [t("{port} arrancado (proceso {pid}).", { port: ov.port_name || "LarpCity", pid: r.pid })];
-      if (safe) parts.push(t("Modo seguro: sin mods, solo esta partida."));
+      if (safe) parts.push(isVodka ? t("Modo seguro: sin mods y sin las opciones experimentales de VODKA, solo esta partida.") : t("Modo seguro: sin mods, solo esta partida."));
       if (r.backup) parts.push(t("Copia de partidas: {path}.", { path: r.backup }));
       if (r.mods.length) parts.push(t("Mods cargados: {mods}.", { mods: r.mods.join(", ") }));
       if (r.power) parts.push(t(r.power));
@@ -105,12 +111,26 @@ export function Play({ ov, refresh }: { ov: Overview; refresh: () => void }) {
               {t("jugar en sandbox")}
             </Button>
           ) : null}
-          <Button kind="quiet" onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null} title={t("Una partida con todos los mods apagados, sin desinstalar nada")}>
+          <Button kind="quiet" onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null} title={isVodka ? t("Una partida sin mods y con Frame Warp, Neural Rendering y el arreglo de lluvia apagados; después todo vuelve como estaba") : t("Una partida con todos los mods apagados, sin desinstalar nada")}>
             {t("sin mods")}
           </Button>
         </div>
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-        <CrashCard last={ov.last_session} running={running} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
+        {pre?.vodka && pre.findings.length ? (
+          <section className="group" aria-labelledby="pre-h">
+            <h2 id="pre-h">{pre.ok ? t("antes de jugar, revisa esto") : t("así VODKA no va a arrancar")}</h2>
+            <ul className="checks">
+              {pre.findings.map((f, i) => (
+                <li key={f.code + i} className={`check check--${f.level === "block" ? "fail" : f.level}`}>
+                  <span className="check__status">{f.level === "block" ? t("fallo") : f.level === "warn" ? t("revisar") : t("info")}</span>
+                  <div className="check__body"><p>{t(f.text)}</p></div>
+                  <span />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <CrashCard last={ov.last_session} running={running} isVodka={isVodka} busy={busy === "safe"} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
         {running ? (
           <Notice tone="info">{t("El juego está abierto. Los ajustes gráficos se cambian ahora desde el menú F10 dentro del juego.")}</Notice>
         ) : null}

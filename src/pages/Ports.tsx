@@ -175,7 +175,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             })}
           </div>
         )}
-        {st?.ports.some((p) => !p.managed) ? <p className="muted">{t("Los controles y el co-op de Ocaso son solo para LarpCity. Darner y ReVIctory se ajustan desde su propio menú.")}</p> : null}
+        {st?.ports.some((p) => !p.managed) ? <p className="muted">{t("Los controles y el online de Ocaso son para LarpCity y VODKA. Darner y ReVIctory se ajustan desde su propio menú.")}</p> : null}
       </section>
 
       <section className="stack" aria-labelledby="cat-h">

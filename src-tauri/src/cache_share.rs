@@ -3,6 +3,10 @@
 //! the pipeline store also needs the same driver. It never overwrites or deletes a file of the
 //! target cache: translated shaders are added where missing, and the pipeline store is taken only
 //! when the target has none.
+//!
+//! VODKA keeps the same two folders but its own entry formats (see `shaders.rs`): a VODKA cache is
+//! only ever exchanged with another VODKA of the same translation format, never with LarpCity, and
+//! only entries that read as whole in that format are carried, so formats are never mixed.
 
 use crate::util::{ensure_not_running, err, stamp, Paths, Res};
 use serde::{Deserialize, Serialize};
@@ -29,6 +33,43 @@ pub struct Manifest {
     pub parts: Vec<String>,
     pub files: u64,
     pub bytes: u64,
+    /// "vodka" for a VODKA cache; empty for LarpCity (and every export made before VODKA).
+    pub port: String,
+    /// VODKA's translation entry format (VSH5), the one every exported translation is in.
+    pub shader_format: String,
+}
+
+/// Which cache this install builds: (build identity, port, shader format). LarpCity's identity is
+/// its BUILD.txt line; VODKA has no BUILD.txt, and the versions that read the same entries (0.7.2 to
+/// 0.7.5, CHANGELOG.md:5-14 and :89 of VODKA) share one identity, their entry format.
+pub fn identity(paths: &Paths) -> (String, String, String) {
+    if paths.vodka {
+        let f = crate::shaders::SHADER_FORMAT.to_string();
+        (format!("VODKA {f}"), "vodka".into(), f)
+    } else {
+        (crate::system::build_info(paths).0, String::new(), String::new())
+    }
+}
+
+/// For VODKA, whether a cache file is whole in the format this VODKA reads: translations of the
+/// installed format, PSO blobs whose header matches their size. Leftovers of interrupted writes,
+/// and anything else in those folders, are not carried.
+fn vodka_entry_ok(path: &Path, rel: &str, fmt: &str) -> bool {
+    use std::io::Read;
+    let name = rel.rsplit('/').next().unwrap_or("");
+    if name.starts_with(".tmp-") || name.ends_with(".tmp") {
+        return false;
+    }
+    if rel.starts_with("shaders/") {
+        let len = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        let mut head = [0u8; 4];
+        let read = fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok();
+        return read && crate::shaders::vsh_format(&head, len).as_deref() == Some(fmt);
+    }
+    if rel.starts_with("pipelines/blobs") {
+        return crate::shaders::blob_ok(path, false);
+    }
+    true
 }
 
 #[derive(Serialize, Clone)]
@@ -113,13 +154,17 @@ pub fn export(paths: &Paths, dest: &Path, progress: impl Fn(Progress)) -> Res<St
             parts.push(part.to_string());
         }
     }
+    let (line, port, fmt) = identity(paths);
+    if !port.is_empty() {
+        files.retain(|(rel, _)| vodka_entry_ok(&cache.join(rel), rel, &fmt));
+    }
     if files.is_empty() {
         return Err("tu caché está vacía: juega una vez antes de exportarla".into());
     }
     let total: u64 = files.iter().map(|f| f.1).sum();
-    let (line, _) = crate::system::build_info(paths);
     let (gpu, driver) = gpu_now();
-    let out = dest.join(format!("cache-larp-{}-{}", crate::system::version_of(&line), stamp()));
+    let label = if port.is_empty() { format!("larp-{}", crate::system::version_of(&line)) } else { format!("vodka-{}", fmt.to_ascii_lowercase()) };
+    let out = dest.join(format!("cache-{label}-{}", stamp()));
     fs::create_dir_all(&out).map_err(err("crear la carpeta de la exportación"))?;
     let mut done = 0;
     let mut last = 0;
@@ -141,6 +186,8 @@ pub fn export(paths: &Paths, dest: &Path, progress: impl Fn(Progress)) -> Res<St
         parts,
         files: files.len() as u64,
         bytes: total,
+        port,
+        shader_format: fmt,
     };
     fs::write(out.join(MANIFEST), serde_json::to_string_pretty(&m).unwrap()).map_err(err("escribir el resumen"))?;
     progress(Progress { phase: "exportar".into(), done: total, total });
@@ -180,7 +227,7 @@ fn dir_has_files(d: &Path) -> bool {
 
 pub fn inspect(paths: &Paths, folder: &Path) -> Res<ImportPreview> {
     let manifest = read_manifest(folder)?;
-    let (line, _) = crate::system::build_info(paths);
+    let (line, _, _) = identity(paths);
     let (gpu, driver) = gpu_now();
     let mut pv = ImportPreview {
         same_build: !manifest.larp_build.is_empty() && manifest.larp_build == line,
@@ -200,6 +247,22 @@ pub fn inspect(paths: &Paths, folder: &Path) -> Res<ImportPreview> {
 
 /// Why an import is refused, or None when the cache fits this PC.
 pub fn refusal(pv: &ImportPreview) -> Option<String> {
+    let theirs_vodka = pv.manifest.port == "vodka";
+    let mine_vodka = pv.my_build.starts_with("VODKA ");
+    if theirs_vodka != mine_vodka {
+        return Some(format!(
+            "la caché es de {} y aquí juegas con {}: sus formatos son distintos y no se mezclan",
+            if theirs_vodka { "VODKA" } else { "LarpCity" },
+            if mine_vodka { "VODKA" } else { "LarpCity" }
+        ));
+    }
+    if theirs_vodka && !pv.same_build {
+        return Some(format!(
+            "la caché de VODKA está en otro formato ({}; aquí {}): VODKA no la leería",
+            if pv.manifest.shader_format.is_empty() { "desconocido" } else { &pv.manifest.shader_format },
+            pv.my_build.trim_start_matches("VODKA ")
+        ));
+    }
     if !pv.same_build {
         return Some(format!(
             "la caché es de otra versión de LarpCity ({}; aquí {}): la tendría que rehacer igualmente",
@@ -239,6 +302,15 @@ pub fn import(paths: &Paths, folder: &Path, progress: impl Fn(Progress)) -> Res<
     let mut pipe_files = vec![];
     if take_pipes {
         walk(&folder.join("pipelines"), folder, &mut pipe_files)?;
+    }
+    // A VODKA cache: only whole entries of this VODKA's format go in, whatever the summary says.
+    let mut not_taken = 0usize;
+    if m.port == "vodka" {
+        let fmt = identity(paths).2;
+        let before = shader_files.len() + pipe_files.len();
+        shader_files.retain(|(rel, _)| vodka_entry_ok(&folder.join(rel), rel, &fmt));
+        pipe_files.retain(|(rel, _)| vodka_entry_ok(&folder.join(rel), rel, &fmt));
+        not_taken = before - shader_files.len() - pipe_files.len();
     }
     let total: u64 = shader_files.iter().chain(pipe_files.iter()).map(|f| f.1).sum();
     let (mut done, mut last, mut added, mut kept) = (0u64, 0u64, 0u64, 0u64);
@@ -284,7 +356,8 @@ pub fn import(paths: &Paths, folder: &Path, progress: impl Fn(Progress)) -> Res<
         pipes = "tu caché ya tenía pipelines propios y se han dejado tal cual".into();
     }
     progress(Progress { phase: "importar".into(), done: total, total });
-    Ok(format!("{added} shaders añadidos, {kept} ya estaban y no se han tocado; {pipes}"))
+    let skipped = if not_taken > 0 { format!("; {not_taken} archivos dañados o de otro formato no se han copiado") } else { String::new() };
+    Ok(format!("{added} shaders añadidos, {kept} ya estaban y no se han tocado; {pipes}{skipped}"))
 }
 
 #[cfg(test)]
@@ -357,6 +430,77 @@ mod tests {
         let msg = import(&c, &other, |_| {}).unwrap();
         assert!(msg.contains("2 shaders añadidos") && msg.contains("pipelines sin importar"), "{msg}");
         assert!(!c.cache().join("pipelines").exists());
+        let _ = fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod vodka_tests {
+    use super::*;
+
+    fn fake_vodka(base: &Path, name: &str) -> Paths {
+        let r = base.join(name);
+        fs::create_dir_all(r.join("shader-replace")).unwrap();
+        fs::create_dir_all(r.join("cache")).unwrap();
+        fs::write(r.join("vodka.exe"), b"").unwrap();
+        Paths::new(&r.to_string_lossy()).unwrap()
+    }
+
+    fn entry(magic: &[u8], len: usize) -> Vec<u8> {
+        let mut v = magic.to_vec();
+        v.resize(len, 7);
+        v
+    }
+
+    #[test]
+    fn vodka_caches_only_travel_whole_and_in_one_format() {
+        let base = std::env::temp_dir().join(format!("ocaso-cache-vodka-{}-{}", std::process::id(), stamp()));
+        let a = fake_vodka(&base, "a");
+        let b = fake_vodka(&base, "b");
+        let h = |c: char| std::iter::repeat(c).take(62).collect::<String>();
+        let put = |p: &Paths, rel: String, body: Vec<u8>| {
+            let f = p.cache().join(rel);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, body).unwrap();
+        };
+        put(&a, format!("shaders/aa/{}", h('1')), entry(b"VSH5", 100));
+        put(&a, format!("shaders/aa/{}", h('2')), entry(b"VSH4", 100)); // older format: stays home
+        put(&a, format!("shaders/aa/{}", h('3')), entry(b"VSH5", 8)); // truncated
+        put(&a, "shaders/aa/.tmp-4-1".into(), entry(b"VSH5", 100));
+        let mut blob = b"VICBLOB1".to_vec();
+        blob.extend(4u64.to_le_bytes());
+        blob.extend([0u8; 16]);
+        blob.extend(b"pso!");
+        put(&a, format!("pipelines/blobs/cd/{}", "e".repeat(30)), blob);
+        put(&a, format!("pipelines/blobs/cd/{}", "f".repeat(30)), b"VICBLOB1 cut".to_vec());
+        let usb = base.join("usb");
+        fs::create_dir_all(&usb).unwrap();
+        let out = PathBuf::from(export(&a, &usb, |_| {}).unwrap());
+        assert!(out.file_name().unwrap().to_string_lossy().starts_with("cache-vodka-vsh5-"));
+        let m = read_manifest(&out).unwrap();
+        assert_eq!((m.port.as_str(), m.shader_format.as_str(), m.files), ("vodka", "VSH5", 2));
+        let pv = inspect(&b, &out).unwrap();
+        assert!(pv.same_build, "{} vs {}", pv.manifest.larp_build, pv.my_build);
+
+        // A tampered export: a stray entry of another format is not copied in.
+        fs::write(out.join("shaders/aa").join(h('9')), entry(b"VSH3", 100)).unwrap();
+        let msg = import(&b, &out, |_| {}).unwrap();
+        assert!(msg.starts_with("1 shaders añadidos") && msg.contains("1 archivos dañados"), "{msg}");
+        assert!(!b.cache().join("shaders/aa").join(h('9')).exists());
+
+        // VODKA and LarpCity caches never mix, either way.
+        let larp = base.join("larp");
+        fs::create_dir_all(larp.join("bin")).unwrap();
+        fs::create_dir_all(larp.join("cache")).unwrap();
+        fs::write(larp.join("bin").join("larp.exe"), b"").unwrap();
+        fs::write(larp.join("BUILD.txt"), "LarpCity v1.3.0 NVIDIA\r\n").unwrap();
+        let lp = Paths::new(&larp.to_string_lossy()).unwrap();
+        assert!(import(&lp, &out, |_| {}).unwrap_err().contains("formatos son distintos"));
+        let mut legacy = m.clone();
+        legacy.port = String::new();
+        legacy.larp_build = "LarpCity v1.3.0 NVIDIA".into();
+        fs::write(out.join(MANIFEST), serde_json::to_string(&legacy).unwrap()).unwrap();
+        assert!(import(&b, &out, |_| {}).unwrap_err().contains("formatos son distintos"));
         let _ = fs::remove_dir_all(&base);
     }
 }

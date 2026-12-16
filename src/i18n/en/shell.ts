@@ -25,6 +25,7 @@ const en: Record<string, string> = {
   "rendimiento": "performance",
   "diagnóstico": "diagnostics",
   "actualizar LarpCity": "update LarpCity",
+  "actualizar el port": "update the port",
   "ajustes": "settings",
   "historia": "story",
   "sandbox": "sandbox",

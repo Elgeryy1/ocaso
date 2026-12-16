@@ -3,6 +3,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, PROFILE_LABEL, Backup, errText, fmtMB, Overview, ProfileKey, Slot } from "../api";
 import { t } from "../i18n";
 import { Button, Field, Notice, PageHead, Segmented, Skeleton, useLoad } from "../ui";
+import { SettingsCarry } from "./SettingsCarry";
 
 const KIND: Record<string, string> = { partida: t("partida"), perfil: t("perfil del jugador"), ajustes: t("ajustes del juego"), otro: t("otro") };
 
@@ -95,7 +96,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
         line={t("Las ranuras se leen de la cabecera de cada guardado. Las copias van a Larp\\enhanced\\backups y nunca tocan la caché.")}
         actions={
           <Segmented name="perfil" value={profile} onChange={(v) => setProfile(v as ProfileKey)}
-            options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }, { value: "coop", label: "co-op" }]} />
+            options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }]} />
         }
       />
       {running ? <Notice tone="warn">{t("El juego está abierto: puedes hacer copias, pero restaurar espera a que lo cierres.")}</Notice> : null}
@@ -108,7 +109,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
         {slots.data && slots.data.length === 0 ? (
           <div className="empty empty--inline">
             <h3>{t("sin partidas en este perfil")}</h3>
-            <p>{profile === "sandbox" ? (ov.sandbox_ready ? t("Juega en sandbox para crear una, o copia aquí las de historia.") : t("Prepara el sandbox desde jugar.")) : profile === "coop" ? (ov.coop_ready ? t("Juega en co-op, o al unirte recibirás la partida del anfitrión.") : t("Prepara el perfil co-op desde co-op.")) : t("Guarda una partida en el juego y aparecerá aquí.")}</p>
+            <p>{profile === "sandbox" ? (ov.sandbox_ready ? t("Juega en sandbox para crear una, o copia aquí las de historia.") : t("Prepara el sandbox desde jugar.")) : t("Guarda una partida en el juego y aparecerá aquí.")}</p>
             {profile === "sandbox" && ov.sandbox_ready ? <Button onClick={copyToSandbox} busy={busy === "copy"} disabled={running}>{t("copiar partidas de historia")}</Button> : null}
           </div>
         ) : null}
@@ -128,7 +129,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           </table>
         ) : null}
         <div className="row">
-          <Button onClick={importZip} busy={busy === "import"} disabled={running || (profile === "sandbox" && !ov.sandbox_ready) || (profile === "coop" && !ov.coop_ready)}>{t("importar .zip")}</Button>
+          <Button onClick={importZip} busy={busy === "import"} disabled={running || (profile === "sandbox" && !ov.sandbox_ready)}>{t("importar .zip")}</Button>
           <Button kind="quiet" onClick={() => api.openFolder(`saves-${profile}`)}>{t("abrir carpeta")}</Button>
           {profile === "sandbox" && ov.sandbox_ready && slots.data?.length ? (
             <Button kind="quiet" onClick={copyToSandbox} busy={busy === "copy"} disabled={running}>{t("volver a copiar las de historia")}</Button>
@@ -169,6 +170,8 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           </table>
         ) : null}
       </section>
+
+      <SettingsCarry running={running} />
     </div>
   );
 }

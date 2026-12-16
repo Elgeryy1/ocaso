@@ -1,12 +1,16 @@
 //! When the game closes on its own: what happened, in one sentence, and what to try.
 //! And the safe mode: one launch with no mods at all, nothing uninstalled.
 //!
+//! With VODKA, safe mode also turns its experimental picture options off for that game
+//! (Frame Warp, Neural Rendering and the rain fix in settings.ini) and puts back afterwards exactly
+//! what the player had, unless they changed it themselves meanwhile.
+//!
 //! The explanation only uses what Ocaso saw: the exit code Windows gave, how long the game ran,
 //! LarpCity's or VODKA's own log (logs\play.log) and the mods that were in. When none of that
 //! says why, it says so and offers the safe mode and a report for whoever helps.
 
 use crate::perf::LogReport;
-use crate::util::{err, Paths, Res};
+use crate::util::{err, Paths, Profile, Res};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -82,6 +86,11 @@ pub fn explain(e: &Ended) -> Option<Crash> {
     let mut evidence: Vec<&String> = vec![];
     let cause: String;
 
+    if e.vodka {
+        if let Some(c) = explain_vodka(e, &title, has_mods) {
+            return Some(c);
+        }
+    }
     let gpu = lines_with(r, &["device removed", "device_removed", "device hung", "device_hung", "device lost", "device_lost", "dxgi_error"]);
     let memory = lines_with(r, &["out of memory", "outofmemory", "e_outofmemory", "allocation failed", "failed to allocate", "not enough memory"]);
     if matches!(code, Some(0xC000_0135) | Some(0xC000_0139) | Some(0xC000_007B) | Some(0xC000_0142)) {
@@ -149,6 +158,40 @@ pub fn explain(e: &Ended) -> Option<Crash> {
     Some(Crash { title, cause, fixes: fixes.into_iter().map(String::from).collect(), evidence: ev, mods: if e.safe { vec![] } else { e.mods.to_vec() } })
 }
 
+/// VODKA's own messages (vodka_diag::classify): the cause it names and Ocaso's buttons for it.
+/// None when its log says nothing known, and the general reading takes over.
+fn explain_vodka(e: &Ended, title: &str, has_mods: bool) -> Option<Crash> {
+    let r = e.report;
+    let text: String = r.errors.iter().chain(r.warnings.iter()).chain(r.last_lines.iter()).map(|l| format!("{l}\n")).collect();
+    let found = crate::vodka_diag::classify(&text, e.code.map(|c| c as u32));
+    let first = found.into_iter().find(|f| f.severity != "info" && !matches!(f.id.as_str(), "unknown" | "c409"))?;
+    let mut fixes: Vec<String> = vec![];
+    if has_mods {
+        fixes.push("safe".into());
+    }
+    let page = match first.page.as_deref() {
+        Some("graficos") => Some("graphics"),
+        Some("rendimiento") => Some("heavy"),
+        Some("ports") => Some("ports"),
+        Some("diagnostico") => Some("diagnose"),
+        _ => None,
+    };
+    if let Some(p) = page {
+        fixes.push(p.into());
+    }
+    // The card asks for VODKA's full reading (what to do, the crash log, memory) with this one.
+    fixes.push("vodka".into());
+    if !fixes.iter().any(|f| f == "diagnose") {
+        fixes.push("diagnose".into());
+    }
+    fixes.push("help".into());
+    let mut cause = first.cause.clone();
+    if e.safe {
+        cause = format!("{cause} Ha pasado también sin mods, así que no es cosa de un mod.");
+    }
+    Some(Crash { title: title.to_string(), cause, fixes, evidence: first.evidence.into_iter().take(3).collect(), mods: if e.safe { vec![] } else { e.mods.to_vec() } })
+}
+
 /// After a safe-mode game that ended well, when the one before had crashed with mods in.
 pub fn verdict(safe_ok: bool, before: Option<&Crash>) -> Option<String> {
     let c = before?;
@@ -175,6 +218,9 @@ fn aside_list(p: &Paths) -> PathBuf {
 /// the launch simply places none. `restore` puts everything back.
 pub fn set_aside(p: &Paths) -> Res<Vec<String>> {
     restore(p)?;
+    if p.vodka {
+        vodka_safe_settings(p)?;
+    }
     let exe = crate::tienda::exe_dir(p);
     let dir = aside_dir(p);
     let mut moved: Vec<(String, String)> = vec![];
@@ -213,6 +259,12 @@ fn write_list(p: &Paths, v: &[(String, String)]) -> Res<()> {
 /// Puts back what safe mode set aside (after the game, and at every start in case Ocaso was
 /// closed while playing). A mod removed meanwhile does not come back.
 pub fn restore(p: &Paths) -> Res<()> {
+    let settings = restore_vodka_settings(p);
+    let mods = restore_mods(p);
+    settings.and(mods)
+}
+
+fn restore_mods(p: &Paths) -> Res<()> {
     let Ok(text) = fs::read_to_string(aside_list(p)) else { return Ok(()) };
     let list: Vec<(String, String)> = serde_json::from_str(&text).unwrap_or_default();
     let still: Vec<String> = crate::tienda::installed(p).into_iter().map(|i| i.id).collect();
@@ -243,6 +295,107 @@ pub fn restore(p: &Paths) -> Res<()> {
         write_list(p, &left)?;
         Err("algunos mods no se pudieron volver a poner tras el modo seguro: cierra el juego y vuelve a abrir Ocaso".into())
     }
+}
+
+// ---------- safe mode with VODKA: its experimental options off for one game ----------
+
+/// The experimental picture options VODKA 0.7.5 keeps in settings.ini, all off by default and with
+/// no variable that overrides the file (crates/larp-game/src/settings.rs:532-540 neural_rendering,
+/// :582-590 frame_warp, :815-823 rain_fix). VODKA reads a key in any section and the last valid
+/// line wins (crates/larp-hle/src/settings.rs:477-540), so the value is set where the key is.
+pub const VODKA_EXPERIMENTAL: [&str; 3] = ["frame_warp", "neural_rendering", "rain_fix"];
+const SAFE_VALUE: &str = "off";
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+struct Changed {
+    file: String,
+    key: String,
+    /// The value the player had; None when the file did not have the key (the line is taken out).
+    before: Option<String>,
+}
+
+fn vodka_list(p: &Paths) -> PathBuf {
+    aside_dir(p).join("ajustes-vodka.json")
+}
+
+fn last_value(text: &str, key: &str) -> Option<String> {
+    crate::ini::parse_settings(text).into_iter().rev().find(|o| o.key == key).map(|o| o.value)
+}
+
+/// Sets the experimental options off in every settings.ini of this VODKA that has them on (main,
+/// sandbox and co-op), noting what each had first.
+pub fn vodka_safe_settings(p: &Paths) -> Res<Vec<String>> {
+    let mut changed: Vec<Changed> = vec![];
+    let mut names = vec![];
+    for prof in [Profile::Main, Profile::Sandbox, Profile::Coop] {
+        let f = p.settings_ini(prof);
+        let Ok(text) = crate::ini::read_text(&f) else { continue };
+        let mut set = std::collections::HashMap::new();
+        for key in VODKA_EXPERIMENTAL {
+            let before = last_value(&text, key);
+            // Off already, or never written and so at its default (off; rain_fix follows the
+            // launcher, which Ocaso never turns on): nothing to do.
+            if before.as_deref().is_none_or(|v| v.eq_ignore_ascii_case(SAFE_VALUE) || v.eq_ignore_ascii_case("default")) {
+                continue;
+            }
+            set.insert(key.to_string(), SAFE_VALUE.to_string());
+            changed.push(Changed { file: f.to_string_lossy().into_owned(), key: key.into(), before });
+            if !names.contains(&key.to_string()) {
+                names.push(key.to_string());
+            }
+        }
+        if !set.is_empty() {
+            // The list first: if Ocaso stops between the two writes, the next start still restores.
+            fs::create_dir_all(aside_dir(p)).map_err(err("apartar los ajustes experimentales"))?;
+            fs::write(vodka_list(p), serde_json::to_vec_pretty(&changed).unwrap()).map_err(err("apartar los ajustes experimentales"))?;
+            let new = crate::ini::set_values(&text, &set, false);
+            crate::util::write_atomic(&f, new.as_bytes())?;
+        }
+    }
+    Ok(names)
+}
+
+/// Puts back what safe mode changed in settings.ini. A key the player changed during the game
+/// (in F10) keeps the player's new value.
+pub fn restore_vodka_settings(p: &Paths) -> Res<()> {
+    let Ok(text) = fs::read_to_string(vodka_list(p)) else { return Ok(()) };
+    let list: Vec<Changed> = serde_json::from_str(&text).unwrap_or_default();
+    let mut failed = false;
+    let mut by_file: Vec<(String, Vec<&Changed>)> = vec![];
+    for c in &list {
+        match by_file.iter_mut().find(|(f, _)| *f == c.file) {
+            Some((_, v)) => v.push(c),
+            None => by_file.push((c.file.clone(), vec![c])),
+        }
+    }
+    for (file, items) in by_file {
+        let path = PathBuf::from(&file);
+        // Only files of this install: the list is never trusted to point elsewhere.
+        if !path.starts_with(&p.root) {
+            continue;
+        }
+        let Ok(text) = crate::ini::read_text(&path) else { continue };
+        let mut set = std::collections::HashMap::new();
+        for c in items {
+            if last_value(&text, &c.key).is_some_and(|v| v.eq_ignore_ascii_case(SAFE_VALUE)) {
+                if let Some(b) = &c.before {
+                    set.insert(c.key.clone(), b.clone());
+                }
+            }
+        }
+        if set.is_empty() {
+            continue;
+        }
+        let new = crate::ini::set_values(&text, &set, false);
+        if crate::util::write_atomic(&path, new.as_bytes()).is_err() {
+            failed = true;
+        }
+    }
+    if failed {
+        return Err("algunos ajustes de VODKA no se pudieron devolver tras el modo seguro: cierra el juego y vuelve a abrir Ocaso".into());
+    }
+    let _ = fs::remove_file(vodka_list(p));
+    Ok(())
 }
 
 #[cfg(test)]
@@ -297,6 +450,60 @@ mod tests {
         let r = rep(&[], "");
         let c = explain(&ended(Some(0xC000_0135u32 as i32), 3, &r, &[])).unwrap();
         assert!(c.cause.contains("pieza"));
+    }
+
+    #[test]
+    fn vodka_reads_its_own_messages() {
+        let r = rep(&[], "");
+        let mut r = r;
+        r.last_lines = vec!["larp: Windows commit limit reached while committing 65536 bytes of physical pages: (os error 1455).".into()];
+        let mods = vec!["Kerosene".to_string()];
+        let mut e = ended(Some(0xC000_0409u32 as i32), 400, &r, &mods);
+        e.vodka = true;
+        let c = explain(&e).unwrap();
+        assert!(c.cause.contains("memoria virtual"), "{}", c.cause);
+        assert_eq!(c.fixes, ["safe", "heavy", "vodka", "diagnose", "help"]);
+        assert_eq!(c.evidence.len(), 1);
+        // Nothing VODKA names: the general reading.
+        let r = rep(&[], "");
+        let mut e = ended(Some(0xC000_0409u32 as i32), 400, &r, &[]);
+        e.vodka = true;
+        assert_eq!(explain(&e).unwrap().fixes, ["diagnose", "help"]);
+    }
+
+    #[test]
+    fn vodka_safe_mode_is_undone_and_keeps_the_players_changes() {
+        let tmp = std::env::temp_dir().join(format!("ocaso-safe-vodka-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let root = tmp.join("VODKA");
+        fs::create_dir_all(root.join("shader-replace")).unwrap();
+        fs::write(root.join("vodka.exe"), b"").unwrap();
+        let p = Paths::new(&root.to_string_lossy()).unwrap();
+        assert!(p.vodka);
+        let main = p.settings_ini(Profile::Main);
+        let sand = p.settings_ini(Profile::Sandbox);
+        fs::create_dir_all(main.parent().unwrap()).unwrap();
+        fs::create_dir_all(sand.parent().unwrap()).unwrap();
+        let text = "[Picture]\r\n; Reflex 2 Frame Warp. Values: default, off, on.\r\nframe_warp = on\r\nframe_warp_reach = 2.5\r\nneural_rendering = on\r\nrain_fix = default\r\n";
+        fs::write(&main, text).unwrap();
+        fs::write(&sand, "neural_rendering = on\nframe_warp = off\n").unwrap();
+        // The store is empty: set_aside still turns VODKA's experiments off.
+        assert!(set_aside(&p).unwrap().is_empty());
+        let during = fs::read_to_string(&main).unwrap();
+        assert!(during.contains("frame_warp = off\r\n") && during.contains("neural_rendering = off\r\n"));
+        assert!(during.contains("frame_warp_reach = 2.5") && during.contains("rain_fix = default"), "nothing else changes");
+        assert!(fs::read_to_string(&sand).unwrap().contains("neural_rendering = off"));
+        // In the game the player turns neural rendering back on in the sandbox: that stays.
+        fs::write(&sand, "neural_rendering = on\nframe_warp = off\n").unwrap();
+        restore(&p).unwrap();
+        assert_eq!(fs::read_to_string(&main).unwrap(), text, "byte for byte what it was");
+        assert_eq!(fs::read_to_string(&sand).unwrap(), "neural_rendering = on\nframe_warp = off\n");
+        assert!(!vodka_list(&p).exists());
+        // A second restore (Ocaso starting again) does nothing.
+        restore(&p).unwrap();
+        assert_eq!(fs::read_to_string(&main).unwrap(), text);
+        // LarpCity's settings are never touched by this.
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]

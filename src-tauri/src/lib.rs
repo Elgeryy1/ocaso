@@ -1,18 +1,24 @@
 mod bench;
 mod cache_share;
 mod console;
-mod coop;
 mod crash;
 mod discord;
 mod gh;
 mod ini;
 mod launch;
 mod mods;
+mod online;
 mod perf;
 mod power;
 mod ports;
 mod ps5;
 mod vodka;
+mod vodka_settings;
+mod vodka_update;
+mod runtimes;
+mod hw_profiles;
+mod shaders;
+mod vodka_diag;
 mod transfer;
 mod saves;
 mod setup;
@@ -34,22 +40,10 @@ struct AppState {
     app_dir: PathBuf,
     cfg: Mutex<LauncherConfig>,
     session: Mutex<Option<SessionStart>>,
-    /// The connection test's stand-in host (coop-bot --serve-echo), while it runs.
-    echo: Mutex<Option<std::process::Child>>,
     bench: bench::Shared,
-    /// Where the co-op mod's files live (see coop_files_dir): outside the install folder, so an
-    /// update of Ocaso never takes them away.
-    coop_dir: PathBuf,
     /// %LOCALAPPDATA%\\es.ocaso.launcher: backups of saves, downloaded helper tools.
     local_dir: PathBuf,
     discord: discord::Discord,
-}
-
-fn stop_echo(state: &AppState) {
-    if let Some(mut c) = state.echo.lock().unwrap().take() {
-        let _ = c.kill();
-        let _ = c.wait();
-    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -121,8 +115,6 @@ struct Overview {
     port_name: String,
     /// Other ports in the list that already have their own sandbox (each port keeps its own).
     sandbox_elsewhere: Vec<String>,
-    coop_ready: bool,
-    lan_ip: String,
     console_mode: bool,
     main_settings: bool,
     last_session: Option<SessionRecord>,
@@ -146,8 +138,6 @@ async fn overview(state: State<'_, AppState>) -> Res<Overview> {
             sandbox_ready: false,
             port_name: String::new(),
             sandbox_elsewhere: vec![],
-            coop_ready: false,
-            lan_ip: coop::lan_ip().unwrap_or_default(),
             console_mode: console::is_console(),
             main_settings: false,
             last_session: read_sessions(&app_dir).into_iter().last(),
@@ -168,7 +158,6 @@ async fn overview(state: State<'_, AppState>) -> Res<Overview> {
                     .filter(|q| Paths::new(&q.root).map(|o| o.title_dir(Profile::Sandbox).is_dir()).unwrap_or(false))
                     .map(|q| if q.name.is_empty() { if q.kind == "vodka" { "VODKA".to_string() } else { "LarpCity".to_string() } } else { q.name.clone() })
                     .collect();
-                o.coop_ready = p.title_dir(Profile::Coop).is_dir();
                 o.main_settings = p.settings_ini(Profile::Main).is_file();
             }
             Err(e) => o.root_error = e,
@@ -301,8 +290,8 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
     let p = paths(&state)?;
     let prof = Profile::parse(&profile)?;
     let safe = safe.unwrap_or(false);
-    if safe && prof == Profile::Coop {
-        return Err("el modo seguro es para jugar solo: el co-op necesita su mod".into());
+    if prof == Profile::Coop {
+        return Err("el co-op de dos jugadores ya no está en Ocaso: para jugar con otros, ve a «online»".into());
     }
     {
         // what an earlier safe-mode game set aside goes back first
@@ -313,20 +302,6 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
     let cfg = state.cfg.lock().unwrap().clone();
     if prof == Profile::Sandbox && !p.title_dir(Profile::Sandbox).is_dir() {
         return Err("prepara primero el perfil sandbox".into());
-    }
-    if prof == Profile::Coop {
-        if !p.title_dir(Profile::Coop).is_dir() {
-            return Err("prepara primero el perfil co-op".into());
-        }
-        coop::check(&cfg.coop)?;
-    }
-    let res_dir = state.coop_dir.clone();
-    stop_echo(&state); // the test host would hold the game's port
-    if prof == Profile::Coop {
-        // A trainer the store put beside the exe loads in every profile: no co-op while it is in.
-        if let Some(name) = tienda::trainer_beside_exe(&p) {
-            return Err(format!("{name} es un menú de trucos y se cargaría en el co-op: quítalo en «tienda» para jugar con tu amigo"));
-        }
     }
     let (power_note, battery_s) = {
         util::ensure_no_port_running("jugar")?;
@@ -350,17 +325,9 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
         let p2 = Paths::new(&cfg.larp_root)?;
         let keep = cfg.keep_auto_backups;
         let do_backup = cfg.backup_before_launch;
-        let co = cfg.coop.clone();
         blocking(move || {
             util::ensure_no_port_running("jugar")?;
-            let mut b = if do_backup { saves::backup(&p2, prof, "antes-de-jugar", true, keep)?.map(|b| b.name) } else { None };
-            if prof == Profile::Coop && co.role == "join" {
-                // The host's story comes over before the game starts; a failure leaves our own saves.
-                match coop::fetch_host_save(&p2, &res_dir, &co, keep) {
-                    Ok(t) => b = Some(b.map(|x| format!("{x}; {t}")).unwrap_or(t)),
-                    Err(e) => return Err(e),
-                }
-            }
+            let b = if do_backup { saves::backup(&p2, prof, "antes-de-jugar", true, keep)?.map(|b| b.name) } else { None };
             let mut m = if safe { mods::sync_none(&p2)? } else { mods::sync(&p2, prof)? };
             if safe {
                 crash::set_aside(&p2)?;
@@ -371,11 +338,6 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
                         m.push(i.name);
                     }
                 }
-            }
-            if prof == Profile::Coop {
-                let placed = coop::place(&p2, &res_dir, &co)?;
-                mods::record_placed(&p2, &placed)?;
-                m.push("co-op online (larp-gta6-coop)".into());
             }
             Ok((b, m))
         })
@@ -415,18 +377,16 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
             *gpu_max.lock().unwrap() = m;
         });
     }
-    // Discord: what is being played; when hosting co-op, the invite as a join secret.
+    // Discord: what is being played.
     {
         let port_name = cfg.ports.iter().find(|p| p.id == cfg.active_port).map(|p| p.name.clone()).unwrap_or_else(|| "LarpCity".into());
-        let what = match prof { Profile::Main => "Historia", Profile::Sandbox => "Sandbox", Profile::Coop => "Co-op" }.to_string();
-        let hosting = prof == Profile::Coop && cfg.coop.role == "host";
-        let (alive, app3, root) = (alive.clone(), app.clone(), cfg.larp_root.clone());
+        let what = match prof { Profile::Main => "Historia", Profile::Sandbox => "Sandbox", Profile::Coop => "Online" }.to_string();
+        let (alive, app3) = (alive.clone(), app.clone());
         let ts = start.started_ts;
         std::thread::spawn(move || {
             let mut last = None;
             while alive.load(std::sync::atomic::Ordering::Relaxed) {
-                let coop = if hosting { Paths::new(&root).ok().and_then(|p| coop::status(&p)).filter(|s| s.running) } else { None };
-                let a = discord::activity(&port_name, &what, ts, coop.as_ref().map(|s| (s.invite.as_str(), if s.peer_connected { 2 } else { 1 })));
+                let a = discord::activity(&port_name, &what, ts, None);
                 if last.as_ref() != Some(&a) {
                     app3.state::<AppState>().discord.set(Some(a.clone()));
                     last = Some(a);
@@ -721,77 +681,45 @@ async fn cache_import(app: tauri::AppHandle, state: State<'_, AppState>, folder:
     blocking(move || cache_share::import(&p, std::path::Path::new(&folder), |pr| { let _ = app.emit("cache-progress", pr); })).await
 }
 
+#[derive(Clone, Serialize)]
+struct OnlineProgress {
+    id: String,
+    done: u64,
+    total: u64,
+}
+
 #[tauri::command]
-async fn init_coop(state: State<'_, AppState>, copy_saves: bool) -> Res<String> {
+async fn online_state(state: State<'_, AppState>) -> Res<online::OnlineState> {
+    let base = state.local_dir.clone();
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || Ok(online::state(&base, Paths::new(&cfg.larp_root).ok().as_ref(), &cfg.online_name))).await
+}
+
+#[tauri::command]
+async fn online_install(app: tauri::AppHandle, state: State<'_, AppState>, id: String) -> Res<String> {
+    let base = state.local_dir.clone();
+    blocking(move || {
+        online::install(&base, &id, |done, total| {
+            let _ = app.emit("online-progress", OnlineProgress { id: id.clone(), done, total });
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn online_open(state: State<'_, AppState>, id: String) -> Res<String> {
+    let base = state.local_dir.clone();
+    let cfg = state.cfg.lock().unwrap().clone();
     let p = paths(&state)?;
-    blocking(move || saves::init_profile(&p, Profile::Coop, copy_saves)).await
+    blocking(move || online::open(&base, &p, &id, &cfg.online_name)).await
 }
 
 #[tauri::command]
-fn set_coop(state: State<AppState>, coop: coop::CoopConfig) -> Res<LauncherConfig> {
-    let mut c = coop;
-    c.name = c.name.trim().to_string();
-    c.host = c.host.trim().to_string();
-    if c.role != "host" && c.role != "join" {
-        return Err("el papel es anfitrión o unirse".into());
-    }
+fn online_set_name(state: State<AppState>, name: String) -> Res<String> {
     let mut cfg = state.cfg.lock().unwrap();
-    cfg.coop = c;
+    cfg.online_name = online::clean_name(&name);
     util::save_config(&state.app_dir, &cfg)?;
-    Ok(cfg.clone())
-}
-
-#[tauri::command]
-fn coop_new_code(state: State<AppState>) -> Res<LauncherConfig> {
-    let mut cfg = state.cfg.lock().unwrap();
-    cfg.coop.token = coop::new_token();
-    util::save_config(&state.app_dir, &cfg)?;
-    Ok(cfg.clone())
-}
-
-#[tauri::command]
-fn coop_join_invite(state: State<AppState>, invite: String) -> Res<LauncherConfig> {
-    let (host, token) = coop::parse_invite(&invite)?;
-    let mut cfg = state.cfg.lock().unwrap();
-    cfg.coop.role = "join".into();
-    cfg.coop.host = host;
-    cfg.coop.token = token;
-    util::save_config(&state.app_dir, &cfg)?;
-    Ok(cfg.clone())
-}
-
-#[tauri::command]
-fn coop_echo(state: State<AppState>, on: bool) -> Res<bool> {
-    stop_echo(&state);
-    if on {
-        let res = state.coop_dir.clone();
-        let c = state.cfg.lock().unwrap().coop.clone();
-        let child = coop::start_echo(&res, &c)?;
-        *state.echo.lock().unwrap() = Some(child);
-    }
-    Ok(on)
-}
-
-#[tauri::command]
-fn coop_echo_running(state: State<AppState>) -> bool {
-    let mut g = state.echo.lock().unwrap();
-    match g.as_mut().map(|c| c.try_wait()) {
-        Some(Ok(None)) => true,
-        _ => { *g = None; false }
-    }
-}
-
-#[tauri::command]
-async fn coop_ping(state: State<'_, AppState>) -> Res<coop::PingResult> {
-    let res = state.coop_dir.clone();
-    let c = state.cfg.lock().unwrap().coop.clone();
-    blocking(move || coop::ping(&res, &c)).await
-}
-
-#[tauri::command]
-async fn coop_status(state: State<'_, AppState>) -> Res<Option<coop::CoopStatus>> {
-    let p = paths(&state)?;
-    blocking(move || Ok(coop::status(&p))).await
+    Ok(cfg.online_name.clone())
 }
 
 #[tauri::command]
@@ -955,7 +883,6 @@ fn open_folder(state: State<AppState>, which: String) -> Res<()> {
         "logs" => p.logs(),
         "saves-main" => p.saves_dir(Profile::Main),
         "saves-sandbox" => p.saves_dir(Profile::Sandbox),
-        "saves-coop" => p.saves_dir(Profile::Coop),
         "backups" => p.backups(),
         "mods" => p.root.join("mods"),
         "mod-library" => p.enhanced().join("mods"),
@@ -1614,88 +1541,7 @@ async fn inapp_site(app: tauri::AppHandle, site: String) -> Res<()> {
     open_inapp(&app, &site, title, url)
 }
 
-// ---------- co-op mod files ----------
-
-#[derive(Serialize)]
-struct CoopModState {
-    installed: bool,
-    bot: bool,
-    folder: String,
-}
-
-#[tauri::command]
-fn coop_mod_state(state: State<AppState>) -> CoopModState {
-    CoopModState {
-        installed: state.coop_dir.join(coop::DLL).is_file(),
-        bot: state.coop_dir.join("coop-bot.exe").is_file(),
-        folder: state.coop_dir.to_string_lossy().into_owned(),
-    }
-}
-
-/// Copies coop_mod.dll and coop-bot.exe, picked by the player, into the co-op mod folder.
-#[tauri::command]
-fn coop_mod_import(state: State<AppState>, files: Vec<String>) -> Res<CoopModState> {
-    let mut copied = 0;
-    for f in &files {
-        let src = PathBuf::from(f);
-        let name = src.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let target = match name.as_str() {
-            "coop_mod.dll" => coop::DLL,
-            "coop-bot.exe" => "coop-bot.exe",
-            _ => continue,
-        };
-        let head = std::fs::read(&src).map_err(util::err("leer el archivo"))?;
-        if !head.starts_with(b"MZ") {
-            return Err(format!("{} no es un programa de Windows", src.display()));
-        }
-        std::fs::create_dir_all(&state.coop_dir).map_err(util::err("crear la carpeta del mod co-op"))?;
-        std::fs::write(state.coop_dir.join(target), head).map_err(util::err("guardar el mod co-op"))?;
-        copied += 1;
-    }
-    if copied == 0 {
-        return Err("elige coop_mod.dll y coop-bot.exe".into());
-    }
-    Ok(coop_mod_state(state))
-}
-
-#[tauri::command]
-async fn init_coop_from(state: State<'_, AppState>, from: String) -> Res<String> {
-    let p = paths(&state)?;
-    let from = match from.as_str() {
-        "none" => None,
-        f => Some(Profile::parse(f)?),
-    };
-    blocking(move || saves::init_profile_from(&p, Profile::Coop, from)).await
-}
-
-/// Where the co-op mod's files are kept: %LOCALAPPDATA%\es.ocaso.launcher\extras\coop. The
-/// first time, files from an install made before the rename (or bundled with a local build) are
-/// copied there.
-fn coop_files_dir(app: &tauri::App) -> PathBuf {
-    let dir = app.path().app_local_data_dir().unwrap_or_else(|_| PathBuf::from(".")).join("extras").join("coop");
-    if dir.join(coop::DLL).is_file() {
-        return dir;
-    }
-    let mut sources = vec![];
-    if let Ok(r) = app.path().resource_dir() {
-        sources.push(r.join("coop"));
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        sources.push(local.join(LEGACY_NAME).join("coop"));
-    }
-    if let Some(src) = sources.into_iter().find(|s| s.join(coop::DLL).is_file()) {
-        let _ = std::fs::create_dir_all(&dir);
-        for f in [coop::DLL, "coop-bot.exe", "ORIGEN.txt"] {
-            if src.join(f).is_file() {
-                let _ = std::fs::copy(src.join(f), dir.join(f));
-            }
-        }
-    }
-    dir
-}
-
-/// The launcher's name before it became Ocaso: its folders are read once to bring settings over.
-const LEGACY_NAME: &str = "GTA VI Enhanced";
+/// The launcher's identifier before it became Ocaso: its folder is read once to bring settings over.
 const LEGACY_IDENTIFIER: &str = "com.local.gta6enhanced";
 
 /// Copies launcher.json and sessions.json from the pre-rename config folder the first time Ocaso
@@ -1732,7 +1578,6 @@ pub fn run() {
                 // They already set everything up with the old launcher: no first-run assistant.
                 cfg.onboarded = true;
             }
-            let coop_dir = coop_files_dir(app);
             if console::is_console() {
                 if !util::is_game_root(std::path::Path::new(&cfg.larp_root)) {
                     if let Some(m) = console::machine_config() {
@@ -1755,41 +1600,25 @@ pub fn run() {
                 }
             }
             let local_dir = app.path().app_local_data_dir().unwrap_or_else(|_| PathBuf::from("."));
-            let handle = app.handle().clone();
-            let discord = discord::Discord::start(cfg.discord.clone(), move |secret| {
-                // A friend's invite, from pressing Join on our Discord presence: fill it in like a pasted one.
-                let Ok((host, token)) = coop::parse_invite(&secret) else { return };
-                let st = handle.state::<AppState>();
-                let mut cfg = st.cfg.lock().unwrap();
-                cfg.coop.role = "join".into();
-                cfg.coop.host = host.clone();
-                cfg.coop.token = token;
-                let _ = util::save_config(&st.app_dir, &cfg);
-                let _ = handle.emit("discord-join", host);
-                if let Some(w) = handle.get_webview_window("main") {
-                    let _ = w.unminimize();
-                    let _ = w.set_focus();
-                }
-            });
-            app.manage(AppState { app_dir, cfg: Mutex::new(cfg), session: Mutex::new(None), echo: Mutex::new(None), bench: Default::default(), coop_dir, local_dir, discord });
+            // Nothing to join from Discord any more: the online mods have their own server lists.
+            let discord = discord::Discord::start(cfg.discord.clone(), |_| {});
+            app.manage(AppState { app_dir, cfg: Mutex::new(cfg), session: Mutex::new(None), bench: Default::default(), local_dir, discord });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             overview, set_config, launch_plan, play, cache_status, sessions, get_settings, set_settings, get_options, set_options,
             get_controls, set_controls, list_slots, list_backups, backup_now, restore_backup, delete_backup, inspect_import, import_saves,
-            init_sandbox, init_coop, set_coop, coop_new_code, coop_join_invite, coop_status, coop_echo, coop_echo_running, coop_ping, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, shop_plan, shop_history, shop_image, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
+            init_sandbox, online_state, online_install, online_open, online_set_name, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, shop_plan, shop_history, shop_image, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
             ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, xbox_cloud_slots, xbox_upload, inapp_site,
-            game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap, vodka_parts,coop_mod_state, coop_mod_import, init_coop_from
+            game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap, vodka_parts,
+            vodka_settings::commands::vodka_graphics, vodka_settings::commands::vodka_check, vodka_settings::commands::vodka_set_launch, vodka_settings::commands::vodka_apply_profile, vodka_settings::commands::vodka_runtimes, vodka_settings::commands::vodka_runtime_action,
+            shaders::vodka_shader_status, shaders::vodka_shader_prepare, shaders::vodka_shader_cancel, shaders::vodka_shader_repair, vodka_diag::vodka_diagnosis, vodka_diag::vodka_settings_compare, vodka_diag::vodka_settings_migrate,
+            vodka_update::vodka_versions, vodka_update::vodka_install_version, vodka_update::vodka_undo, vodka_update::vodka_preflight
         ])
-        .build(tauri::generate_context!())
-        .expect("error al arrancar Ocaso")
-        .run(|app, ev| {
-            if let tauri::RunEvent::Exit = ev {
-                stop_echo(&app.state::<AppState>());
-            }
-        });
+        .run(tauri::generate_context!())
+        .expect("error al arrancar Ocaso");
 }
 
 #[cfg(test)]

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errText, IniOption, LogReport, ProfileKey } from "../api";
 import { t } from "../i18n";
-import { label, MAIN_GROUP, PICTURE_GROUP, PRESETS, RT_GROUP, valueLabel } from "../labels";
+import { label, MAIN_GROUP, PICTURE_GROUP, PRESETS, RT_GROUP, valueLabel, VODKA_ABOUT, VODKA_CATEGORY } from "../labels";
 import { Button, Field, Notice, PageHead, Segmented, Select, Skeleton } from "../ui";
+import { CATEGORIES, GraphicsView, ProfileView, VodkaDef, VodkaIssue, vodkaApi } from "../api-vodka-graphics";
+import { profileNote, recommendVodkaProfile } from "../recommend";
 
 function optionValues(o: IniOption): string[] {
   if (o.values.length > 1 || !o.range) return o.values;
@@ -12,7 +14,7 @@ function optionValues(o: IniOption): string[] {
   return out;
 }
 
-export function Graphics({ running }: { running: boolean }) {
+function LarpGraphics({ running }: { running: boolean }) {
   const [profile, setProfile] = useState<ProfileKey>("main");
   const [opts, setOpts] = useState<IniOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,7 @@ export function Graphics({ running }: { running: boolean }) {
             name={t("perfil de ajustes")}
             value={profile}
             onChange={(v) => setProfile(v as ProfileKey)}
-            options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }, { value: "coop", label: t("co-op") }]}
+            options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }]}
           />
         }
       />
@@ -184,6 +186,298 @@ export function Graphics({ running }: { running: boolean }) {
             <div className="row">
               <Button kind="quiet" onClick={() => { setDraft({}); setLaunchDraft(launchOpts); }} disabled={!changed.length && !launchChanged}>{t("descartar")}</Button>
               <Button kind="primary" onClick={save} busy={saving} disabled={running || (!changed.length && !launchChanged)}>{t("guardar")}</Button>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------- VODKA ----------
+
+/** VODKA has its own page; LarpCity keeps the one above. The backend says which one is active. */
+export function Graphics({ running }: { running: boolean }) {
+  const [vodka, setVodka] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.overview().then((o) => setVodka(o.port_name === "VODKA")).catch(() => setVodka(false));
+  }, []);
+  if (vodka === null) return <div className="page"><Skeleton rows={8} /></div>;
+  return vodka ? <VodkaGraphics running={running} /> : <LarpGraphics running={running} />;
+}
+
+const PROFILE_NAMES: Record<string, string> = {
+  rendimiento: t("máximo rendimiento"),
+  equilibrado: t("equilibrado"),
+  calidad: t("máxima calidad"),
+  latencia: t("baja latencia"),
+  experimental: t("experimental"),
+};
+
+/** What "por defecto" means for an option. */
+function defaultText(d: VodkaDef): string {
+  if (d.default === "") return t("el del juego");
+  if (d.default === "auto") return t("según tu equipo");
+  if (d.default === "launcher") return t("sigue la opción de arranque");
+  return vodkaValue(d.key, d.default);
+}
+
+/** A value as the page shows it, with its unit. */
+function vodkaValue(key: string, v: string): string {
+  if (v === "default") return t("por defecto");
+  if (key === "frame_warp_reach") return `${v.replace(".", ",")}°`;
+  if (key === "first_person_fov") return `${v}°`;
+  if (key === "frame_rate") return t("{n} fps", { n: v });
+  if (key === "cardBudget" || key === "keptMipsMb") return `${v} MB`;
+  if (key === "dstorageCacheGb") return `${v} GB`;
+  if (key === "dlssPreset") return t("preset {p}", { p: v });
+  if (key === "subrenderWorkers" && v !== "auto") return t("{n} hilos", { n: v });
+  if (key === "sync_interval") return t("1 de cada {n} refrescos", { n: v });
+  if (/^\d+x$/.test(v)) return v.replace("x", "×");
+  return t(valueLabel(v));
+}
+
+function issueTone(level: VodkaIssue["level"]): "error" | "warn" | "info" {
+  return level === "error" ? "error" : level === "warn" ? "warn" : "info";
+}
+
+function VodkaGraphics({ running }: { running: boolean }) {
+  const [profile, setProfile] = useState<ProfileKey>("main");
+  const [view, setView] = useState<GraphicsView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [issues, setIssues] = useState<VodkaIssue[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [preview, setPreview] = useState<ProfileView | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [stream, setStream] = useState<{ frame_rate: string; stream_budget: string } | null>(null);
+  const [streamDraft, setStreamDraft] = useState<string | null>(null);
+
+  const load = () => {
+    setError(null);
+    vodkaApi.graphics(profile).then((v) => { setView(v); setDraft({}); setIssues(v.issues); }).catch((e) => setError(t(errText(e))));
+    api.getOptions().then((o) => { setStream(o); setStreamDraft(null); }).catch(() => undefined);
+  };
+  useEffect(() => { setView(null); load(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const current = (d: VodkaDef) => (d.store === "ini" ? view?.ini[d.key] : view?.launch[d.key]) ?? "default";
+  const value = (d: VodkaDef) => draft[d.key] ?? current(d);
+  const changed = view ? view.defs.filter((d) => draft[d.key] !== undefined && draft[d.key] !== current(d)) : [];
+  const streamChanged = !!stream && streamDraft !== null && streamDraft !== stream.stream_budget;
+
+  // The checks follow the unsaved values.
+  useEffect(() => {
+    if (!view) return;
+    const values: Record<string, string> = { ...view.ini };
+    for (const d of view.defs) if (d.store === "ini" && draft[d.key] !== undefined) values[d.key] = draft[d.key];
+    const id = window.setTimeout(() => { vodkaApi.check(values).then(setIssues).catch(() => undefined); }, 150);
+    return () => window.clearTimeout(id);
+  }, [draft, view]);
+
+  const changedKeys = new Set(changed.map((d) => d.key));
+  const blocking = issues.filter((i) => i.level === "error" && i.keys.some((k) => changedKeys.has(k)) && !view?.issues.some((o) => o.code === i.code));
+
+  function setValue(key: string, v: string) {
+    setDraft((d) => ({ ...d, [key]: v }));
+    setMsg(null);
+  }
+  function restoreCategory(cat: string) {
+    if (!view) return;
+    const next = { ...draft };
+    for (const d of view.defs) if (d.category === cat) next[d.key] = "default";
+    setDraft(next);
+  }
+
+  async function save() {
+    if (!view) return;
+    setSaving(true);
+    setMsg(null);
+    try {
+      const ini = Object.fromEntries(changed.filter((d) => d.store === "ini").map((d) => [d.key, draft[d.key]]));
+      const launch = Object.fromEntries(changed.filter((d) => d.store === "launch").map((d) => [d.key, draft[d.key]]));
+      let n = 0;
+      if (Object.keys(ini).length) n += await api.setSettings(profile, ini);
+      if (Object.keys(launch).length) n += await vodkaApi.setLaunch(launch);
+      if (streamChanged && stream && streamDraft !== null) { await api.setOptions(stream.frame_rate, streamDraft); n += 1; }
+      setMsg({ tone: "ok", text: t("Guardado: {n} ajustes de VODKA. Hay copia del archivo anterior en enhanced\\backups.", { n }) });
+      load();
+    } catch (e) {
+      setMsg({ tone: "error", text: t(errText(e)) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function applyProfile(p: ProfileView) {
+    setApplying(true);
+    setMsg(null);
+    try {
+      const n = await vodkaApi.applyProfile(profile, p.plan.id);
+      if (view && view.console !== p.plan.console) await api.setConfig({ console: p.plan.console });
+      setMsg({ tone: "ok", text: t("Perfil {name} aplicado: {n} cambios.", { name: PROFILE_NAMES[p.plan.id] ?? p.plan.id, n: n + (view && view.console !== p.plan.console ? 1 : 0) }) });
+      setPreview(null);
+      load();
+    } catch (e) {
+      setMsg({ tone: "error", text: t(errText(e)) });
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  const m = view?.machine;
+  const suggested = m ? recommendVodkaProfile(m) : null;
+  const defByKey = (k: string) => view?.defs.find((d) => d.key === k);
+
+  const control = (d: VodkaDef) => {
+    const v = value(d);
+    const hint = (
+      <>
+        {t(VODKA_ABOUT[d.key] ?? "")}{" "}
+        <span className="muted">
+          {t("Por defecto: {v}.", { v: defaultText(d) })}
+          {d.store === "launch" || d.when === "start" ? " " + t("Se aplica al volver a arrancar.") : ""}
+        </span>
+      </>
+    );
+    return (
+      <div key={d.key}>
+        <Field label={t(label(d.key)) + (d.experimental ? " · " + t("experimental") : "")} htmlFor={`v-${d.key}`} hint={hint}>
+          <Select id={`v-${d.key}`} value={v} options={["default", ...d.values]} labels={(x) => vodkaValue(d.key, x)} disabled={running && d.store === "ini"}
+            onChange={(x) => setValue(d.key, x)} />
+        </Field>
+        {v !== "default" ? <Button kind="quiet" onClick={() => setValue(d.key, "default")} disabled={running && d.store === "ini"}>{t("restaurar")}</Button> : null}
+      </div>
+    );
+  };
+
+  return (
+    <div className="page">
+      <PageHead
+        title={t("gráficos")}
+        line={t("Los ajustes de VODKA 0.7.5, con sus valores reales. Ocaso comprueba las combinaciones que VODKA no admite antes de guardar.")}
+        actions={
+          <Segmented name={t("perfil de ajustes")} value={profile} onChange={(v) => setProfile(v as ProfileKey)}
+            options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }]} />
+        }
+      />
+
+      {running ? <Notice tone="warn">{t("El juego está abierto: cambia los gráficos con F10 dentro del juego. Las opciones de arranque sí se pueden guardar: se aplican la próxima vez.")}</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {!view && !error ? <Skeleton rows={8} /> : null}
+
+      {view && m ? (
+        <>
+          <p className="muted">
+            {m.card.name || t("gráfica sin identificar")}
+            {m.card.vram_mb ? " · " + t("{gb} GB de VRAM", { gb: (m.card.vram_mb / 1024).toFixed(0) }) : ""}
+            {m.card.driver_text ? " · " + t("driver {d}", { d: m.card.driver_text }) : ""}
+            {" · "}{m.width}×{m.height}
+            {m.ram_mb ? " · " + t("{gb} GB de RAM", { gb: Math.round(m.ram_mb / 1024) }) : ""}
+            {m.threads ? " · " + t("{n} hilos", { n: m.threads }) : ""}
+          </p>
+          {view.ini_error ? <Notice tone="warn">{t(view.ini_error)}</Notice> : null}
+
+          {view.needs.some((n) => !n.ready) ? (
+            <Notice tone="warn">
+              {t("Tus ajustes usan componentes que faltan o no coinciden con su SHA-256: {list}. Instálalos en «componentes».", { list: view.needs.filter((n) => !n.ready).map((n) => n.title).join(", ") })}{" "}
+              <a href="#runtimes">{t("ir a componentes")}</a>
+            </Notice>
+          ) : null}
+
+          {issues.length ? (
+            <section className="group" aria-labelledby="v-issues">
+              <h2 id="v-issues">{t("avisos")}</h2>
+              {issues.map((i) => <Notice key={i.code} tone={issueTone(i.level)}>{t(i.text)}</Notice>)}
+            </section>
+          ) : null}
+
+          {view.warp ? (
+            <Notice tone={view.warp.state === "running" ? "ok" : view.warp.state === "seen" ? "info" : "warn"}>
+              {view.warp.state === "running" ? t("En la última partida, Frame Warp arrancó (NGX de Reflex 2 creado).")
+                : view.warp.state === "failed" ? t("En la última partida, Frame Warp falló al arrancar. Mira el registro en «diagnóstico».")
+                : view.warp.state === "no_dll" ? t("En la última partida, VODKA no encontró nvngx_latewarp.dll.")
+                : t("El registro de la última partida menciona Frame Warp.")}
+            </Notice>
+          ) : null}
+
+          <section className="presets" aria-labelledby="v-presets">
+            <h2 id="v-presets">{t("perfiles para tu equipo")}</h2>
+            <p className="group__line">{t("Calculados con tu gráfica, su memoria, tu CPU, tu RAM y la resolución. Antes de aplicar uno ves qué cambia.")}</p>
+            <div className="presets__list">
+              {view.profiles.map((p) => (
+                <button key={p.plan.id} type="button" className="preset" disabled={running} aria-pressed={preview?.plan.id === p.plan.id} onClick={() => setPreview(p)}>
+                  <span className="preset__name">{PROFILE_NAMES[p.plan.id] ?? p.plan.id}{suggested?.id === p.plan.id ? " · " + t("recomendado") : ""}</span>
+                  <span className="preset__line">{p.changes.length ? t("{n} cambios", { n: p.changes.length }) : t("ya lo tienes")}</span>
+                </button>
+              ))}
+            </div>
+            {suggested ? <p className="muted">{t(suggested.reason)}</p> : null}
+            {preview ? (
+              <div className="card">
+                <h3 className="card__title">{t("Qué cambia con {name}", { name: PROFILE_NAMES[preview.plan.id] ?? preview.plan.id })}</h3>
+                {preview.error ? <Notice tone="error">{t(preview.error)}</Notice> : null}
+                {preview.plan.notes.map((n) => <p key={n} className="card__line">{profileNote(n)}</p>)}
+                {preview.changes.length ? (
+                  <div className="table-scroll">
+                    <table className="table">
+                      <thead><tr><th scope="col">{t("ajuste")}</th><th scope="col">{t("ahora")}</th><th scope="col">{t("pasa a")}</th></tr></thead>
+                      <tbody>
+                        {preview.changes.map((c) => (
+                          <tr key={c.key}>
+                            <th scope="row">{c.key === "console" ? t("Consola que se presenta al juego") : t(label(c.key))}{defByKey(c.key)?.store === "launch" ? <span className="muted"> · {t("al arrancar")}</span> : null}</th>
+                            <td>{c.key === "console" ? (c.from === "x" ? "Series X" : "Series S") : vodkaValue(c.key, c.from)}</td>
+                            <td>{c.key === "console" ? (c.to === "x" ? "Series X" : "Series S") : vodkaValue(c.key, c.to)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="card__line">{t("Ya tienes estos valores.")}</p>}
+                <div className="card__actions row">
+                  <Button kind="quiet" onClick={() => setPreview(null)}>{t("cancelar")}</Button>
+                  <Button kind="primary" onClick={() => applyProfile(preview)} busy={applying} disabled={running || !!preview.error || !preview.changes.length || changed.length > 0}>{t("aplicar")}</Button>
+                </div>
+                {changed.length > 0 ? <p className="muted">{t("Guarda o descarta tus cambios antes de aplicar un perfil.")}</p> : null}
+              </div>
+            ) : null}
+          </section>
+
+          {CATEGORIES.map((cat) => {
+            const defs = view.defs.filter((d) => d.category === cat);
+            if (!defs.length) return null;
+            return (
+              <section key={cat} className="group" aria-labelledby={`v-${cat}`}>
+                <div className="group__head">
+                  <h2 id={`v-${cat}`}>{t(VODKA_CATEGORY[cat])}</h2>
+                  <Button kind="quiet" onClick={() => restoreCategory(cat)} disabled={running || defs.every((d) => value(d) === "default")}>{t("restaurar valores por defecto")}</Button>
+                </div>
+                {cat === "experimental" ? <p className="group__line">{t("Todo lo de aquí viene apagado, como en VODKA. Actívalo de uno en uno y prueba.")}</p> : null}
+                {cat === "frame_gen" ? <p className="group__line">{t("Los fps generados no hacen que el juego responda antes: cuenta los renderizados.")}</p> : null}
+                <div className="grid-fields">
+                  {defs.map(control)}
+                  {cat === "memoria" && stream ? (
+                    <Field label={t("Presupuesto de streaming")} htmlFor="v-sb" hint={t("Más bajo si se llena la VRAM. Va en options.ini, al arrancar.")}>
+                      <Select id="v-sb" value={streamDraft ?? stream.stream_budget} options={["default", "3500", "3000", "2500", "2000"]}
+                        labels={(v) => (v === "default" ? t("el del juego") : `${v} MB`)} onChange={(v) => setStreamDraft(v)} />
+                    </Field>
+                  ) : null}
+                </div>
+              </section>
+            );
+          })}
+
+          <div className="savebar" role="region" aria-label={t("Guardar cambios")}>
+            <p>
+              {changed.length || streamChanged
+                ? t("{n} cambios sin guardar: {list}", { n: changed.length + (streamChanged ? 1 : 0), list: changed.map((d) => t("{name} a {value}", { name: t(label(d.key)), value: vodkaValue(d.key, draft[d.key]) })).join(", ") })
+                : t("Sin cambios.")}
+            </p>
+            {blocking.length ? <span className="savebar__msg savebar__msg--error" role="status">{t("No se puede guardar: {why}", { why: blocking.map((i) => t(i.text)).join(" ") })}</span> : null}
+            {msg ? <span className={`savebar__msg savebar__msg--${msg.tone}`} role="status">{msg.text}</span> : null}
+            <div className="row">
+              <Button kind="quiet" onClick={() => { setDraft({}); setStreamDraft(null); }} disabled={!changed.length && !streamChanged}>{t("descartar")}</Button>
+              <Button kind="primary" onClick={save} busy={saving} disabled={(running && changed.some((d) => d.store === "ini")) || blocking.length > 0 || (!changed.length && !streamChanged)}>{t("guardar")}</Button>
             </div>
           </div>
         </>

@@ -138,9 +138,10 @@ pub fn set_heap(larp_exe: &Path, mb: u32) -> Res<()> {
     if mb != 1024 && mb != 2048 {
         return Err("LarpCity solo admite 1024 o 2048 MiB".into());
     }
-    let exe = larp_exe.to_string_lossy().replace('\'', "''");
-    let cmd = format!("Start-Process -FilePath '{exe}' -ArgumentList 'nv-profile','--mb','{mb}' -Verb RunAs -Wait -WindowStyle Hidden");
-    let out = hidden_command("powershell").args(["-NoProfile", "-Command", &cmd]).output().map_err(err("pedir permisos de administrador"))?;
+    // The path travels in an environment variable, never inside the script (PowerShell also takes
+    // typographic quotes as quotes). `mb` is 1024 or 2048, checked above.
+    let cmd = format!("Start-Process -FilePath $env:OCASO_EXE -ArgumentList 'nv-profile','--mb','{mb}' -Verb RunAs -Wait -WindowStyle Hidden");
+    let out = hidden_command("powershell").args(["-NoProfile", "-Command", &cmd]).env("OCASO_EXE", larp_exe).output().map_err(err("pedir permisos de administrador"))?;
     if !out.status.success() {
         return Err("no se cambió: Windows no dio permiso de administrador (o se canceló)".into());
     }

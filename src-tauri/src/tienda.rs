@@ -902,7 +902,7 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
         None => format!("{} {} instalado.", e.name, b.version),
     };
     if e.trainer {
-        line.push_str(" Se carga en historia y sandbox, nunca en co-op.");
+        line.push_str(" Se carga en historia y sandbox, nunca en el online.");
     }
     if !e.how.is_empty() {
         line.push(' ');
@@ -1345,6 +1345,8 @@ mod tests {
             out.sort();
             out
         }
+        // Ocaso apunta en mods-active.json lo que coloca al jugar: se crea antes de la foto.
+        crate::mods::sync_none(&paths).unwrap();
         let antes = foto(&root);
         // Un zip con otro hash no se instala (intentaría bajarlo de su GitHub, que no existe).
         let mut mal = om.clone();

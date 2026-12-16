@@ -153,23 +153,14 @@ export function Help({ ov, refresh }: { ov: Overview; refresh: () => void }) {
           {say("juego")}
         </Problem>
 
-        <Problem icon="red" title={t("Mi amigo no se puede unir al co-op")}>
+        <Problem icon="red" title={t("No puedo entrar en un servidor online")}>
           <ol className="plain">
-            <li>{t("Quien monta la partida tiene que estar ")}<strong>{t("ya dentro del juego")}</strong>{t(", andando por la ciudad, antes de que el otro pulse jugar.")}</li>
-            <li>{t("La primera vez, Windows le pregunta a quien monta la partida si deja pasar la conexión: tiene que decir que sí (red privada).")}</li>
-            <li>{t("Si no estáis en la misma casa, el router de quien monta la partida tiene que dejar pasar el puerto UDP 27960.")}</li>
-            <li>{t("En Co-op, el invitado puede pulsar «probar la conexión» antes de entrar.")}</li>
+            <li>{t("Mira que el servidor tenga tu misma versión del multijugador: su launcher lo dice y se actualiza solo.")}</li>
+            <li>{t("Quita los menús de trucos: Ocaso no abre el online con uno puesto, y muchos servidores echan a quien lleva mods.")}</li>
+            <li>{t("La primera vez, Windows puede preguntar si deja pasar la conexión: di que sí.")}</li>
+            <li>{t("Si sigue sin ir, pregunta en el Discord del multijugador: Ocaso solo lo instala y lo prepara.")}</li>
           </ol>
-          <div className="row"><a className="btn btn--secondary" href="#coop"><span>{t("ir a co-op")}</span></a></div>
-        </Problem>
-
-        <Problem icon="ojo" title={t("En co-op no veo a mi amigo cuando se baja del coche")}>
-          <p>{t("Pasaba en capítulos donde la historia aparta a uno de los protagonistas: el mod usaba ese mismo personaje y la historia lo escondía. Ocaso ya lo evita. Además:")}</p>
-          <ul className="plain">
-            <li>{t("Usad cada uno un personaje distinto (uno Lucía y otro Jason).")}</li>
-            <li>{t("No cambiéis de personaje durante la partida.")}</li>
-            <li>{t("Los dos tenéis que tener la misma versión de Ocaso.")}</li>
-          </ul>
+          <div className="row"><a className="btn btn--secondary" href="#online"><span>{t("ir a online")}</span></a></div>
         </Problem>
 
         <Problem icon="mando" title={t("El mando no responde (o el teclado sí y no quiero)")}>

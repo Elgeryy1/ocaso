@@ -1,4 +1,5 @@
 import catalogo from "../tienda/catalogo-3.json";
+import { vodkaToolsPreview } from "./preview-vodka-tools";
 // Development preview only: lets the UI render in a plain browser (vite dev) for design checks.
 // The values are what the backend returned for this PC's real install on 2026-12-09.
 // The production build never loads this file (see api.ts).
@@ -39,9 +40,9 @@ const controls: [string, string][] = [
   ["handbrake", "SPACE"], ["horn", "E"], ["radio_wheel", "Q"], ["headlights", "H"], ["menu", "ESC"], ["view", "V"], ["dpad_up", "UP, T"], ["lmb_melee", "1"],
 ];
 const overview = {
-  config: { larp_root: "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", console: "s", hdr: false, intro: false, backup_before_launch: true, keep_auto_backups: 10, shortcut_offered: false, input: "auto", prompts: "auto", coop: { role: "host", name: "Jugador", host: "", port: 27960, token: "3f9a1c07b2e4d865", upnp: true }, ports: [] as unknown[], active_port: "larpcity-1", mode: (new URLSearchParams(location.search).get("modo") ?? "facil"), onboarded: !new URLSearchParams(location.search).has("asistente"), laptop_mode: true },
+  config: { larp_root: "C:\\Juegos\\larp-v1.3.0-windows-FULL\\Larp", console: "s", hdr: false, intro: false, backup_before_launch: true, keep_auto_backups: 10, shortcut_offered: false, input: "auto", prompts: "auto", online_name: "", ports: [] as unknown[], active_port: "larpcity-1", mode: (new URLSearchParams(location.search).get("modo") ?? "facil"), onboarded: !new URLSearchParams(location.search).has("asistente"), laptop_mode: true },
   root_ok: true, root_error: "", build_line: "LarpCity v1.3.0 - Windows NVIDIA (FULL)", version: "v1.3.0", game_dir: "D:\\Juegos\\juego-xbox",
-  running_pid: null, session: null, sandbox_ready: false, port_name: new URLSearchParams(location.search).has("vodka") ? "VODKA" : "LarpCity", sandbox_elsewhere: new URLSearchParams(location.search).has("vodka") ? ["LarpCity v1.3.0"] : [], coop_ready: false, lan_ip: "192.168.1.40", console_mode: new URLSearchParams(location.search).has("consola"), main_settings: true, last_session: new URLSearchParams(location.search).has("cierre") ? { profile: "main", console: "s", started: "11/12/2026 18:02", minutes: 0.4, exit_code: -1073741819, avg_fps: 0, low_fps: 0, peak_vram: null, warnings: 2, errors: 1, safe: false, verdict: null, crash: { title: "El juego se cerró al abrirse", cause: "El registro del juego no dice por qué. Tenías 2 mods puestos: lo primero es probar sin mods, sin quitar nada.", fixes: ["safe", "diagnose", "help"], evidence: ["ERROR larp_hle::modules::kernel: host DLL: refused dll=\"rpcrt4.dll\""], mods: ["Kerosene", "Spotify Radio"] } } : null,
+  running_pid: null, session: null, sandbox_ready: false, port_name: new URLSearchParams(location.search).has("vodka") ? "VODKA" : "LarpCity", sandbox_elsewhere: new URLSearchParams(location.search).has("vodka") ? ["LarpCity v1.3.0"] : [], console_mode: new URLSearchParams(location.search).has("consola"), main_settings: true, last_session: new URLSearchParams(location.search).has("cierre") ? { profile: "main", console: "s", started: "11/12/2026 18:02", minutes: 0.4, exit_code: -1073741819, avg_fps: 0, low_fps: 0, peak_vram: null, warnings: 2, errors: 1, safe: false, verdict: null, crash: { title: "El juego se cerró al abrirse", cause: "El registro del juego no dice por qué. Tenías 2 mods puestos: lo primero es probar sin mods, sin quitar nada.", fixes: ["safe", "diagnose", "help"], evidence: ["ERROR larp_hle::modules::kernel: host DLL: refused dll=\"rpcrt4.dll\""], mods: ["Kerosene", "Spotify Radio"] } } : null,
 };
 const hardware = {
   cpu: "AMD Ryzen AI 9 HX 370 w/ Radeon 890M", cores: 24, ram_mb: 31864, ram_free_mb: 12294, commit_limit_mb: 64632, commit_used_mb: 31927,
@@ -64,7 +65,7 @@ const port = (id: string, name: string, root: string, active: boolean, kind = "l
   id, kind, name, root, added: "2026-12-09 19:00", active, ok: true, error: "", version, installed: kind === "larpcity" ? "v1.3.0" : version, game_dir: "D:\\Juegos\\juego-xbox", game_ok: true, managed: kind === "larpcity", scripted: false,
 });
 const KINDS = [
-  { kind: "larpcity", name: "LarpCity", repo: "larpcity/larp", about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.", best_for: "El original y el más usado. Para gráficas AMD o Intel, y para jugar en co-op.", warn: "", how: "install", asset: "", managed: true },
+  { kind: "larpcity", name: "LarpCity", repo: "larpcity/larp", about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.", best_for: "El original y el más usado. Para gráficas AMD o Intel.", warn: "", how: "install", asset: "", managed: true },
   { kind: "revictory", name: "ReVIctory", repo: "ReTerryDavis/ReVIctory", about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.", warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "victory.exe", managed: false },
   { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.", warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "darner.exe", managed: false },
 ];
@@ -88,11 +89,21 @@ const setupState = (id: string, done: boolean) => ({
   ready: done,
 });
 const catalog = [
-  { kind: "vodka", name: "VODKA", repo: "skuza-oss/vodka", about: "Una versión de LarpCity hecha para sacar más fps, con su propio programa para ajustarlo y jugar. Muy activo: a veces varias versiones al día. Ocaso lo instala aparte y lo abre.", best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; no vale para AMD ni Intel.", warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Para traer tus partidas de LarpCity, usa su página «PC Setup» (guarda antes las suyas).", how: "install", asset: "vodka-win64.zip", managed: false, latest: "v0.5.5", published: "2026-12-11", size: 17181336, page: "https://github.com/skuza-oss/vodka/releases/tag/v0.5.5", error: "" },
+  { kind: "vodka", name: "VODKA", repo: "skuza-oss/vodka", about: "Una versión de LarpCity hecha para sacar más fps, con su propio programa para ajustarlo y jugar. Muy activo: a veces varias versiones al día. Ocaso lo instala aparte y lo abre.", best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; en AMD Radeon RX 6000 o más nuevas es experimental, y en Intel está sin probar.", warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Para traer tus partidas de LarpCity, usa su página «PC Setup» (guarda antes las suyas).", how: "install", asset: "vodka-win64.zip", managed: false, latest: "v0.5.5", published: "2026-12-11", size: 17181336, page: "https://github.com/skuza-oss/vodka/releases/tag/v0.5.5", error: "" },
   { ...KINDS[0], latest: "v1.3.0", published: "2026-12-09", size: 132928911, page: "https://github.com/larpcity/larp/releases/tag/v1.3.0", error: "" },
   { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://github.com/ReTerryDavis/ReVIctory/releases/tag/v0.10.0", error: "" },
   { ...KINDS[2], latest: "v2026.12.10.05", published: "2026-12-10", size: 40531968, page: "https://github.com/tyr0nsur/Darner/releases/tag/v2026.12.10.05", error: "" },
 ];
+
+const onlineState = {
+  mods: [
+    { id: "vimp", name: "VI:MP", author: "VI-MP", page: "https://github.com/VI-MP/VI-MP", license: "GPL-3.0", players: 32, installed: new URLSearchParams(location.search).has("online"), version: "v0.3.4", latest: "v0.3.4", latest_error: "", pointed_at: "" },
+    { id: "americasm", name: "AmericasM", author: "Vonsek", page: "https://github.com/Vonsek/AmericasM", license: "AGPL-3.0", players: 64, installed: false, version: "", latest: "v3.3.0", latest_error: "", pointed_at: "" },
+  ],
+  name: "",
+  trainer_beside: "",
+  online_mods: ["Kerosene"],
+};
 
 const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   overview: () => overview,
@@ -134,8 +145,15 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   larp_setup_heap: (a) => setupState(String(a.id), true),
   cache_status: () => ({ name: "LarpCity v1.3.0 (D:)", has_cache: false, other: { id: "larpcity-1", name: "LarpCity v1.3.0 (Descargas)", files: 94668 } }),
   play: () => ({ pid: 4242, backup: null, mods: [], power: null }),
-  coop_mod_state: () => ({ installed: true, bot: true, folder: "" }),
-  init_coop_from: () => { overview.coop_ready = true; return "partidas copiadas desde sandbox"; },
+  online_state: () => onlineState,
+  online_install: async (a) => {
+    const m = onlineState.mods.find((x) => x.id === a.id)!;
+    await new Promise((r) => setTimeout(r, 1200));
+    m.installed = true; m.version = m.latest;
+    return `${m.name} ${m.latest} instalado`;
+  },
+  online_open: (a) => { const m = onlineState.mods.find((x) => x.id === a.id)!; m.pointed_at = overview.config.larp_root; return `${m.name} abierto: elige un servidor y pulsa conectar`; },
+  online_set_name: (a) => { onlineState.name = String(a.name).replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 24).trim(); (overview.config as unknown as Record<string, unknown>).online_name = onlineState.name; return onlineState.name; },
   zip_logs: () => "C:\\Users\\jugador\\Desktop\\ocaso-informe.zip",
   get_settings: () => settings,
   get_options: () => ({ frame_rate: "60", stream_budget: "default" }),
@@ -164,9 +182,6 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   },  shop_plan: (a) => (a.ids as string[]).includes("lightbar") ? ["vise", "lightbar"] : a.ids,
   shop_history: () => [{ when: "2026-12-11 18:20", action: "actualizar", id: "kerosene", name: "Kerosene", version: "0.10.1-alpha", from: "0.10.0-alpha", ok: true, error: "" }],
   shop_image: () => Promise.reject("sin imagen en la vista previa"),  pipeline_count: () => 83488,
-  set_coop: (a) => { (overview.config as unknown as Record<string, unknown>).coop = a.coop; return overview.config; },
-  coop_new_code: () => overview.config,
-  coop_status: () => null,
   console_setup_status: () => ({ installed: true, user: "Consola", installed_at: "2026-12-10 13:30:00", autologon_pending: false, available: true }),
   ghelper_status: () => ({ installed: true, running: true, performance: "turbo", gpu: "estándar" }),
   bench_status: () => ({ running: false, elapsed: 0, total: 90, label: "", last: null, error: null }),
@@ -174,10 +189,6 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
     { file: "b.json", label: "modo consola", mode: "consola", created: "10/12/2026 14:10", seconds: 90, frames_source: "PresentMon", frames_note: "", frames: 5300, avg_fps: 58.9, low1_fps: 44.1, low01_fps: 31.2, ft_p50: 16.7, ft_p95: 19.8, ft_p99: 22.7, ft_max: 41.0, ram_used_avg_mb: 14100, ram_used_max_mb: 14600, game_ram_max_mb: 9100, vram_avg_mb: 6900, vram_max_mb: 7350, gpu_util_avg: 93, gpu_temp_avg: 74, gpu_temp_max: 78, gpu_power_avg: 92, cpu_temp_avg: 82, cpu_temp_max: 88, console: "consola", profile: "main" },
     { file: "a.json", label: "sesión normal", mode: "normal", created: "10/12/2026 13:40", seconds: 90, frames_source: "PresentMon", frames_note: "", frames: 5100, avg_fps: 56.2, low1_fps: 39.5, low01_fps: 27.0, ft_p50: 17.1, ft_p95: 21.0, ft_p99: 25.3, ft_max: 52.0, ram_used_avg_mb: 17800, ram_used_max_mb: 18400, game_ram_max_mb: 9050, vram_avg_mb: 7100, vram_max_mb: 7600, gpu_util_avg: 91, gpu_temp_avg: 75, gpu_temp_max: 79, gpu_power_avg: 90, cpu_temp_avg: 84, cpu_temp_max: 90, console: "normal", profile: "main" },
   ],
-  coop_echo: (a) => a.on,
-  coop_echo_running: () => false,
-  coop_ping: () => ({ ok: true, received: 5, sent: 5, avg_ms: 3.4, max_ms: 6.1, host_name: "EchoHost", detail: "Hay conexión: podéis jugar en esta red." }),
-  init_coop: () => { overview.coop_ready = true; return ""; },
   hardware: () => hardware,
   heavy_processes: () => [{ pid: 4120, name: "chrome.exe", mb: 1480, closable: true }, { pid: 980, name: "MsMpEng.exe", mb: 410, closable: false }],
   perf_report: () => report,
@@ -189,6 +200,115 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   ],
 };
 
+// VODKA graphics and components (api-vodka-graphics.ts): open the preview with ?vodka.
+const sw = ["off", "on"];
+const pct = (xs: number[]) => xs.map((x) => `${x}%`);
+const vd = (key: string, category: string, values: string[], def: string, extra: Record<string, unknown> = {}) =>
+  ({ key, category, store: "ini", values, default: def, env: null, when: "now", experimental: false, src: "", ...extra });
+const vodkaDefs = [
+  vd("resolution", "pantalla", ["2560x1440", "1920x1080", "1280x720"], "", { store: "launch", when: "start" }),
+  vd("display_mode", "pantalla", ["borderless", "windowed"], "borderless"), vd("hdr", "pantalla", sw, "off", { when: "start" }),
+  vd("frame_rate", "pantalla", ["20", "30", "40", "60"], ""), vd("gamma", "pantalla", Array.from({ length: 31 }, (_, i) => String(i)), ""),
+  vd("taa", "calidad", ["0", "1", "2"], ""), vd("motion_blur", "calidad", sw, ""), vd("depth_of_field", "calidad", sw, "on", { experimental: true, when: "start" }),
+  vd("upscaler", "upscaling", ["off", "dlss", "fsr", "xess"], "auto"), vd("upscaler_mode", "upscaling", ["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], "performance"),
+  vd("dlssPreset", "upscaling", ["M", "L", "K", "J", "E", "D", "C", "B", "A"], "", { store: "launch", when: "start" }),
+  vd("frame_generation", "frame_gen", ["off", "2x", "3x", "4x"], "off"), vd("frame_generator", "frame_gen", ["dlss", "fsr", "xess"], "auto"),
+  vd("reflex", "latencia", ["off", "on", "boost"], "on"), vd("frame_warp", "latencia", sw, "off", { experimental: true }),
+  vd("frame_warp_reach", "latencia", ["1.0", "1.5", "1.9", "2.5", "3.0", "4.0"], "1.9", { experimental: true }),
+  vd("ray_reconstruction", "ray_tracing", sw, "off"),
+  vd("draw_scale", "cpu_streaming", pct([20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150]), "100%"), vd("subrenderWorkers", "cpu_streaming", ["auto", "5", "6", "7", "8"], "auto", { store: "launch", when: "start" }),
+  vd("texture_detail", "memoria", ["full", "1 level down", "2 levels down"], "full"), vd("cardBudget", "memoria", ["4096", "6144", "8192"], "", { store: "launch", when: "start" }),
+  vd("neural_rendering", "experimental", sw, "off", { experimental: true }), vd("neural_rendering_scale", "experimental", pct([100, 75, 50, 25]), "100%", { experimental: true }),
+  vd("rain_fix", "experimental", sw, "launcher", { experimental: true }), vd("rainFix", "experimental", sw, "off", { store: "launch", when: "start", experimental: true }),
+];
+const vodkaCard = { vendor: "nvidia", name: "NVIDIA GeForce RTX 5070 Laptop GPU", rtx_gen: 50, driver: 62124, driver_text: "621.24", vram_mb: 8151 };
+const vodkaGraphics = {
+  defs: vodkaDefs, ini: { upscaler: "dlss", frame_generation: "2x", frame_generator: "fsr", frame_warp: "on" }, ini_error: "",
+  launch: { rainFix: "default", resolution: "default" }, console: "s",
+  machine: { cpu: hardware.cpu, threads: 24, ram_mb: 31864, card: vodkaCard, laptop: true, width: 1920, height: 1080 },
+  issues: [
+    { level: "error", code: "fw_fg", keys: ["frame_warp", "frame_generator"], text: "Reflex 2 Frame Warp funciona solo o con la generación de frames DLSS (2×, 3× o 4×); con la de FSR o XeSS se queda en pausa." },
+    { level: "info", code: "fg_rendered", keys: ["frame_generation"], text: "Con generación de frames, parte de los fps que ves son generados: el juego responde al ritmo de los renderizados." },
+  ],
+  needs: [{ id: "dlss-latewarp", title: "NVIDIA Reflex 2 Frame Warp", why: "Reflex 2 Frame Warp está activado", ready: false }],
+  profiles: ["rendimiento", "equilibrado", "calidad", "latencia", "experimental"].map((id) => ({
+    plan: { id, settings: [], launch: [], console: "s", notes: id === "latencia" ? ["latency_no_fg", "vram_8", "laptop"] : ["fg_generated", "vram_8", "laptop"] },
+    changes: [{ key: "upscaler_mode", store: "ini", from: "default", to: id === "rendimiento" ? "performance" : "quality" }, { key: "frame_generator", store: "ini", from: "fsr", to: "dlss" }],
+    error: "",
+  })),
+  warp: null,
+};
+const runtimeItem = (id: string, title: string, version: string, folder: string, state: string, extra: Record<string, unknown> = {}) => ({
+  id, title, version, folder, state, missing: state === "missing" ? ["x.dll"] : [], damaged: [], default: false, trust: "pin", signature: "",
+  compat: { state: "ok", reason: "sirve para cualquier gráfica" }, origin: "github.com/NVIDIA/DLSS", can_restore: false, source_ref: "", ...extra,
+});
+const vodkaRuntimes = {
+  card: vodkaCard,
+  needs: vodkaGraphics.needs,
+  items: [
+    runtimeItem("agility", "Direct3D 12 Agility SDK", "1.620.2", "D3D12", "ok", { default: true, origin: "api.nuget.org" }),
+    runtimeItem("dlss", "NVIDIA DLSS", "310.9.16", "dlss", "ok", { default: true, compat: { state: "ok", reason: "compatible con tu RTX 50" } }),
+    runtimeItem("dlss-latewarp", "NVIDIA Reflex 2 Frame Warp", "310.7", "dlss", "missing", { trust: "nvidia", origin: "github.com/skuza-oss/vodka-runtimes", compat: { state: "ok", reason: "compatible con tu RTX 50" } }),
+    runtimeItem("dlss-nr", "DLSS 5 Neural Rendering (RTX 50)", "310.9.16", "dlss", "missing", { trust: "nvidia", origin: "github.com/ShyVortex/dlss-unlocked", compat: { state: "ok", reason: "compatible con tu RTX 50" } }),
+    runtimeItem("dlss-nr-compat", "DLSS 5 Neural Rendering (RTX 20/30/40, openNR)", "310.9.16.0", "dlss-nr-compat", "missing", { trust: "unsigned_pinned", origin: "github.com/ShyVortex/dlss-unlocked", compat: { state: "no", reason: "es para RTX 20 a 40; la tuya es una RTX 50" } }),
+    runtimeItem("xess", "Intel XeSS", "3.0.2", "xess", "damaged", { damaged: ["libxess.dll"], origin: "github.com/intel/xess", can_restore: true }),
+  ],
+};
+Object.assign(handlers, {
+  vodka_graphics: () => (new URLSearchParams(location.search).has("vodka") ? vodkaGraphics : Promise.reject("esta página es para VODKA: elige un VODKA en «ports»")),
+  vodka_check: () => vodkaGraphics.issues,
+  vodka_set_launch: () => 1,
+  vodka_apply_profile: () => 2,
+  vodka_runtimes: () => vodkaRuntimes,
+  vodka_runtime_action: () => "NVIDIA Reflex 2 Frame Warp 310.7 instalado y comprobado",
+});
+
+// VODKA versions and the check before playing (api-vodka-update.ts): ?vodka makes the active port a VODKA.
+if (new URLSearchParams(location.search).has("vodka")) {
+  overview.config.ports = [{ id: "vodka-1", kind: "vodka", name: "VODKA", root: "D:\\VODKA\\VODKA", added: "2026-12-11 12:29", version: "v0.7.2", game_dir: "D:\\Juegos\\juego-xbox" }];
+  overview.config.active_port = "vodka-1";
+}
+const vodkaNote = (tag: string, line: string) => `## ${tag}\n\n${line}\n\n- Fixes and performance work.\n- Keep your existing cache.`;
+const vodkaRel = (tag: string, published: string, size: number, kind: "keeps" | "once" | "unknown", quote: string) => ({
+  tag, title: `VODKA ${tag}`, published, url: `https://github.com/skuza-oss/vodka/releases/tag/${tag}`, size, notes: vodkaNote(tag, quote || "Bug fixes."), cache: { kind, tag, quote },
+});
+const vodkaVersions = {
+  installed: "v0.7.2", from_exe: true, known: "v0.7.5",
+  latest: vodkaRel("v0.7.5", "2026-12-15", 17181336, "keeps", "Keep your existing shader cache. v0.7.5 preserves 100% of existing CPU VSH5 shader translations and cached PSO blobs with zero full shader rebuild."),
+  newer: true,
+  between: [
+    vodkaRel("v0.7.5", "2026-12-15", 17181336, "keeps", "Keep your existing shader cache. v0.7.5 preserves 100% of existing CPU VSH5 shader translations and cached PSO blobs with zero full shader rebuild."),
+    vodkaRel("v0.7.4", "2026-12-15", 17150210, "keeps", "Zero-rebuild performance update."),
+    vodkaRel("v0.7.3", "2026-12-14", 17102944, "keeps", "Zero-rebuild fixes."),
+  ],
+  cache: { kind: "keeps", tag: "v0.7.5", quote: "Keep your existing shader cache. v0.7.5 preserves 100% of existing CPU VSH5 shader translations and cached PSO blobs with zero full shader rebuild." },
+  size: 17181336,
+  older: [
+    vodkaRel("v0.7.1", "2026-12-14", 16980112, "once", "Shader translations rebuild once."),
+    vodkaRel("v0.7.0", "2026-12-12", 16900331, "once", "CPU shader translations will rebuild once."),
+    vodkaRel("v0.6.3", "2026-12-12", 16201450, "unknown", ""),
+  ],
+  undo: { from: "v0.7.1", to: "v0.7.2", when: "2026-12-14 16:02:11", folder: "version-anterior-v0.7.1", placed: ["vodka.exe", "vodka-launcher.exe"], had: ["vodka.exe", "vodka-launcher.exe"], retired: [] },
+  error: "",
+};
+const vodkaPreflight = {
+  vodka: true, installed: "v0.7.2", known: "v0.7.5", ok: true,
+  findings: [
+    { level: "warn", code: "fw_fg", text: "Reflex 2 Frame Warp funciona solo o con la generación de frames DLSS (2×, 3× o 4×); con la de FSR o XeSS se queda en pausa." },
+    { level: "warn", code: "runtime_needed", text: "NVIDIA Reflex 2 Frame Warp: Reflex 2 Frame Warp está activado y no está instalado; sin él, eso no funcionará. Instálalo en «componentes»." },
+    { level: "info", code: "version_old", text: "Tienes VODKA v0.7.2; Ocaso está preparado para la 0.7.5. Algunos ajustes no existen en tu versión: actualízalo en «actualizar»." },
+  ],
+};
+Object.assign(handlers, {
+  vodka_versions: () => vodkaVersions,
+  vodka_install_version: (a) => (a.tag === "v0.7.5"
+    ? "VODKA actualizado a la v0.7.5. Tus partidas, ajustes y caché siguen igual; lo que cambió queda en version-anterior-v0.7.2."
+    : `VODKA ha vuelto a la ${a.tag}. Tus partidas, ajustes y caché siguen igual; lo que cambió queda en version-anterior-v0.7.2.`),
+  vodka_undo: () => "Deshecho: VODKA vuelve a la v0.7.1. Tus partidas, ajustes y caché siguen igual.",
+  vodka_preflight: () => (new URLSearchParams(location.search).has("vodka") ? vodkaPreflight : { vodka: false, installed: "", known: "v0.7.5", ok: true, findings: [] }),
+} as Record<string, (a: Record<string, unknown>) => unknown>);
+
+Object.assign(handlers, vodkaToolsPreview);
 export function previewInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const h = handlers[cmd];
   return new Promise((res, rej) => window.setTimeout(() => (h ? res(h(args ?? {}) as T) : rej(`vista previa: ${cmd} no disponible`)), 120));

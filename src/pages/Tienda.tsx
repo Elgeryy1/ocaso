@@ -314,7 +314,7 @@ function ModSheet({ o, nameOf, fav, onFav, onBack, busy, disabled, onInstall, on
             <Button kind="quiet" onClick={onFav}>{fav ? t("★ quitar de favoritos") : t("☆ añadir a favoritos")}</Button>
           </div>
           {o.experimental ? <Notice tone="warn">{t("Experimental: puede fallar o cambiar mucho entre versiones. Pruébalo en el sandbox.")}</Notice> : null}
-          {o.trainer ? <Notice tone="warn">{t("Es un menú de trucos: se carga en historia y sandbox, nunca en co-op.")}</Notice> : null}
+          {o.trainer ? <Notice tone="warn">{t("Es un menú de trucos: se carga en historia y sandbox, nunca en el online.")}</Notice> : null}
           {o.blocked ? <Notice tone="warn">{t(o.blocked)}</Notice> : null}
           <div className="row">
             {!here ? <Button kind="primary" onClick={() => onInstall()} busy={busy === o.id} disabled={disabled || (!!o.blocked && o.requires.length === 0)}>{t("instalar {version}", { version: o.build.version })}</Button> : null}

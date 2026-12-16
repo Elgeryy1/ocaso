@@ -65,7 +65,7 @@ export function Mods({ running }: { running: boolean }) {
         ) : (
           <table className="table">
             <thead>
-              <tr><th scope="col">{t("Mod")}</th><th scope="col">{t("Archivos que carga")}</th><th scope="col">{t("Historia")}</th><th scope="col">{t("Sandbox")}</th><th scope="col">{t("Co-op")}</th><th scope="col"><span className="visually-hidden">{t("Acciones")}</span></th></tr>
+              <tr><th scope="col">{t("Mod")}</th><th scope="col">{t("Archivos que carga")}</th><th scope="col">{t("Historia")}</th><th scope="col">{t("Sandbox")}</th><th scope="col">Online</th><th scope="col"><span className="visually-hidden">{t("Acciones")}</span></th></tr>
             </thead>
             <tbody>
               {data.library.map(({ info, main, sandbox, coop }) => (
@@ -78,7 +78,7 @@ export function Mods({ running }: { running: boolean }) {
                     <td><span className="readout-inline">{info.loadable.join(", ")}</span></td>
                     <td><Toggle id={`m-${info.id}-main`} label={t("historia")} checked={main} onChange={(v) => toggle(info.id, "main", v)} /></td>
                     <td><Toggle id={`m-${info.id}-sb`} label={t("sandbox")} checked={sandbox} onChange={(v) => toggle(info.id, "sandbox", v)} /></td>
-                    <td><Toggle id={`m-${info.id}-co`} label={t("co-op")} checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
+                    <td><Toggle id={`m-${info.id}-co`} label="online" checked={coop} onChange={(v) => toggle(info.id, "coop", v)} /></td>
                     <td className="cell-actions">
                       <Button kind="quiet" onClick={() => setOpen1(open1 === info.id ? null : info.id)}>{open1 === info.id ? t("ocultar") : t("archivos")}</Button>
                       <Button kind="quiet" onClick={() => remove(info.id, info.name)} disabled={running}>{t("quitar")}</Button>

@@ -76,7 +76,7 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
         <h2 id="ls-mode">{t("modo")}</h2>
         <Segmented name="modo" labelledBy="ls-mode" value={cfg.mode} onChange={(v) => set({ mode: v as "facil" | "experto" })}
           options={[{ value: "facil", label: t("fácil") }, { value: "experto", label: t("experto") }]} />
-        <p className="group__line">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto enseña todas las opciones: gráficos una a una, controles, mods, partidas, rendimiento y diagnóstico.") : t("Todas las opciones a la vista. El modo fácil deja solo jugar, co-op, ports, ayuda y ajustes.")}</p>
+        <p className="group__line">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto enseña todas las opciones: gráficos una a una, controles, mods, partidas, rendimiento y diagnóstico.") : t("Todas las opciones a la vista. El modo fácil deja solo jugar, online, ports, ayuda y ajustes.")}</p>
         <div className="row"><Button kind="quiet" onClick={onWizard}>{t("volver a hacer el asistente")}</Button></div>
       </section>
 
@@ -209,8 +209,6 @@ function DiscordSection() {
             </div>
           </Field>
         </details>
-        <Toggle id="ls-discord-join" label={t("dejar que mis amigos se unan a mi co-op desde Discord")} checked={st.config.allow_join} onChange={(v) => save({ allow_join: v })} />
-        <p className="muted">{t("Si lo activas y eres el anfitrión, Discord da tu invitación (tu dirección y la clave de la partida) solo a quien pulse «Unirse». A tu amigo le tiene que funcionar Ocaso abierto con Discord. En pruebas.")}</p>
         {st.config.enabled && st.status ? <p className="muted">{t("Estado: {status}.", { status: t(st.status) })}</p> : null}
       </div>
     </section>

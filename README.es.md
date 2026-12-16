@@ -17,7 +17,7 @@ Lo instalas, eliges tu juego y pulsas jugar. Ocaso se encarga del resto.
 
 ### [⬇ Descargar Ocaso para Windows](https://github.com/Elgeryy1/ocaso/releases/latest)
 
-<img src="docs/capturas/es/jugar.png" width="900" alt="Pantalla principal de Ocaso: botón jugar, último guardado, sandbox y co-op" />
+<img src="docs/capturas/es/jugar.png" width="900" alt="Pantalla principal de Ocaso: botón jugar, último guardado, sandbox y online" />
 
 </div>
 
@@ -40,12 +40,12 @@ Ocaso está en **español e inglés**: elige el idioma de Windows la primera vez
 |---|---|
 | 🎮 **Jugar sin complicarte** | Un botón grande, tu último guardado a la vista y el resto escondido hasta que lo necesites. El **modo fácil** enseña solo lo justo; el **experto**, todo: gráficos opción por opción, controles, mods, partidas, rendimiento y diagnóstico. |
 | 💾 **Traer tu partida** | Sigue en el PC por donde ibas en la **Xbox**, la **PS5** u otro port. Más abajo, [cómo](#traer-tu-partida). |
-| 🛒 **Tienda de mods** | 51 mods de código abierto por categorías, con ficha, buscador, favoritos y packs listos (Vanilla Plus, Realismo, Cine…). Solo enseña los que funcionan con tu port, los baja de su propio GitHub, comprueba su SHA-256, instala antes lo que necesitan, avisa de los que no van juntos y deja volver a una versión anterior. Se quitan igual de fácil y los menús de trucos nunca entran en el co-op. El catálogo y sus reglas están en [`tienda/`](tienda/). |
+| 🛒 **Tienda de mods** | 51 mods de código abierto por categorías, con ficha, buscador, favoritos y packs listos (Vanilla Plus, Realismo, Cine…). Solo enseña los que funcionan con tu port, los baja de su propio GitHub, comprueba su SHA-256, instala antes lo que necesitan, avisa de los que no van juntos y deja volver a una versión anterior. Se quitan igual de fácil y los menús de trucos nunca entran en el online. El catálogo y sus reglas están en [`tienda/`](tienda/). |
 | 🧩 **Los mejores ports, en un clic** | LarpCity, VODKA, Darner y ReVIctory se descargan desde la app, con su última versión leída de GitHub al momento. |
 | 📊 **¿Cuál va mejor en tu PC?** | El benchmark mide fps, 1 % lows, frametimes, VRAM y temperaturas, y ordena los ports de más a menos fluido. |
-| 🤝 **Co-op guiado** | «Monto la partida» o «me uno», con pasos que se marcan solos y una prueba de conexión antes de abrir el juego. |
+| 🌐 **Online** | Juega en servidores de la comunidad con [VI:MP](https://github.com/VI-MP/VI-MP) o [AmericasM](https://github.com/Vonsek/AmericasM), el que elijas. Ocaso baja su versión estable de su GitHub (con su SHA-256), le dice con qué port juegas, le pasa tu caché de sombreadores y solo carga tus mods marcados para el online, nunca un menú de trucos. La lista de servidores es la de su propio launcher. |
 | 🔋 **Modo portátil** | Con batería juega con el perfil rendimiento y en Series S; con el cargador vuelve tu configuración. Avisa si la gráfica pasa de 87 °C. |
-| 💬 **Discord** | Sale «Grand Theft Auto VI» con su logo, el modo y «en Ocaso», y un botón para que tus amigos descarguen Ocaso. Si quieres, pueden unirse a tu co-op desde Discord (en pruebas). |
+| 💬 **Discord** | Sale «Grand Theft Auto VI» con su logo, el modo y «en Ocaso», y un botón para que tus amigos descarguen Ocaso. |
 | 🧯 **Si el juego se cierra, te dice por qué** | Una frase con lo que ha pasado (la gráfica dejó de responder, falta memoria, falta una pieza de Windows, un mod…) y los botones para arreglarlo, empezando por **jugar sin mods**, sin desinstalar nada. |
 | 🛟 **Ayuda que arregla** | «Me va lento», «se ve borroso», «mi amigo no se puede unir»… cada problema explicado y, si se puede, con un botón que lo arregla. |
 | 🕹️ **Modo consola** | Opcional: una cuenta de Windows aparte que arranca directamente en Ocaso, a pantalla completa y con mando. |
@@ -68,7 +68,7 @@ Ocaso solo trae proyectos con descargas que se pueden comprobar. Cada archivo se
 | Port | Cómo lo lleva Ocaso | Para quién |
 |---|---|---|
 | [**VODKA**](https://github.com/skuza-oss/vodka) | Una versión de LarpCity para sacar más fps. Lo descarga (comprobado con su SHA-256), lo instala aparte, le baja lo que necesita (Direct3D 12, SDL3, DLSS, FSR y Streamline, cada archivo comprobado) y lo juegas desde «jugar», sin su programa. Sus partidas y su caché van en su carpeta: ni el juego ni tu LarpCity se tocan. | **Recomendado: el que mejor va.** Gráficas NVIDIA RTX. |
-| [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo configura él mismo, sin `configure.cmd`: busca tu juego y comprueba que esté completo, y prepara el driver de NVIDIA. Después lo controla del todo: gráficos, controles, mods, partidas y co-op. | El original y el más usado. Gráficas AMD o Intel, y el co-op. |
+| [**LarpCity**](https://github.com/larpcity/larp) | Lo instala y lo configura él mismo, sin `configure.cmd`: busca tu juego y comprueba que esté completo, y prepara el driver de NVIDIA. Después lo controla del todo: gráficos, controles, mods, partidas y online. | El original y el más usado. Gráficas AMD o Intel. |
 | [**Darner**](https://github.com/tyr0nsur/Darner) | Un solo `darner.exe`: lo instala aparte, lo abre con tu juego y lo mantiene al día. Se ajusta desde su propio menú. | Quien quiere probar una alternativa. |
 | [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Lo instala aparte y lo abre con tu juego. Se ajusta desde su propio menú. | Sobre todo gráficas AMD. |
 
@@ -95,11 +95,11 @@ Ocaso **no descifra ni cambia** la partida. Comprueba que sus dos partes van jun
 - ✅ **Nada de tocar Windows.** No desactiva Defender ni ninguna protección, ni toca las del juego.
 - ✅ **Sin trampas.** No hay ninguna función de ventaja en multijugador.
 - ✅ **Actualizaciones firmadas.** Ocaso solo instala versiones firmadas con la clave de este proyecto.
-- ✅ **Tu privacidad.** Ocaso no recoge ni envía nada sobre ti: no hay telemetría, ni analíticas, ni cuentas. Solo se conecta a GitHub (actualizaciones, ports y mods), a NuGet (piezas que necesita VODKA), a Microsoft y Xbox Live solo si inicias sesión para traer o subir una partida de Xbox, a garlicsaves.com solo en el paso de PS5, al PC de tu amigo en co-op y a tu Discord en tu propio PC.
+- ✅ **Tu privacidad.** Ocaso no recoge ni envía nada sobre ti: no hay telemetría, ni analíticas, ni cuentas. Solo se conecta a GitHub (actualizaciones, ports y mods), a NuGet (piezas que necesita VODKA), a Microsoft y Xbox Live solo si inicias sesión para traer o subir una partida de Xbox, a garlicsaves.com solo en el paso de PS5 y a tu Discord en tu propio PC. Los multijugador del online se conectan a sus servidores por su cuenta.
 
 ## Qué es y qué no es
 
-Ocaso es un proyecto de la comunidad, **sin relación con Rockstar Games ni Take-Two Interactive**. No incluye, descarga ni reparte el juego ni sus archivos: trabaja con la copia que ya tienes. Los ports y los mods son proyectos aparte, de su gente, con sus propias licencias; Ocaso solo los descarga de su propio GitHub y los instala por ti. Es para el **modo historia y el co-op con amigos**: no tiene ni tendrá trampas para jugar en línea.
+Ocaso es un proyecto de la comunidad, **sin relación con Rockstar Games ni Take-Two Interactive**. No incluye, descarga ni reparte el juego ni sus archivos: trabaja con la copia que ya tienes. Los ports y los mods son proyectos aparte, de su gente, con sus propias licencias; Ocaso solo los descarga de su propio GitHub y los instala por ti. Es para el **modo historia y el online de la comunidad**: no tiene ni tendrá trampas para jugar en línea.
 
 <details>
 <summary><b>¿Cómo se actualiza solo?</b></summary>
@@ -127,12 +127,9 @@ Si prefieres comprobarlo antes:
 </details>
 
 <details>
-<summary><b>El co-op no viene incluido</b></summary>
+<summary><b>¿Y el co-op de dos jugadores?</b></summary>
 
-El co-op usa [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), un mod de la comunidad cuyo repositorio no publica una licencia que permita repartirlo. Para usarlo:
-
-- pídele `coop_mod.dll` y `coop-bot.exe` a quien te pasó Ocaso y añádelos en Co-op, «añadir el mod co-op»; o
-- compílalo tú con `scripts\build-coop-mod.ps1` (necesita git, Rust y las Build Tools de Visual Studio). Descarga su código, aplica `patches/larp-gta6-coop.patch` (teclas que no chocan con LarpCity y el arreglo del jugador invisible en algunos capítulos) y lo deja donde Ocaso lo busca.
+Ya no está: lo sustituye «online», con VI:MP y AmericasM, que tienen servidores para mucha más gente, se actualizan solos y tienen licencia para usarlos. Ocaso los descarga de su propio GitHub; no copia nada de su código. Tus partidas viejas del co-op siguen en la carpeta `data-coop` de tu port.
 
 </details>
 
@@ -167,8 +164,8 @@ powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "qué cambia
 
 ## Gracias a
 
-[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [larp-gta6-coop](https://github.com/marcuslennander-svg/larp-gta6-coop), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon); en la tienda, [Kerosene](https://github.com/ACDevkit/Kerosene) y [VISE](https://github.com/letilav0/VISE) (MIT). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
+[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [VI:MP](https://github.com/VI-MP/VI-MP) (GPL-3.0), [AmericasM](https://github.com/Vonsek/AmericasM) (AGPL-3.0), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (cómo se baja la nube de Xbox), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (cómo se convierte la partida de PS5; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (de donde se leen las claves, sin copiarlas aquí) y [PresentMon](https://github.com/GameTechDev/PresentMon); en la tienda, [Kerosene](https://github.com/ACDevkit/Kerosene) y [VISE](https://github.com/letilav0/VISE) (MIT). Ocaso solo los junta y los hace fáciles; el mérito de cada uno es de su gente.
 
 ## Licencia
 
-MIT, ver [LICENSE](LICENSE). PresentMon va incluido para medir fps y es de Intel, bajo licencia MIT (`src-tauri/resources/presentmon/LICENSE.txt`). LarpCity, los demás ports y el mod co-op son proyectos aparte, con sus propias condiciones.
+MIT, ver [LICENSE](LICENSE). PresentMon va incluido para medir fps y es de Intel, bajo licencia MIT (`src-tauri/resources/presentmon/LICENSE.txt`). LarpCity, los demás ports y los multijugador del online son proyectos aparte, con sus propias condiciones.

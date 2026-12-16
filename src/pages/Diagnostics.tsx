@@ -4,6 +4,7 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api, CacheProgress, Check, errText, fmtInt, LogReport } from "../api";
 import { LOCALE, t } from "../i18n";
 import { Button, Notice, PageHead, Skeleton, useLoad } from "../ui";
+import { VodkaShaders, VodkaWhy } from "./VodkaTools";
 
 const STATUS: Record<Check["status"], string> = { ok: t("bien"), warn: t("revisar"), fail: t("fallo"), info: t("info") };
 
@@ -43,12 +44,16 @@ export function Diagnostics({ running }: { running: boolean }) {
       const pv = await api.cacheInspect(folder);
       const m = pv.manifest;
       if (pv.refused) { setMsg({ tone: "error", text: t("No se importa: {why}.", { why: t(pv.refused) }) }); return; }
+      const vodka = (m as typeof m & { port?: string }).port === "vodka";
       const pipes = !m.parts.includes("pipelines") ? t("no trae pipelines")
         : !pv.same_driver ? t("no se importan: son del driver {theirs} y aquí tienes el {mine}", { theirs: m.driver, mine: pv.my_driver })
         : pv.has_pipelines ? t("ya tienes los tuyos y no se tocan")
         : t("se importan ({n} compilados en su PC)", { n: fmtInt(m.pipelines_listed) });
       const ok = await ask(
-        t("Caché de {gpu}, driver {driver}, {build}: {files} archivos, {size}, exportada el {date}.\n\nCoincide con este PC: misma gráfica y misma versión de LarpCity.\n\nShaders: se añaden los que te falten; los que ya tienes no se tocan.\nPipelines: {pipes}.\n\nNo se borra ni se sobrescribe nada de tu caché.",
+        vodka
+          ? t("Caché de VODKA de {gpu}, driver {driver}, formato {build}: {files} archivos, {size}, exportada el {date}.\n\nCoincide con este PC: misma gráfica y el formato que lee tu VODKA.\n\nShaders: se añaden los que te falten y estén enteros; los que ya tienes no se tocan.\nPipelines: {pipes}.\n\nNo se borra ni se sobrescribe nada de tu caché.",
+            { gpu: m.gpu, driver: m.driver, build: m.larp_build.replace(/^VODKA /, ""), files: fmtInt(m.files), size: gb(m.bytes), date: m.created, pipes })
+          : t("Caché de {gpu}, driver {driver}, {build}: {files} archivos, {size}, exportada el {date}.\n\nCoincide con este PC: misma gráfica y misma versión de LarpCity.\n\nShaders: se añaden los que te falten; los que ya tienes no se tocan.\nPipelines: {pipes}.\n\nNo se borra ni se sobrescribe nada de tu caché.",
           { gpu: m.gpu, driver: m.driver, build: m.larp_build, files: fmtInt(m.files), size: gb(m.bytes), date: m.created, pipes }),
         { title: t("Importar caché de shaders"), kind: "info", okLabel: t("importar"), cancelLabel: t("cancelar") },
       );
@@ -120,12 +125,17 @@ export function Diagnostics({ running }: { running: boolean }) {
         </ul>
       ) : null}
 
+      <VodkaShaders running={running} />
+      <VodkaWhy />
+
       <section className="group" aria-labelledby="dg-cache">
         <h2 id="dg-cache">{t("pasar la caché de shaders a otro PC")}</h2>
         <p className="group__line">
           {t("Para un amigo con la misma gráfica y la misma versión de LarpCity: se ahorra casi toda la compilación del primer arranque. Exportar solo lee tu caché.")}
           {" "}
           {t("Importar comprueba antes la versión, el modelo de gráfica y el driver, y no borra ni sobrescribe nada.")}
+          {" "}
+          {t("La caché de VODKA solo pasa a otro VODKA que lea su mismo formato, y nunca se mezcla con la de LarpCity.")}
         </p>
         <div className="row">
           <Button onClick={exportCache} busy={busy === "export"} disabled={busy !== null || running}>{t("exportar a una carpeta")}</Button>

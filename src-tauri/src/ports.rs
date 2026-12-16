@@ -67,8 +67,8 @@ pub const KINDS: &[PortKind] = &[
         name: "VODKA",
         repo: "skuza-oss/vodka",
         about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.",
-        best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; no vale para AMD ni Intel.",
-        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». El co-op y los controles de Ocaso son solo para LarpCity.",
+        best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; en AMD Radeon RX 6000 o más nuevas es experimental, y en Intel está sin probar.",
+        warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». Los controles de Ocaso son solo para LarpCity.",
         how: "install",
         asset: "vodka-win64.zip",
         managed: true,
@@ -77,8 +77,8 @@ pub const KINDS: &[PortKind] = &[
         kind: "larpcity",
         name: "LarpCity",
         repo: "larpcity/larp",
-        about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y co-op.",
-        best_for: "El original y el más usado. Para gráficas AMD o Intel, y para jugar en co-op.",
+        about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.",
+        best_for: "El original y el más usado. Para gráficas AMD o Intel.",
         warn: "",
         how: "install",
         asset: "",
@@ -202,6 +202,12 @@ pub fn view(cfg: &LauncherConfig) -> Vec<PortView> {
             }
             if managed {
                 v.has_cache = crate::util::cache_built(Path::new(&p.root));
+                if p.kind == "vodka" {
+                    // What its launcher says, also after updating it outside Ocaso.
+                    if let Some(ver) = crate::vodka_update::installed_version(Path::new(&p.root)) {
+                        v.installed = ver;
+                    }
+                }
                 match Paths::new(&p.root) {
                     Ok(paths) => {
                         v.ok = true;
@@ -575,6 +581,11 @@ pub fn install_exe(kind: &str, parent: &Path, progress: impl Fn(u64, u64, &str))
     if exe.exists() {
         return Err(format!("ya hay un {} en {}: añádelo con «ya lo tengo»", k.name, folder.display()));
     }
+    if kind == "vodka" {
+        // Only what VODKA's own updater takes from its zip, checked against SHA256SUMS.txt.
+        let tag = crate::vodka_update::install_fresh(&folder, &progress)?;
+        return Ok((folder, tag));
+    }
     let (tag, asset) = release_file(k)?;
     fs::create_dir_all(&folder).map_err(err("crear la carpeta"))?;
     if is_zip(k) {
@@ -612,12 +623,21 @@ pub fn update_exe(p: &Port, progress: impl Fn(u64, u64, &str)) -> Res<(Option<St
     if !exe.is_file() {
         return Err(format!("no encuentro {}", exe.display()));
     }
+    if p.kind == "vodka" {
+        // VODKA's own updater rules: checked against SHA256SUMS.txt, only its files, transactional
+        // (vodka_update.rs). The version on disk is read from its launcher.
+        let root = PathBuf::from(&p.root);
+        let latest = crate::vodka_update::releases()?.into_iter().next().ok_or("VODKA no tiene ninguna versión estable publicada")?;
+        let now = crate::vodka_update::installed_version(&root).unwrap_or_else(|| p.version.clone());
+        if latest.tag == now {
+            return Ok((None, format!("{} ya está en la última versión ({now}).", p.name)));
+        }
+        let (line, undo) = crate::vodka_update::move_to(&root, &p.version, &latest.tag, progress)?;
+        return Ok((Some(undo.to), line));
+    }
     let (tag, asset) = release_file(k)?;
     if tag == p.version {
         return Ok((None, format!("{} ya está en la última versión ({tag}).", p.name)));
-    }
-    if is_zip(k) {
-        return update_zip(&p, k, &tag, &asset, &progress);
     }
     let new = exe.with_extension("new");
     crate::update::download_checked(&asset, k.repo, &new, &progress)?;
@@ -631,69 +651,6 @@ pub fn update_exe(p: &Port, progress: impl Fn(u64, u64, &str)) -> Res<(Option<St
     progress(asset.size, asset.size, "listo");
     let line = format!("{} actualizado a {tag}. La versión anterior queda como {}.", p.name, bak.file_name().unwrap_or_default().to_string_lossy());
     Ok((Some(tag), line))
-}
-
-/// A zip port (VODKA) to a new release. The zip is unpacked beside the install first; then every
-/// file and folder it brings replaces the one there, and what it replaced is kept in
-/// `version-anterior-<old>`, so going back is moving those back. Folders the zip does not bring
-/// (its saves, cache, settings, mods) are never touched. Its own launcher must be closed.
-fn update_zip(p: &Port, k: &PortKind, tag: &str, asset: &crate::update::Asset, progress: &impl Fn(u64, u64, &str)) -> Res<(Option<String>, String)> {
-    if let Some(n) = crate::util::running_named(&["vodka.exe", "vodka-launcher.exe"]) {
-        return Err(format!("{} está abierto ({n}): ciérralo antes de actualizarlo", p.name));
-    }
-    let root = PathBuf::from(&p.root);
-    let staging = root.join(format!(".ocaso-nueva-{}", tag.replace(|c: char| !c.is_ascii_alphanumeric() && c != '.', "-")));
-    if staging.exists() {
-        fs::remove_dir_all(&staging).map_err(err("limpiar una descarga anterior a medias"))?;
-    }
-    fs::create_dir_all(&staging).map_err(err("crear la carpeta de la descarga"))?;
-    let zip = staging.join(&asset.name);
-    crate::update::download_checked(asset, k.repo, &zip, progress)?;
-    progress(asset.size, asset.size, "descomprimiendo");
-    let fresh = staging.join("nuevo");
-    crate::update::extract(&zip, &fresh)?;
-    if !fresh.join(VODKA_LAUNCHER).is_file() {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(format!("el zip nuevo de {} no trae {VODKA_LAUNCHER}: no cambio nada", p.name));
-    }
-    let old_label = if p.version.is_empty() { chrono::Local::now().format("%Y%m%d-%H%M").to_string() } else { p.version.clone() };
-    let old = root.join(format!("version-anterior-{old_label}"));
-    let mut moved: Vec<(PathBuf, PathBuf)> = vec![];
-    let mut placed: Vec<PathBuf> = vec![];
-    let result = (|| -> Res<()> {
-        for e in fs::read_dir(&fresh).map_err(err("leer la versión nueva"))?.flatten() {
-            let name = e.file_name();
-            // The player's things are never replaced, even if a release ever ships one.
-            const KEEP: &[&str] = &["data", "cache", "mods", "logs", "settings.ini", "launcher-config.json", "bindings.ini"];
-            if KEEP.contains(&name.to_string_lossy().to_lowercase().as_str()) {
-                continue;
-            }
-            let here = root.join(&name);
-            if here.exists() {
-                fs::create_dir_all(&old).map_err(err("apartar la versión anterior"))?;
-                let aside = old.join(&name);
-                fs::rename(&here, &aside).map_err(err("apartar la versión anterior"))?;
-                moved.push((aside, here.clone()));
-            }
-            fs::rename(e.path(), &here).map_err(err("poner la versión nueva"))?;
-            placed.push(here);
-        }
-        Ok(())
-    })();
-    if let Err(e) = result {
-        // Put back exactly what was there.
-        for f in &placed {
-            let _ = if f.is_dir() { fs::remove_dir_all(f) } else { fs::remove_file(f) };
-        }
-        for (aside, here) in moved.iter().rev() {
-            let _ = fs::rename(aside, here);
-        }
-        let _ = fs::remove_dir_all(&staging);
-        return Err(format!("no se pudo actualizar {}, queda como estaba: {e}", p.name));
-    }
-    let _ = fs::remove_dir_all(&staging);
-    progress(asset.size, asset.size, "listo");
-    Ok((Some(tag.to_string()), format!("{} actualizado a {tag}. Lo que cambió queda en {}.", p.name, old.file_name().unwrap_or_default().to_string_lossy())))
 }
 
 /// Starts a port Ocaso does not manage, with its own launcher: ReVIctory's victory.exe (told where
@@ -820,19 +777,17 @@ mod tests {
         fs::create_dir_all(folder.join("cache").join("pipelines")).unwrap();
         fs::write(folder.join("cache").join("pipelines").join("p0"), b"cache").unwrap();
         fs::write(folder.join("settings.ini"), b"upscaler = dlss").unwrap();
-        fs::write(folder.join("vodka.exe"), b"vieja").unwrap();
 
+        // The version comes from its launcher, not from what was stored: nothing to update.
         let (new, line) = update_exe(&port, |_, _, _| ()).unwrap();
         println!("{line}");
-        assert_eq!(new.as_deref(), Some(tag.as_str()));
-        assert_ne!(fs::read(folder.join("vodka.exe")).unwrap(), b"vieja", "the new vodka.exe is in place");
-        assert_eq!(fs::read(folder.join("version-anterior-v0.0.1").join("vodka.exe")).unwrap(), b"vieja", "the old one is kept");
+        assert_eq!(new, None);
         assert_eq!(fs::read(folder.join("data").join("7952987A").join("mi-partida")).unwrap(), b"partida");
         assert_eq!(fs::read(folder.join("cache").join("pipelines").join("p0")).unwrap(), b"cache");
         assert_eq!(fs::read(folder.join("settings.ini")).unwrap(), b"upscaler = dlss");
         assert!(!fs::read_dir(&folder).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(".ocaso-nueva")), "no download left over");
         let v = view(&cfg);
-        assert!(v[0].ok, "{}", v[0].error);
+        assert_eq!(v[0].installed, tag);
         let _ = fs::remove_dir_all(&base);
     }
 

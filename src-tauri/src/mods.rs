@@ -253,7 +253,7 @@ pub fn enabled_in(paths: &Paths, id: &str, profile: Profile) -> bool {
 
 pub fn set_enabled(paths: &Paths, id: &str, profile: Profile, on: bool) -> Res<()> {
     if on && profile == Profile::Coop && crate::tienda::trainer_library_ids(paths).iter().any(|x| x == id) {
-        return Err("es un menú de trucos: se carga en historia y sandbox, nunca en co-op".into());
+        return Err("es un menú de trucos: se carga en historia y sandbox, nunca en el online".into());
     }
     let mut pf: ProfilesFile = read_json(&profiles_path(paths));
     let list = match profile {
@@ -280,7 +280,8 @@ fn adopt_foreign(paths: &Paths) -> Res<Vec<String>> {
         .map(|e| e.path())
         .filter(|p| {
             let n = p.file_name().unwrap().to_string_lossy().to_string();
-            !active.placed.iter().any(|x| x.split('/').next() == Some(n.as_str()))
+            // The online mods' launchers put their own client here and take care of it.
+            !active.placed.iter().any(|x| x.split('/').next() == Some(n.as_str())) && !crate::online::is_client_file(&n)
         })
         .collect();
     if foreign.is_empty() {
@@ -449,16 +450,10 @@ fn place(paths: &Paths, profile: Option<Profile>) -> Res<Vec<String>> {
     Ok(loaded)
 }
 
-/// Adds files something else put in Larp\mods for this session (the co-op mod), so the next
-/// sync takes them out like any placed mod file.
-pub fn record_placed(paths: &Paths, rels: &[String]) -> Res<()> {
-    let mut active: ActiveFile = read_json(&active_path(paths));
-    for r in rels {
-        if !active.placed.contains(r) {
-            active.placed.push(r.clone());
-        }
-    }
-    write_json(&active_path(paths), &active)
+/// The names of the library's mods enabled in a profile.
+pub fn enabled_names(paths: &Paths, profile: Profile) -> Vec<String> {
+    let lib = load_library(paths);
+    lib.iter().filter(|m| enabled_in(paths, &m.id, profile)).map(|m| m.name.clone()).collect()
 }
 
 fn remove_empty_dirs(dir: &Path) {

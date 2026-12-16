@@ -7,7 +7,11 @@ import tools from "./tools";
 import data from "./data";
 import backend, { TEMPLATES } from "./backend";
 import backend2, { TEMPLATES as TEMPLATES2 } from "./backend2";
+import vodkaGraphics, { TEMPLATES as TEMPLATES_VG } from "./vodka-graphics";
+import vodkaUpdate, { TEMPLATES as TEMPLATES_VU } from "./vodka-update";
+import vodkaTools, { TEMPLATES as TEMPLATES_VT } from "./vodka-tools";
+import online, { TEMPLATES as TEMPLATES_ON } from "./online";
 
-export const EN: Record<string, string> = { ...backend, ...backend2, ...data, ...tools, ...setup, ...store, ...play, ...shell };
-export const EN_TEMPLATES: [string, string][] = [...TEMPLATES, ...TEMPLATES2];
+export const EN: Record<string, string> = { ...backend, ...backend2, ...data, ...tools, ...setup, ...store, ...play, ...shell, ...vodkaGraphics, ...vodkaUpdate, ...vodkaTools, ...online };
+export const EN_TEMPLATES: [string, string][] = [...TEMPLATES, ...TEMPLATES2, ...TEMPLATES_VG, ...TEMPLATES_VU, ...TEMPLATES_VT, ...TEMPLATES_ON];
 

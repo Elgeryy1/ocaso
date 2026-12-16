@@ -58,8 +58,8 @@ pub struct LauncherConfig {
     pub input: String,
     /// Button icons the game shows (LARP_PROMPTS): "auto", "xbox", "playstation" or "keys".
     pub prompts: String,
-    /// Online co-op session settings (see coop.rs).
-    pub coop: crate::coop::CoopConfig,
+    /// The player's name in the online mods (see online.rs); "" leaves each launcher's own.
+    pub online_name: String,
     /// The installs that run the game (see ports.rs). `larp_root` is always the active one's folder.
     pub ports: Vec<crate::ports::Port>,
     pub active_port: String,
@@ -89,7 +89,7 @@ impl Default for LauncherConfig {
             shortcut_offered: false,
             input: "auto".into(),
             prompts: "auto".into(),
-            coop: crate::coop::CoopConfig::default(),
+            online_name: String::new(),
             ports: vec![],
             active_port: String::new(),
             mode: "facil".into(),

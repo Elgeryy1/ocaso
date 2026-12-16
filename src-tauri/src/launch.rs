@@ -66,12 +66,13 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
     if req.input == "mnk" || req.input == "pad" {
         env.push(("LARP_CONTROLS".to_string(), req.input.clone()));
     }
-    // The co-op mod stays asleep unless LARP_MOD_PROFILE names the profile: it is what wakes its
-    // network worker (port, status file, coop-mod.log). Only the co-op profile gets it.
+    let mut vodka_args: Vec<String> = vec![];
+    // The "coop" profile is the online one now: its games are started by the online mod's launcher
+    // (online.rs), never from here.
+    if matches!(req.profile, crate::util::Profile::Coop) {
+        return Err("el co-op de dos jugadores ya no está en Ocaso: para jugar con otros, ve a «online»".into());
+    }
     if paths.vodka {
-        if matches!(req.profile, crate::util::Profile::Coop) {
-            return Err("el co-op funciona con LarpCity: elige un LarpCity en «ports» para jugar en co-op".into());
-        }
         let missing = crate::vodka::missing(&paths.root);
         if !missing.is_empty() {
             return Err(format!("a VODKA le faltan componentes ({}): en «ports», pulsa «configurar» en VODKA", missing.iter().map(|p| p.title).collect::<Vec<_>>().join(", ")));
@@ -79,22 +80,39 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
         if !paths.root.join("shader-replace").is_dir() {
             return Err("a VODKA le falta su carpeta shader-replace: vuelve a instalarlo desde «ports»".into());
         }
-        // Its own switches replace LarpCity's: paths under VODKA's folder, its launcher's defaults.
-        env.retain(|(k, _)| !matches!(k.as_str(), "LARP_DLSS_PATH" | "LARP_FSR_PATH" | "LARP_DS_TRIGGERS" | "LARP_TRAINER"));
-        env.extend(crate::vodka::env(&paths.root, &game_dir));
-    }
-    if matches!(req.profile, crate::util::Profile::Coop) {
-        env.push(("LARP_MOD_PROFILE".to_string(), "coop".to_string()));
-        // Player 2 is a ped of their model, never the story's own Jason/Lucia: in chapters where
-        // the story keeps a protagonist away its scripts hide that ped and Player 2 vanishes on foot.
-        env.push(("LARP_COOP_STORY_PUPPET".to_string(), "0".to_string()));
+        // What stops VODKA's own launcher too: an empty vodka.exe or shader-replace, a CPU the
+        // build cannot run on (see vodka_update::blockers).
+        if let Some(b) = crate::vodka_update::blockers(&paths.root).into_iter().next() {
+            return Err(b.text);
+        }
+        // Its own switches replace LarpCity's: paths under VODKA's folder, what its launcher gives.
+        // LARP_CONTROLS and LARP_TRAINER are LarpCity's (vodka.exe does not read them); a variable
+        // that is also a setting of F10 wins over settings.ini and locks it in the game
+        // (larp-hle settings.rs:946), so LARP_FRAME_RATE and LARP_HDR only stand in for a
+        // settings.ini that does not have them yet.
+        let ini = crate::ini::read_text(&paths.settings_ini(req.profile)).map(|t| crate::ini::simple_map(&t)).unwrap_or_default();
+        let in_ini = |k: &str| ini.iter().any(|(key, _)| key.eq_ignore_ascii_case(k));
+        let frame_rate_from_ocaso = paths.options_ini().is_file() && !in_ini("frame_rate");
+        let hdr_from_ocaso = req.hdr && !in_ini("hdr");
+        env.retain(|(k, _)| {
+            !matches!(k.as_str(), "LARP_DLSS_PATH" | "LARP_FSR_PATH" | "LARP_DS_TRIGGERS" | "LARP_TRAINER" | "LARP_CONTROLS")
+                && (k != "LARP_FRAME_RATE" || frame_rate_from_ocaso)
+                && (k != "LARP_HDR" || hdr_from_ocaso)
+        });
+        env.extend(crate::vodka::env(&paths.root, &game_dir, &data_dir));
+        // The launch options the player set for this VODKA, and what settings.ini asks at start
+        // (LARP_XESS_FG): vodka_settings.rs.
+        let add = crate::vodka_settings::launch_additions(paths, req.profile);
+        env.retain(|(k, _)| !add.unset.contains(k) && !add.env.iter().any(|(a, _)| a == k));
+        env.extend(add.env);
+        vodka_args = add.args;
     }
     let mut args = vec!["run".to_string(), title.to_string_lossy().into_owned(), "--execute".to_string()];
     if req.series_s {
         args.push("--console".into());
         args.push("series-s".into());
     } else if paths.vodka {
-        // VODKA's own default is Series S: say Series X when that is what was chosen.
+        // VODKA's launcher always says which console (environment.rs:473); its default is Series S.
         args.push("--console".into());
         args.push("series-x".into());
     }
@@ -102,6 +120,8 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
         args.push("--stream-budget".into());
         args.push(opts.stream_budget.clone());
     }
+    // VODKA: --card-budget and the like, before the `--` (environment.rs:474-482).
+    args.extend(vodka_args);
     args.push("--".into());
     if !req.intro {
         args.push("-skipToIIS".into());

@@ -2,7 +2,8 @@
 //!
 //! settings.ini documents each option in the comment lines above it, ending in
 //! `; Values: a, b, c. Takes effect ...`. We read those lists and refuse any value not in them,
-//! so the launcher can only offer what this LarpCity build really supports.
+//! so the launcher can only offer what this LarpCity build really supports. With VODKA, the
+//! values are also checked against VODKA 0.7.5's table and its combination rules (vodka_settings.rs).
 
 use crate::util::{backup_file, decode_text, err, write_atomic, Paths, Res};
 use serde::Serialize;
@@ -203,6 +204,10 @@ pub fn write_settings(
         if !ok {
             return Err(format!("{v} no es un valor válido de {k}"));
         }
+    }
+    if paths.vodka {
+        // VODKA 0.7.5's own table and the combinations it refuses (vodka_settings.rs).
+        crate::vodka_settings::check_ini_changes(&opts, &changes, &crate::hw_profiles::card())?;
     }
     let changed: HashMap<String, String> = changes
         .into_iter()

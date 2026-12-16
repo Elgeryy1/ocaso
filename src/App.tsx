@@ -3,11 +3,11 @@ import { listen } from "@tauri-apps/api/event";
 import { api, Overview, PROFILE_LABEL } from "./api";
 import { Play } from "./pages/Play";
 import { PlayEasy } from "./pages/PlayEasy";
-import { Coop } from "./pages/Coop";
-import { CoopEasy } from "./pages/CoopEasy";
+import { Online } from "./pages/Online";
 import { ConsoleHome, PowerMenu } from "./pages/ConsoleHome";
 import { startGamepad } from "./gamepad";
 import { Graphics } from "./pages/Graphics";
+import { Runtimes } from "./pages/Runtimes";
 import { Controls } from "./pages/Controls";
 import { Mods } from "./pages/Mods";
 import { Tienda } from "./pages/Tienda";
@@ -25,28 +25,30 @@ import { UpdateBanner, useSelfUpdate } from "./selfupdate";
 import { Button, Notice, Skeleton } from "./ui";
 import mark from "./assets/mark.svg";
 import { CacheAsk } from "./cacheAsk";
+import { SettingsSearch } from "./SettingsSearch";
 import { t } from "./i18n";
 
 type Page = { id: string; label: string; expert?: boolean; console?: boolean };
 const PAGES: Page[] = [
   { id: "inicio", label: t("inicio"), console: true },
   { id: "jugar", label: t("jugar") },
-  { id: "coop", label: t("co-op") },
+  { id: "online", label: "online" },
   { id: "traer", label: t("traer partida") },
   { id: "ports", label: t("ports") },
   { id: "tienda", label: t("tienda") },
   { id: "ayuda", label: t("ayuda") },
   { id: "graficos", label: t("gráficos"), expert: true },
+  { id: "runtimes", label: t("componentes"), expert: true },
   { id: "controles", label: t("controles"), expert: true },
   { id: "mods", label: t("mods"), expert: true },
   { id: "partidas", label: t("partidas"), expert: true },
   { id: "rendimiento", label: t("rendimiento"), expert: true },
   { id: "diagnostico", label: t("diagnóstico"), expert: true },
-  { id: "actualizar", label: t("actualizar LarpCity"), expert: true },
+  { id: "actualizar", label: t("actualizar el port"), expert: true },
   { id: "ajustes", label: t("ajustes") },
 ];
 // Old links (#launcher) still land somewhere sensible.
-const ALIASES: Record<string, string> = { launcher: "ajustes" };
+const ALIASES: Record<string, string> = { launcher: "ajustes", coop: "online" };
 
 // The console shell opens Ocaso with --console; the page knows before the first overview.
 const CONSOLE_START = new URLSearchParams(window.location.search).has("consola");
@@ -87,10 +89,8 @@ export default function App() {
     const un1 = listen("game-started", refresh).catch(() => () => undefined);
     const un2 = listen("game-exited", refresh).catch(() => () => undefined);
     const un3 = listen<number>("gpu-hot", (e) => setAlert(t("Tu gráfica está a {temp} °C. Si el portátil va justo, prueba el perfil rendimiento o un sitio más fresco.", { temp: Math.round(e.payload) }))).catch(() => () => undefined);
-    const un4 = listen<string>("discord-join", () => { setAlert(t("Un amigo te ha invitado desde Discord: su invitación ya está puesta. Pulsa jugar en co-op.")); window.location.hash = "coop"; refresh(); }).catch(() => () => undefined);
     return () => {
       un3.then((f) => f());
-      un4.then((f) => f());
       window.clearInterval(iv);
       window.removeEventListener("hashchange", onHash);
       un1.then((f) => f());
@@ -135,6 +135,7 @@ export default function App() {
             <span className="wordmark__sub">{ov?.port_name === "VODKA" ? "VODKA" : ov?.version ? `LarpCity ${ov.version}` : t("para LarpCity")}</span>
           </span>
         </a>
+        {!consoleMode ? <SettingsSearch /> : null}
         <nav className="rail__nav" aria-label={t("Secciones")}>
           {visible.map((p, n) => (
             <div key={p.id} style={{ display: "contents" }}>
@@ -177,11 +178,12 @@ export default function App() {
           <>
             {page === "inicio" && <ConsoleHome ov={ov} refresh={refresh} openPower={() => setPowerOpen(true)} />}
             {page === "jugar" && (expert ? <Play ov={ov} refresh={refresh} /> : <PlayEasy ov={ov} refresh={refresh} />)}
-            {page === "coop" && (expert ? <Coop ov={ov} refresh={refresh} /> : <CoopEasy ov={ov} refresh={refresh} />)}
+            {page === "online" && <Online ov={ov} refresh={refresh} />}
             {page === "ports" && <Ports ov={ov} refresh={refresh} />}
             {page === "ayuda" && <Help ov={ov} refresh={refresh} />}
             {page === "traer" && <Transfer ov={ov} refresh={refresh} />}
             {page === "graficos" && <Graphics running={running} />}
+            {page === "runtimes" && <Runtimes running={running} />}
             {page === "controles" && <Controls running={running} />}
             {page === "mods" && <Mods running={running} />}
           {page === "tienda" && <Tienda running={running} />}

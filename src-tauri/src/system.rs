@@ -308,6 +308,11 @@ pub fn fmt_thousands(n: u64) -> String {
 
 /// larp.exe zip-logs, run in the Larp folder; returns its output.
 pub fn zip_logs(paths: &Paths) -> Res<String> {
+    // vodka.exe has no zip-logs command (VODKA 0.7.5, apps/larp/src/main.rs): Ocaso builds the
+    // report itself, with private paths taken out.
+    if paths.vodka {
+        return crate::vodka_diag::zip_report(paths);
+    }
     let out = hidden_command(paths.larp_exe())
         .arg("zip-logs")
         .current_dir(&paths.root)
@@ -333,14 +338,12 @@ pub fn nv_profile(paths: &Paths) -> Res<()> {
 pub fn create_shortcut() -> Res<String> {
     let exe = std::env::current_exe().map_err(err("buscar el launcher"))?;
     let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-    let q = |p: &std::path::Path| p.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d 'Ocaso.lnk'; \
-         $s=(New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath='{}'; \
-         $s.WorkingDirectory='{}'; $s.IconLocation='{},0'; $s.Description='Ocaso, launcher para LarpCity'; $s.Save(); $l",
-        q(&exe), q(&dir), q(&exe)
-    );
-    let out = hidden_command("powershell").args(["-NoProfile", "-Command", &script]).output().map_err(err("crear el acceso directo"))?;
+    // The paths travel in environment variables, never inside the script (PowerShell also takes
+    // typographic quotes as quotes).
+    let script = "$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d 'Ocaso.lnk'; \
+         $s=(New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath=$env:OCASO_EXE; \
+         $s.WorkingDirectory=$env:OCASO_DIR; $s.IconLocation=\"$env:OCASO_EXE,0\"; $s.Description='Ocaso, launcher para LarpCity'; $s.Save(); $l";
+    let out = hidden_command("powershell").args(["-NoProfile", "-Command", script]).env("OCASO_EXE", &exe).env("OCASO_DIR", &dir).output().map_err(err("crear el acceso directo"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }

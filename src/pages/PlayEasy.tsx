@@ -132,10 +132,10 @@ export function PlayEasy({ ov, refresh }: { ov: Overview; refresh: () => void })
               <Button onClick={() => play("main", true)} busy={busy === "safe"} disabled={running || busy !== null}>{t("jugar sin mods")}</Button>
             </div>
           </div>
-          <a className="card" href="#coop">
-            <span className="card__title">{t("Co-op con un amigo")}</span>
-            <span className="card__line">{t("Dos jugadores, cada uno en su PC. Uno monta la partida y el otro se une.")}</span>
-            <span className="card__meta">{t("ir a co-op")}</span>
+          <a className="card" href="#online">
+            <span className="card__title">{t("Online con más gente")}</span>
+            <span className="card__line">{t("Servidores de la comunidad con VI:MP o AmericasM. Ocaso los instala y los deja listos con tu port.")}</span>
+            <span className="card__meta">{t("ir a online")}</span>
           </a>
         </div>
       </section>

@@ -8,9 +8,8 @@ const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 const invoke: typeof tauriInvoke = import.meta.env.DEV && !inTauri ? (previewInvoke as typeof tauriInvoke) : tauriInvoke;
 
 export type ProfileKey = "main" | "sandbox" | "coop";
-export const PROFILE_LABEL: Record<string, string> = { main: t("historia"), sandbox: "sandbox", coop: "co-op" };
+export const PROFILE_LABEL: Record<string, string> = { main: t("historia"), sandbox: "sandbox", coop: "online" };
 
-export interface CoopConfig { role: "host" | "join"; name: string; host: string; port: number; token: string; upnp: boolean }
 export interface CacheManifest { larp_build: string; larp_version: string; gpu: string; driver: string; pipelines_listed: number; parts: string[]; files: number; bytes: number; created: string }
 export interface CacheImportPreview {
   manifest: CacheManifest; same_build: boolean; same_gpu: boolean; same_driver: boolean; my_gpu: string; my_driver: string; my_build: string;
@@ -27,11 +26,13 @@ export interface ConsoleSetupState { installed: boolean; user: string; installed
 export interface GHelperState { installed: boolean; running: boolean; performance: string; gpu: string }
 export interface BenchStatus { running: boolean; elapsed: number; total: number; label: string; last: BenchResult | null; error: string | null }
 export interface CacheProgress { phase: string; done: number; total: number }
-export interface PingResult { ok: boolean; received: number; sent: number; avg_ms: number | null; max_ms: number | null; host_name: string; detail: string }
-export interface CoopStatus {
-  running: boolean; updated_ms: number; role: string; invite: string; upnp_external: string; peer_connected: boolean;
-  peer_name: string; rtt_ms: number | null; natives_bound: boolean; p2_ped_spawned: boolean; toast: string;
+/** One of the online mods (online.rs): VI:MP or AmericasM. */
+export interface OnlineMod {
+  id: "vimp" | "americasm"; name: string; author: string; page: string; license: string; players: number;
+  installed: boolean; version: string; latest: string; latest_error: string; pointed_at: string;
 }
+export interface OnlineState { mods: OnlineMod[]; name: string; trainer_beside: string; online_mods: string[] }
+export interface OnlineProgress { id: string; done: number; total: number }
 
 export interface LauncherConfig {
   larp_root: string;
@@ -43,7 +44,7 @@ export interface LauncherConfig {
   input: "auto" | "mnk" | "pad";
   prompts: "auto" | "xbox" | "playstation" | "keys";
   shortcut_offered: boolean;
-  coop: CoopConfig;
+  online_name?: string;
   ports: Port[];
   active_port: string;
   mode: "facil" | "experto";
@@ -84,7 +85,6 @@ export interface ShopPack { id: string; name: string; name_en: string; about: st
 export interface ShopState { port_name: string; port_kind: string; offers: ShopOffer[]; packs: ShopPack[]; orphans: ShopInstalled[]; error: string }
 export interface ShopHistory { when: string; action: "instalar" | "actualizar" | "volver" | "quitar"; id: string; name: string; version: string; from: string; ok: boolean; error: string }
 export interface LarpSetupState { id: string; name: string; root: string; game: GameCheck | null; candidates: GameCheck[]; heap: HeapState; parts_missing?: string[]; vodka?: boolean; ready: boolean }
-export interface CoopModState { installed: boolean; bot: boolean; folder: string }
 
 export interface SessionStart { profile: ProfileKey; console: string; started: string; started_ts: number; mods: string[]; safe?: boolean }
 /// Why the game closed on its own (crash.rs). fixes: safe | graphics | heavy | ports | diagnose | help | mods
@@ -99,7 +99,7 @@ export interface Overview {
   config: LauncherConfig; root_ok: boolean; root_error: string; build_line: string; version: string;
   game_dir: string; running_pid: number | null; session: SessionStart | null; sandbox_ready: boolean;
   port_name: string; sandbox_elsewhere: string[];
-  coop_ready: boolean; lan_ip: string; console_mode: boolean;
+  console_mode: boolean;
   main_settings: boolean; last_session: SessionRecord | null;
 }
 
@@ -182,14 +182,10 @@ export const api = {
   importSaves: (profile: ProfileKey, path: string) => invoke<string>("import_saves", { profile, path }),
   deleteBackup: (profile: ProfileKey, file: string) => invoke<void>("delete_backup", { profile, file }),
   initSandbox: (copySaves: boolean) => invoke<string>("init_sandbox", { copySaves }),
-  initCoop: (copySaves: boolean) => invoke<string>("init_coop", { copySaves }),
-  setCoop: (coop: CoopConfig) => invoke<LauncherConfig>("set_coop", { coop }),
-  coopNewCode: () => invoke<LauncherConfig>("coop_new_code"),
-  coopJoinInvite: (invite: string) => invoke<LauncherConfig>("coop_join_invite", { invite }),
-  coopStatus: () => invoke<CoopStatus | null>("coop_status"),
-  coopEcho: (on: boolean) => invoke<boolean>("coop_echo", { on }),
-  coopEchoRunning: () => invoke<boolean>("coop_echo_running"),
-  coopPing: () => invoke<PingResult>("coop_ping"),
+  onlineState: () => invoke<OnlineState>("online_state"),
+  onlineInstall: (id: string) => invoke<string>("online_install", { id }),
+  onlineOpen: (id: string) => invoke<string>("online_open", { id }),
+  onlineSetName: (name: string) => invoke<string>("online_set_name", { name }),
   consoleSetupStatus: () => invoke<ConsoleSetupState>("console_setup_status"),
   consoleSetup: (action: "install" | "reboot" | "remove", performance?: string) => invoke<void>("console_setup", { action, performance: performance ?? null }),
   ghelperStatus: () => invoke<GHelperState>("ghelper_status"),
@@ -260,9 +256,6 @@ export const api = {
   larpSetupGame: (id: string | null, dir: string, activate: boolean) => invoke<LarpSetupState>("larp_setup_game", { id, dir, activate }),
   larpSetupHeap: (id: string | null, mb: number) => invoke<LarpSetupState>("larp_setup_heap", { id, mb }),
   vodkaParts: (id: string) => invoke<LarpSetupState>("vodka_parts", { id }),
-  coopModState: () => invoke<CoopModState>("coop_mod_state"),
-  coopModImport: (files: string[]) => invoke<CoopModState>("coop_mod_import", { files }),
-  initCoopFrom: (from: "main" | "sandbox" | "none") => invoke<string>("init_coop_from", { from }),
 };
 
 /** "2026-12-09 19:44" (as the backend writes file times) to "09/12/2026 19:44" (day/month/year in Spanish and in en-GB). */

@@ -45,7 +45,7 @@ export function ConsoleHome({ ov, refresh, openPower }: { ov: Overview; refresh:
         {ov.sandbox_ready ? (
           <Tile title="sandbox" line={t("Mods y dinero, sin tocar tu historia")} onClick={() => play("sandbox")} busy={busy === "sandbox"} disabled={running || busy !== null} />
         ) : null}
-        <Tile title="co-op" line={ov.coop_ready ? (ov.config.coop.role === "host" ? t("Como anfitrión") : t("Como invitado")) : t("Prepararlo")} onClick={go("coop")} />
+        <Tile title="online" line={t("Servidores de la comunidad")} onClick={go("online")} />
       </div>
 
       <div className="tiles tiles--small" role="group" aria-label={t("Secciones")}>
