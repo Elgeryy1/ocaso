@@ -999,52 +999,6 @@
       ]
     },
     {
-      "id": "extendedshops",
-      "name": "Extended Shops",
-      "author": "iMex6K",
-      "page": "https://github.com/iMex6K/ExtendedShops",
-      "license": "GPL-3.0",
-      "category": "clothing",
-      "featured": true,
-      "experimental": false,
-      "about": "Las tiendas de ropa venden 1.630 peinados, tatuajes y complementos que antes solo llevaban los transeúntes.",
-      "about_en": "Adds 1,630 NPC-only hairstyles, tattoos, piercings and make-up to the clothing shops for Jason and Lucia.",
-      "how": "Compra los estilos nuevos en las tiendas del juego; los ajustes están en el menú F4 de VISE (vise-menu) o en el .ini.",
-      "how_en": "Buy the new styles in the in-game shops; settings are in the VISE F4 menu (vise-menu) or the .ini.",
-      "trainer": false,
-      "loader": "",
-      "requires": [
-        "vise"
-      ],
-      "conflicts": [],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity",
-            "vodka"
-          ],
-          "version": "1.1.2",
-          "date": "2026-12-15",
-          "changelog": "Last GPL-3.0 version: 1.2.0 moved to PolyForm Strict, which is not open source, so the store stays on 1.1.2. (1.0.31 was removed from GitHub by its author.)",
-          "url": "https://github.com/iMex6K/ExtendedShops/releases/download/v1.1.2/ExtendedShops-1.1.2.zip",
-          "sha256": "e04601319fe66b52831d69829dfa20ac3758321b9b482ba83abcbdfd1e6aff3b",
-          "size": 12921575,
-          "library": "",
-          "library_only": [],
-          "beside_exe": [
-            "ExtendedShops-1.1.2/bin/plugins/",
-            "ExtendedShops-1.1.2/bin/scripts/"
-          ],
-          "beside_base": "ExtendedShops-1.1.2/bin/",
-          "beside_dir": "",
-          "keep": [
-            "plugins/ExtendedShops/ExtendedShops.ini"
-          ]
-        }
-      ]
-    },
-    {
       "id": "spooner-kerosene",
       "name": "Spooner (Kerosene)",
       "author": "Kyuhl",
@@ -2473,7 +2427,6 @@
         "vise",
         "x3gps",
         "pool-plus",
-        "extendedshops",
         "larp-achievements"
       ]
     },
