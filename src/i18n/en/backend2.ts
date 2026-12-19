@@ -238,6 +238,7 @@ export const TEMPLATES: [string, string][] = [
 
   // ---------- crash.rs ----------
   ["El juego se cerró solo a los {0} min", "The game closed on its own after {0} min"],
+  ["Falló el mod {0}: VISE apunta un error suyo justo antes de que el juego se cerrara. Quítalo en «tienda» o juega sin mods para comprobarlo.", "The mod {0} failed: VISE logged an error from it just before the game closed. Remove it in «store» or play without mods to check."],
   ["La tarjeta gráfica dejó de responder y estaba muy caliente ({0} °C). Bájale los gráficos y mira que el PC respire bien.", "The graphics card stopped responding and was very hot ({0} °C). Lower the graphics and make sure the PC has good airflow."],
   ["El registro del juego no dice por qué. Tenías {0} {1}: lo primero es probar sin mods, sin quitar nada.", "The game's log doesn't say why. You had {0} {1}: the first thing to do is try without mods, without removing anything."],
   ["{0} Ha pasado también sin mods, así que no es cosa de un mod.", "{0} It happened without mods too, so it's not down to a mod."],

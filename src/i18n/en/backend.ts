@@ -73,6 +73,7 @@ const en: Record<string, string> = {
   "es un menú de trucos: se carga en historia y sandbox, nunca en co-op": "it's a cheat menu: it loads in story and sandbox, never in co-op",
   "mods que ya estaban en Larp\\mods": "mods that were already in Larp\\mods",
   "mods que ya estaban en VODKA\\mods": "mods that were already in VODKA\\mods",
+  "Falló un mod de VISE: su registro apunta un error justo antes de que el juego se cerrara. Lo primero es probar sin mods, sin quitar nada.": "A VISE mod failed: its log shows an error just before the game closed. The first thing to do is try without mods, without removing anything.",
   "cambiar los mods": "changing the mods",
   "LarpCity carga esta carpeta en los dos perfiles": "LarpCity loads this folder in both profiles",
   "MFG Unlocker: LarpCity lo busca aquí": "MFG Unlocker: LarpCity looks for it here",

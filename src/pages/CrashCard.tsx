@@ -14,7 +14,7 @@ const LINKS: Record<string, { href: string; label: string }> = {
   heavy: { href: "#rendimiento", label: t("ver qué programas pesan") },
   ports: { href: "#ports", label: t("buscar una versión nueva") },
   diagnose: { href: "#diagnostico", label: t("comprobar la instalación") },
-  mods: { href: "#tienda", label: t("ver mis mods") },
+  mods: { href: "#tienda/instalados", label: t("ver mis mods") },
 };
 
 // `disabled`: another start is under way (busy covers only the safe one).

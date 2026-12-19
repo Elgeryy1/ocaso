@@ -437,7 +437,8 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
             let rep = perf::report(&p);
             let seconds = chrono::Local::now().timestamp() - start.started_ts;
             let gpu_temp_max = gpu_watch.join().ok().flatten();
-            let crashed = crash::explain(&crash::Ended { code, seconds, report: &rep, mods: &start.mods, safe: start.safe, closed_by_ocaso, vodka: p.vodka, gpu_temp_max });
+            let fault = if start.safe { None } else { crash::vise_fault(&p, start.started_ts, &start.mods) };
+            let crashed = crash::explain(&crash::Ended { code, seconds, report: &rep, mods: &start.mods, safe: start.safe, closed_by_ocaso, vodka: p.vodka, gpu_temp_max, mod_fault: fault.as_ref() });
             let before = read_sessions(&app2.state::<AppState>().app_dir).into_iter().last();
             let verdict = if start.safe { crash::verdict(crashed.is_none(), before.as_ref().and_then(|b| b.crash.as_ref())) } else { None };
             let minutes = (seconds as f64 / 60.0 * 10.0).round() / 10.0;

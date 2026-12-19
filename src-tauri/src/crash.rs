@@ -39,6 +39,89 @@ pub struct Ended<'a> {
     pub closed_by_ocaso: bool,
     pub vodka: bool,
     pub gpu_temp_max: Option<f64>,
+    /// What VISE wrote about a mod that failed during this game (vise_fault).
+    pub mod_fault: Option<&'a ModFault>,
+}
+
+/// An error VISE wrote in its own log (vise.log, beside the exe) during the game, and the mod it
+/// seems to come from: VISE's errors are not in the port's log, so without this the card could only
+/// say «the log doesn't say why».
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModFault {
+    /// The mod named in or right next to the error, when one of the mods that were in matches.
+    pub name: Option<String>,
+    /// The error line and, when it named the mod, the line that did.
+    pub lines: Vec<String>,
+}
+
+/// vise.log's first error from this game. `started`: when the game was launched (Unix seconds); a
+/// log last written before that is from another game.
+pub fn vise_fault(p: &Paths, started: i64, mods: &[String]) -> Option<ModFault> {
+    let f = crate::tienda::exe_dir(p).join("vise.log");
+    let written = fs::metadata(&f).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    if written < started {
+        return None;
+    }
+    read_vise(&String::from_utf8_lossy(&fs::read(&f).ok()?), mods)
+}
+
+fn is_fault(l: &str) -> bool {
+    let low = l.to_lowercase();
+    low.starts_with("[error]") && ["fault", "exception", "access_violation", "access violation", "crash", "runtime error", "stack overflow"].iter().any(|w| low.contains(w))
+}
+
+fn norm(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(|c| c.to_lowercase()).collect()
+}
+
+/// The mod a VISE log line talks about: its «[Tag]», its «name:» at the start, or a script or plugin
+/// file it names, matched against the names of the mods that were in.
+fn mod_in<'m>(line: &str, mods: &'m [String]) -> Option<&'m String> {
+    let body = line.trim();
+    let body = body.strip_prefix('[').and_then(|b| b.split_once(']')).map(|(lvl, rest)| if matches!(lvl, "INFO" | "WARN" | "ERROR" | "DEBUG") { rest.trim() } else { body }).unwrap_or(body);
+    // VISE's own timing notes name whatever was slow, not what failed
+    if body.starts_with("perf hitch") {
+        return None;
+    }
+    let mut found: Vec<String> = vec![];
+    if let Some(tag) = body.strip_prefix('[').and_then(|b| b.split_once(']')).map(|(t, _)| t) {
+        found.push(norm(tag));
+    }
+    if let Some((head, _)) = body.split_once(':') {
+        if head.chars().count() <= 30 {
+            found.push(norm(head));
+        }
+    }
+    for w in body.split(|c: char| c.is_whitespace() || matches!(c, '\'' | '"' | '\\' | '/' | '(' | ')')) {
+        // «nofilter.luau:12:» — a line number after the file
+        let w = w.split(':').next().unwrap_or(w);
+        if let Some((stem, _)) = w.rsplit_once('.').filter(|(_, ext)| matches!(ext.to_lowercase().as_str(), "luau" | "asi" | "dll")) {
+            found.push(norm(stem));
+        }
+    }
+    found.retain(|f| f.len() >= 3 && f != "vise");
+    mods.iter().filter(|m| !norm(m).is_empty()).find(|m| {
+        let n = norm(m);
+        found.iter().any(|f| n.contains(f.as_str()) || f.contains(n.as_str()))
+    })
+}
+
+pub fn read_vise(text: &str, mods: &[String]) -> Option<ModFault> {
+    let lines: Vec<&str> = text.lines().collect();
+    let i = lines.iter().position(|l| is_fault(l))?;
+    let fault = lines[i].trim().to_string();
+    // the error itself, then what the next lines say (a mod reacting to its own failure), then the line before
+    let around = [Some(i), lines.get(i + 1).map(|_| i + 1), lines.get(i + 2).map(|_| i + 2), i.checked_sub(1)];
+    for j in around.into_iter().flatten() {
+        if let Some(m) = mod_in(lines[j], mods) {
+            let mut v = vec![fault.clone()];
+            if j != i {
+                v.push(lines[j].trim().to_string());
+            }
+            return Some(ModFault { name: Some(m.clone()), lines: v });
+        }
+    }
+    Some(ModFault { name: None, lines: vec![fault] })
 }
 
 fn lines_with<'a>(r: &'a LogReport, needles: &[&str]) -> Vec<&'a String> {
@@ -119,6 +202,18 @@ pub fn explain(e: &Ended) -> Option<Crash> {
         cause = "El PC se quedó sin memoria. Cierra programas que no uses mientras juegas (navegador, otros juegos) o baja los gráficos.".into();
         evidence = memory;
         fixes.extend(["heavy", "graphics"]);
+    } else if let Some(f) = e.mod_fault.filter(|_| has_mods) {
+        match &f.name {
+            Some(n) => {
+                cause = format!("Falló el mod {n}: VISE apunta un error suyo justo antes de que el juego se cerrara. Quítalo en «tienda» o juega sin mods para comprobarlo.");
+                fixes.extend(["mods", "safe"]);
+            }
+            None => {
+                cause = "Falló un mod de VISE: su registro apunta un error justo antes de que el juego se cerrara. Lo primero es probar sin mods, sin quitar nada.".into();
+                fixes.extend(["safe", "mods"]);
+            }
+        }
+        evidence = f.lines.iter().collect();
     } else if !panics.is_empty() {
         cause = if has_mods {
             "El juego tuvo un fallo interno. Con mods puestos, lo primero es probar sin ellos.".into()
@@ -407,7 +502,7 @@ mod tests {
     }
 
     fn ended<'a>(code: Option<i32>, seconds: i64, r: &'a LogReport, mods: &'a [String]) -> Ended<'a> {
-        Ended { code, seconds, report: r, mods, safe: false, closed_by_ocaso: false, vodka: false, gpu_temp_max: None }
+        Ended { code, seconds, report: r, mods, safe: false, closed_by_ocaso: false, vodka: false, gpu_temp_max: None, mod_fault: None }
     }
 
     #[test]
@@ -450,6 +545,37 @@ mod tests {
         let r = rep(&[], "");
         let c = explain(&ended(Some(0xC000_0135u32 as i32), 3, &r, &[])).unwrap();
         assert!(c.cause.contains("pieza"));
+    }
+
+    /// The game that froze two minutes in on 19-12-2026: VISE's log has the fault, and the next line
+    /// is Leonida Rebalance's (its tag is «Keys»); the line before is a timing note about Modmee.
+    #[test]
+    fn names_the_mod_vise_blames() {
+        let log = "[INFO] [Keys] Leonida Rebalance 0.3.0 geladen\n[WARN] perf hitch: severe 17104us top Modmee Character Editor 16189us\n[ERROR] live native trampoline faulted (handler=0x00007FFDFC0524C0): EXCEPTION_ACCESS_VIOLATION (0xC0000005) reading 0x0000000000000008 at larp-image-b99f876b74d4a77f.dll+0x4AAD563 (ip=0x00007FFDFC07D563)\n[INFO] [Keys] VISE-Overlay fehlt. In vise.ini unter [vise] enable_overlay = true prüfen.\n";
+        let mods: Vec<String> = ["Companion Pets", "Leonida Rebalance · Keys", "Modmee Character Editor", "No Filter", "VISE"].iter().map(|s| s.to_string()).collect();
+        let f = read_vise(log, &mods).unwrap();
+        assert_eq!(f.name.as_deref(), Some("Leonida Rebalance · Keys"));
+        assert_eq!(f.lines.len(), 2);
+        let r = rep(&[], "");
+        let mut e = ended(Some(0xCFFF_FFFFu32 as i32), 130, &r, &mods);
+        e.vodka = true;
+        e.mod_fault = Some(&f);
+        let c = explain(&e).unwrap();
+        assert!(c.cause.starts_with("Falló el mod Leonida Rebalance · Keys:"), "{}", c.cause);
+        assert_eq!(c.fixes, ["mods", "safe", "help"]);
+        assert!(c.evidence[0].contains("trampoline faulted"));
+        // a script that names itself
+        let f = read_vise("[ERROR] luau runtime error in scripts\\nofilter.luau:12: attempt to index nil\n", &mods).unwrap();
+        assert_eq!(f.name.as_deref(), Some("No Filter"));
+        // nothing nameable: still a mod fault, safe mode first
+        let f = read_vise("[ERROR] native call faulted: EXCEPTION_ACCESS_VIOLATION\n", &mods).unwrap();
+        assert_eq!(f.name, None);
+        e.mod_fault = Some(&f);
+        assert_eq!(explain(&e).unwrap().fixes, ["safe", "mods", "help"]);
+        // no errors, or a game in safe mode: nothing from VISE
+        assert_eq!(read_vise("[INFO] loaded plugin 'x.asi'\n[ERROR] game folder not found\n", &mods), None);
+        e.safe = true;
+        assert!(!explain(&e).unwrap().cause.contains("Falló el mod"));
     }
 
     #[test]
