@@ -206,8 +206,11 @@ pub fn write_settings(
             }
             return Err(if paths.vodka { format!("{k} no es una opción de VODKA") } else { format!("{k} no es una opción de esta versión de LarpCity") });
         };
+        // VODKA: a value of its table this file's comment does not list yet (written by an older
+        // VODKA) is checked by check_ini_changes, with the release that brought it.
         let ok = v == "default"
             || o.values.iter().any(|x| x == v)
+            || (paths.vodka && crate::vodka_settings::def(k).is_some_and(|d| crate::vodka_settings::accepts(d, v)))
             || o.range.map(|(a, b)| v.parse::<f64>().map(|x| x >= a && x <= b).unwrap_or(false)).unwrap_or(false)
             || (o.values.is_empty() && o.range.is_none());
         if !ok {
@@ -215,8 +218,9 @@ pub fn write_settings(
         }
     }
     if paths.vodka {
-        // VODKA 0.7.5's own table and the combinations it refuses (vodka_settings.rs).
-        crate::vodka_settings::check_ini_changes(&opts, &changes, &crate::hw_profiles::card())?;
+        // VODKA's own table (by the installed release) and the combinations it refuses (vodka_settings.rs).
+        let installed = crate::vodka_update::installed_version(&paths.root).unwrap_or_default();
+        crate::vodka_settings::check_ini_changes(&opts, &changes, &crate::hw_profiles::card(), &installed)?;
     }
     let (present, added): (HashMap<String, String>, HashMap<String, String>) = changes
         .into_iter()
@@ -295,8 +299,9 @@ pub fn read_options(paths: &Paths) -> LaunchOptions {
 }
 
 pub fn write_options(paths: &Paths, frame_rate: &str, stream_budget: &str) -> Res<()> {
-    if !["30", "40", "60"].contains(&frame_rate) {
-        return Err("frame_rate es 30, 40 o 60".into());
+    let rates = crate::vodka_settings::frame_rates(paths);
+    if !rates.contains(&frame_rate) {
+        return Err(format!("frame_rate es {}", rates.join(", ")));
     }
     let sb_ok = stream_budget == "default"
         || (stream_budget.len() <= 7 && stream_budget.parse::<u32>().map(|n| n > 0).unwrap_or(false));

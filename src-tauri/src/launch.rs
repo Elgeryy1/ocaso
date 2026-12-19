@@ -44,8 +44,9 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
         return Err(format!("no encuentro el juego en {}: dile a Ocaso dónde está en «ports», «configurar»", game_dir.display()));
     }
     let opts = read_options(paths);
-    if !["30", "40", "60"].contains(&opts.frame_rate.as_str()) {
-        return Err(format!("options.ini: frame_rate es 30, 40 o 60, no {}", opts.frame_rate));
+    let rates = crate::vodka_settings::frame_rates(paths);
+    if !rates.contains(&opts.frame_rate.as_str()) {
+        return Err(format!("options.ini: frame_rate es {}, no {}", rates.join(", "), opts.frame_rate));
     }
     let bin = paths.root.join("bin");
     let data_dir = paths.data_dir(req.profile);
@@ -102,7 +103,7 @@ pub fn plan(paths: &Paths, req: &LaunchRequest) -> Res<LaunchPlan> {
         env.extend(crate::vodka::env(&paths.root, &game_dir, &data_dir));
         // The launch options the player set for this VODKA, and what settings.ini asks at start
         // (LARP_XESS_FG): vodka_settings.rs.
-        let add = crate::vodka_settings::launch_additions(paths, req.profile);
+        let add = crate::vodka_settings::launch_additions(paths, req.profile, if req.series_s { "series-s" } else { "series-x" });
         env.retain(|(k, _)| !add.unset.contains(k) && !add.env.iter().any(|(a, _)| a == k));
         env.extend(add.env);
         vodka_args = add.args;

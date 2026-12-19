@@ -60,7 +60,8 @@ pub fn env(root: &Path, game_dir: &Path, data_dir: &Path) -> Vec<(String, String
         ("LARP_DLSS_PATH".into(), s(&runtime("dlss", &["nvngx_dlss.dll"]))),
         ("LARP_FSR_PATH".into(), s(&runtime("fsr", &["amd_fidelityfx_loader_dx12.dll"]))),
         ("LARP_XESS_PATH".into(), s(&runtime("xess", &["libxess.dll", "libxess_fg.dll"]))),
-        // environment.rs:355-357: always hardware ray tracing; ultrawide off (Ocaso has no switch for it).
+        // environment.rs:422-424 (v0.8.1): always hardware ray tracing; ultrawide off unless the
+        // launch option asks for it (vodka_settings::additions_from replaces this one then).
         ("LARP_RT".into(), "hardware".into()),
         ("LARP_ULTRAWIDE".into(), "0".into()),
         // environment.rs:413-421 with LaunchOptions::default (config.rs:137,139). LARP_SUBRENDER_WORKERS

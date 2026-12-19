@@ -1,13 +1,18 @@
-//! VODKA 0.7.5's settings, as Ocaso shows, checks and writes them.
+//! VODKA's settings (0.7.5 to 0.8.1), as Ocaso shows, checks and writes them.
 //!
 //! Two kinds:
-//! - the game's own 36 options of the "Picture" page (VODKA `crates/larp-game/src/settings.rs`,
-//!   table `SETTINGS`, lines 396-833). All but `resolution` live in `data\7952987A\settings.ini`;
-//!   `resolution` is given at the launch alone, through `LARP_RESOLUTION` (settings.rs:307-312).
+//! - the game's own 45 options of the "Picture" page (VODKA 0.8.1 `crates/larp-game/src/settings.rs`,
+//!   table `SETTINGS`, lines 466-1009) and the three overlay options F10 adds to it
+//!   (`crates/larp-hle/src/settings/panels.rs:14-50`). All but `resolution` live in
+//!   `data\7952987A\settings.ini`; `resolution` is given at the launch alone, through
+//!   `LARP_RESOLUTION` (settings.rs:340-345).
 //! - the launch options VODKA's own launcher keeps in `launcher-config.json` and turns into
-//!   environment variables or arguments (`launcher/src-tauri/src/config.rs:80-160`,
-//!   `process/environment.rs:344-481`). Ocaso keeps the ones it offers in
+//!   environment variables or arguments (`launcher/src-tauri/src/config.rs:80-200`,
+//!   `process/environment.rs:370-550`). Ocaso keeps the ones it offers in
 //!   `<VODKA>\enhanced\vodka-launch.ini`; `launch_additions` turns them into what `vodka.exe` gets.
+//!
+//! Options and values that came after 0.7.5 carry the release that brought them (`since`,
+//! `value_since`): Ocaso only writes them for a VODKA that knows them.
 //!
 //! Only data comes from VODKA (keys, values, defaults, variables, where each lives); the
 //! explanations the interface shows are Ocaso's own (src/labels.ts).
@@ -30,6 +35,10 @@ pub enum Cat {
     RayTracing,
     CpuStreaming,
     Memoria,
+    /// F9 and F10, and the advisor's alerts.
+    Overlay,
+    /// The pad's sticks.
+    Mando,
     Experimental,
 }
 
@@ -66,11 +75,25 @@ pub struct Def {
     pub when: When,
     /// Off (or left as the game has it) until the player asks for it.
     pub experimental: bool,
-    /// Where VODKA 0.7.5 defines it.
+    /// Where VODKA (0.8.1 unless it says otherwise) defines it.
     pub src: &'static str,
+    /// The first VODKA release that has it ("" when 0.7.5 already did).
+    pub since: &'static str,
 }
 
 const SWITCH: &[&str] = &["off", "on"];
+/// settings.rs:430-439 (HDR_PEAKS, HDR_LEVELS, HDR_PAPER_WHITES).
+const HDR_PEAKS: &[&str] = &["400", "500", "600", "700", "800", "900", "1000", "1100", "1200", "1300", "1400", "1500", "1600", "1700", "1800", "1900", "2000", "2500", "3000", "4000"];
+const HDR_LEVELS: &[&str] = &["0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100"];
+const HDR_PAPER_WHITES: &[&str] = &["80", "100", "120", "150", "180", "203", "250", "300", "400", "500"];
+/// settings.rs:396 (PERF_ALERTS), 398-413 (STICK_SCALES), 414 (STICK_CURVES).
+const PERF_ALERTS: &[&str] = &["auto", "always", "off"];
+const STICK_SCALES: &[&str] = &["25%", "50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%", "175%", "200%"];
+const STICK_CURVES: &[&str] = &["linear", "quadratic"];
+/// larp-hle settings/panels.rs:21-26, 36, 46.
+const PANEL_POSITIONS: &[&str] = &["top-left", "top-right", "bottom-left", "bottom-right"];
+const MENU_SCALES: &[&str] = &["75%", "80%", "85%", "90%", "95%", "100%", "105%", "110%", "115%"];
+const OPACITIES: &[&str] = &["40%", "45%", "50%", "55%", "60%", "65%", "70%", "75%", "80%", "85%", "90%", "95%", "100%"];
 const DRAW_SCALE: &[&str] = &["20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%", "125%", "150%"];
 const DENSITY: &[&str] = &["0%", "10%", "25%", "40%", "50%", "65%", "75%", "85%", "100%", "125%", "150%"];
 const FOV: &[&str] = &[
@@ -82,7 +105,7 @@ const GAMMA: &[&str] = &[
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
     "25", "26", "27", "28", "29", "30",
 ];
-/// settings.rs:413-425.
+/// settings.rs:482-494.
 pub const RESOLUTIONS: &[&str] =
     &["3840x2400", "3840x2160", "3440x1440", "2560x1600", "2560x1440", "1920x1200", "1920x1080", "1680x1050", "1664x936", "1280x800", "1280x720"];
 
@@ -95,7 +118,11 @@ const fn d(
     when: When,
     src: &'static str,
 ) -> Def {
-    Def { key, cat, store: Store::Ini, values, default, env, when, experimental: false, src }
+    Def { key, cat, store: Store::Ini, values, default, env, when, experimental: false, src, since: "" }
+}
+const fn since(mut x: Def, release: &'static str) -> Def {
+    x.since = release;
+    x
 }
 const fn exp(mut x: Def) -> Def {
     x.experimental = true;
@@ -110,71 +137,173 @@ use Cat::*;
 use When::*;
 
 pub const DEFS: &[Def] = &[
-    // ----- the 36 options of the Picture page, in VODKA's order -----
-    launch(d("resolution", Pantalla, RESOLUTIONS, "", Some("LARP_RESOLUTION"), Start, "settings.rs:397-428")),
-    d("display_mode", Pantalla, &["borderless", "windowed"], "borderless", Some("LARP_DISPLAY_MODE"), Now, "settings.rs:429-438"),
-    d("hdr", Pantalla, SWITCH, "off", Some("LARP_HDR"), Start, "settings.rs:439-448"),
-    d("frame_rate", Pantalla, &["20", "30", "40", "60"], "", Some("LARP_FRAME_RATE"), Now, "settings.rs:449-461"),
-    d("upscaler", Upscaling, &["off", "dlss", "fsr", "xess"], "auto", Some("LARP_UPSCALER"), Reset, "settings.rs:462-471"),
-    d("upscaler_mode", Upscaling, &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], "performance", Some("LARP_UPSCALER_SCALE"), Reset, "settings.rs:472-488"),
-    d("upscaler_sharpening", Upscaling, &["off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1"], "0.2", Some("LARP_SHARPENING"), Now, "settings.rs:489-510"),
-    d("upscaler_sharpener", Upscaling, &["rcas", "cas"], "rcas", Some("LARP_SHARPENER"), Now, "settings.rs:511-520"),
-    d("ray_reconstruction", RayTracing, SWITCH, "off", Some("LARP_RR"), Now, "settings.rs:521-530"),
-    exp(d("neural_rendering", Experimental, SWITCH, "off", None, Now, "settings.rs:531-540")),
-    exp(d("neural_rendering_scale", Experimental, &["100%", "75%", "50%", "25%"], "100%", None, Now, "settings.rs:541-550")),
-    d("frame_generation", FrameGen, &["off", "2x", "3x", "4x"], "off", Some("LARP_FRAME_GENERATION"), Now, "settings.rs:551-560"),
-    d("frame_generator", FrameGen, &["dlss", "fsr", "xess"], "auto", Some("LARP_FRAME_GENERATOR"), Now, "settings.rs:561-570"),
-    d("reflex", Latencia, &["off", "on", "boost"], "on", Some("LARP_REFLEX"), Now, "settings.rs:571-580"),
-    exp(d("frame_warp", Latencia, SWITCH, "off", None, Now, "settings.rs:581-590")),
-    exp(d("frame_warp_reach", Latencia, &["1.0", "1.5", "1.9", "2.5", "3.0", "4.0"], "1.9", Some("LARP_FRAME_WARP_MAX_DEG"), Now, "settings.rs:591-600")),
-    d("texture_detail", Memoria, &["full", "1 level down", "2 levels down"], "full", Some("LARP_TEXTURE_DETAIL"), Now, "settings.rs:601-610"),
-    exp(d("depth_of_field", Calidad, SWITCH, "on", Some("LARP_DEPTH_OF_FIELD"), Start, "settings.rs:611-620")),
-    d("first_person", Pantalla, SWITCH, "off", Some("LARP_FIRST_PERSON"), Now, "settings.rs:621-630"),
-    d("first_person_fov", Pantalla, FOV, "", None, Now, "settings.rs:631-646"),
-    exp(d("vignette", Calidad, SWITCH, "on", Some("LARP_VIGNETTE"), Start, "settings.rs:647-656")),
-    exp(d("aim_vignette", Calidad, SWITCH, "on", Some("LARP_AIM_VIGNETTE"), Start, "settings.rs:657-666")),
-    exp(d("dark_edges", Calidad, SWITCH, "on", Some("LARP_DARK_EDGES"), Start, "settings.rs:667-676")),
-    exp(d("heat_haze", Calidad, SWITCH, "on", Some("LARP_HEAT_HAZE"), Start, "settings.rs:677-686")),
-    d("draw_scale", CpuStreaming, DRAW_SCALE, "100%", Some("LARP_DRAW_SCALE"), Now, "settings.rs:687-696"),
-    d("crowd_density", CpuStreaming, DENSITY, "100%", Some("LARP_CROWD_DENSITY"), Now, "settings.rs:697-706"),
-    d("traffic_density", CpuStreaming, DENSITY, "100%", Some("LARP_TRAFFIC_DENSITY"), Now, "settings.rs:707-716"),
-    d("scaling_mode", Upscaling, &["1/1", "1/2", "2/3", "3/4", "4/5", "5/6", "7/8", "9/10", "11/12", "14/15", "29/30"], "", None, Reset, "settings.rs:717-739"),
-    d("taa", Calidad, &["0", "1", "2"], "", None, Reset, "settings.rs:740-750"),
-    d("motion_blur", Calidad, SWITCH, "", None, Reset, "settings.rs:751-761"),
-    d("motion_blur_limit", Calidad, &["4", "8", "12", "16", "24", "32"], "", None, Now, "settings.rs:762-773"),
-    d("motion_blur_scale", Calidad, &["0.25", "0.5", "0.75", "1", "1.5", "2"], "", None, Now, "settings.rs:774-783"),
-    d("gamma", Pantalla, GAMMA, "", None, Now, "settings.rs:784-802"),
-    d("sync_interval", Pantalla, &["1", "2", "3", "4"], "", None, Reset, "settings.rs:803-813"),
-    exp(d("rain_fix", Experimental, SWITCH, "launcher", None, Now, "settings.rs:814-823")),
-    d("panel_scale", Pantalla, &["75%", "100%", "125%", "150%", "200%"], "100%", Some("LARP_PANEL_SCALE"), Now, "settings.rs:824-833"),
-    // ----- launch options of VODKA's launcher (config.rs:80-160), at the next start -----
-    exp(launch(d("rainFix", Experimental, SWITCH, "off", Some("LARP_RAIN_FIX"), Start, "config.rs:107-108,149; environment.rs:440-444"))),
-    exp(launch(d("weatherFix", Experimental, SWITCH, "off", Some("LARP_WEATHER_FIX"), Start, "config.rs:106,148; environment.rs:437-439"))),
-    launch(d("allowTearing", Latencia, SWITCH, "on", Some("LARP_NO_TEARING"), Start, "config.rs:103,145; environment.rs:428-430")),
-    launch(d("vsync", Latencia, SWITCH, "off", Some("LARP_VSYNC"), Start, "config.rs:104,146; environment.rs:431-433")),
-    launch(d("asyncCompute", CpuStreaming, SWITCH, "on", Some("LARP_ASYNC_COMPUTE"), Start, "config.rs:105,147; environment.rs:434-436")),
-    // 0 lets the game choose by the CPU's threads; else 5 to 8 (config.rs:93-94,352-353).
-    launch(d("subrenderWorkers", CpuStreaming, &["auto", "5", "6", "7", "8"], "auto", Some("LARP_SUBRENDER_WORKERS"), Start, "config.rs:94,136,352; environment.rs:408-412")),
-    launch(d("dlssPreset", Upscaling, &["M", "L", "K", "J", "E", "D", "C", "B", "A"], "", Some("LARP_DLSS_PRESET"), Start, "config.rs:89,132,311-317; environment.rs:394-396")),
-    // VODKA takes any finite number (config.rs:343-346); Ocaso offers these.
-    launch(d("mipBias", Calidad, &["-1", "-0.5", "0", "0.5", "1"], "", Some("LARP_MIP_BIAS"), Start, "config.rs:92,135,343; environment.rs:367-369")),
-    // VODKA takes any positive number of MB (config.rs:355-363); Ocaso offers these.
-    launch(d("cardBudget", Memoria, &["4096", "5120", "6144", "7168", "8192", "10240", "12288", "16384", "20480", "24576"], "", None, Start, "config.rs:85,128,355; environment.rs:474-481 (--card-budget)")),
-    launch(d("keptMipsMb", Memoria, &["256", "512", "1024", "2048", "4096"], "", Some("LARP_KEPT_MIPS_MB"), Start, "config.rs:86,129; environment.rs:462-464")),
-    launch(d("dstorageCacheGb", Memoria, &["16", "32", "64", "128", "256"], "", Some("LARP_DSTORAGE_CACHE_GB"), Start, "config.rs:116,156,364-369; environment.rs:465-467")),
+    // ----- the 45 options of the Picture page, in VODKA's order (settings.rs:466-1009) -----
+    launch(d("resolution", Pantalla, RESOLUTIONS, "", Some("LARP_RESOLUTION"), Start, "settings.rs:466-497")),
+    d("display_mode", Pantalla, &["borderless", "windowed"], "borderless", Some("LARP_DISPLAY_MODE"), Now, "settings.rs:498-507"),
+    d("hdr", Pantalla, SWITCH, "off", Some("LARP_HDR"), Start, "settings.rs:508-517"),
+    // The title's own HDR fields (0.7.6): "" is the game's value (1000 nits, 50, 50).
+    since(d("hdr_peak_brightness", Pantalla, HDR_PEAKS, "", None, Now, "settings.rs:524-538"), "v0.7.6"),
+    since(d("hdr_black_level", Pantalla, HDR_LEVELS, "", None, Now, "settings.rs:539-551"), "v0.7.6"),
+    since(d("hdr_brightness", Pantalla, HDR_LEVELS, "", None, Now, "settings.rs:552-564"), "v0.7.6"),
+    since(d("hdr_paper_white", Pantalla, HDR_PAPER_WHITES, "150", Some("LARP_HDR_PAPER_WHITE"), Now, "settings.rs:565-574; default 150 (settings.rs:138)"), "v0.7.6"),
+    // 120 since 0.8.0 (value_since).
+    d("frame_rate", Pantalla, &["20", "30", "40", "60", "120"], "", Some("LARP_FRAME_RATE"), Now, "settings.rs:575-587"),
+    d("upscaler", Upscaling, &["off", "dlss", "fsr", "xess"], "auto", Some("LARP_UPSCALER"), Reset, "settings.rs:588-597"),
+    // VODKA 0.8 takes "auto" as this option's default (settings.rs:330-332): see accepts().
+    d("upscaler_mode", Upscaling, &["native", "ultra quality", "quality", "balanced", "performance", "ultra performance"], "performance", Some("LARP_UPSCALER_SCALE"), Reset, "settings.rs:598-614"),
+    d("upscaler_sharpening", Upscaling, &["off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1"], "0.2", Some("LARP_SHARPENING"), Now, "settings.rs:615-636"),
+    // nis since 0.8.0 (value_since).
+    d("upscaler_sharpener", Upscaling, &["rcas", "cas", "nis"], "rcas", Some("LARP_SHARPENER"), Now, "settings.rs:637-646"),
+    d("ray_reconstruction", RayTracing, SWITCH, "off", Some("LARP_RR"), Now, "settings.rs:647-656"),
+    exp(d("neural_rendering", Experimental, SWITCH, "off", None, Now, "settings.rs:657-666")),
+    exp(d("neural_rendering_scale", Experimental, &["100%", "75%", "50%", "25%"], "100%", None, Now, "settings.rs:667-676")),
+    d("frame_generation", FrameGen, &["off", "2x", "3x", "4x"], "off", Some("LARP_FRAME_GENERATION"), Now, "settings.rs:677-686"),
+    d("frame_generator", FrameGen, &["dlss", "fsr", "xess"], "auto", Some("LARP_FRAME_GENERATOR"), Now, "settings.rs:687-696"),
+    d("reflex", Latencia, &["off", "on", "boost"], "on", Some("LARP_REFLEX"), Now, "settings.rs:697-706"),
+    exp(d("frame_warp", Latencia, SWITCH, "off", None, Now, "settings.rs:707-716")),
+    exp(d("frame_warp_reach", Latencia, &["1.0", "1.5", "1.9", "2.5", "3.0", "4.0"], "1.9", Some("LARP_FRAME_WARP_MAX_DEG"), Now, "settings.rs:717-726")),
+    d("texture_detail", Memoria, &["full", "1 level down", "2 levels down"], "full", Some("LARP_TEXTURE_DETAIL"), Now, "settings.rs:727-736"),
+    exp(d("depth_of_field", Calidad, SWITCH, "on", Some("LARP_DEPTH_OF_FIELD"), Start, "settings.rs:737-746")),
+    d("first_person", Pantalla, SWITCH, "off", Some("LARP_FIRST_PERSON"), Now, "settings.rs:747-756"),
+    d("first_person_fov", Pantalla, FOV, "", None, Now, "settings.rs:757-772"),
+    exp(d("vignette", Calidad, SWITCH, "on", Some("LARP_VIGNETTE"), Start, "settings.rs:773-782")),
+    exp(d("aim_vignette", Calidad, SWITCH, "on", Some("LARP_AIM_VIGNETTE"), Start, "settings.rs:783-792")),
+    exp(d("dark_edges", Calidad, SWITCH, "on", Some("LARP_DARK_EDGES"), Start, "settings.rs:793-802")),
+    exp(d("heat_haze", Calidad, SWITCH, "on", Some("LARP_HEAT_HAZE"), Start, "settings.rs:803-812")),
+    d("draw_scale", CpuStreaming, DRAW_SCALE, "100%", Some("LARP_DRAW_SCALE"), Now, "settings.rs:813-822"),
+    d("crowd_density", CpuStreaming, DENSITY, "100%", Some("LARP_CROWD_DENSITY"), Now, "settings.rs:823-832"),
+    d("traffic_density", CpuStreaming, DENSITY, "100%", Some("LARP_TRAFFIC_DENSITY"), Now, "settings.rs:833-842"),
+    d("scaling_mode", Upscaling, &["1/1", "1/2", "2/3", "3/4", "4/5", "5/6", "7/8", "9/10", "11/12", "14/15", "29/30"], "", None, Reset, "settings.rs:843-865"),
+    d("taa", Calidad, &["0", "1", "2"], "", None, Reset, "settings.rs:866-876"),
+    d("motion_blur", Calidad, SWITCH, "", None, Reset, "settings.rs:877-887"),
+    d("motion_blur_limit", Calidad, &["4", "8", "12", "16", "24", "32"], "", None, Now, "settings.rs:888-899"),
+    d("motion_blur_scale", Calidad, &["0.25", "0.5", "0.75", "1", "1.5", "2"], "", None, Now, "settings.rs:900-909"),
+    d("gamma", Pantalla, GAMMA, "", None, Now, "settings.rs:910-928"),
+    d("sync_interval", Pantalla, &["1", "2", "3", "4"], "", None, Reset, "settings.rs:929-939"),
+    exp(d("rain_fix", Experimental, SWITCH, "launcher", None, Now, "settings.rs:940-949")),
+    d("panel_scale", Overlay, &["75%", "100%", "125%", "150%", "200%"], "100%", Some("LARP_PANEL_SCALE"), Now, "settings.rs:950-959"),
+    since(d("perf_alerts", Overlay, PERF_ALERTS, "auto", None, Now, "settings.rs:960-969"), "v0.7.6"),
+    since(d("left_stick_sensitivity", Mando, STICK_SCALES, "100%", None, Now, "settings.rs:970-979"), "v0.7.7"),
+    since(d("left_stick_curve", Mando, STICK_CURVES, "linear", None, Now, "settings.rs:980-989"), "v0.7.7"),
+    since(d("right_stick_sensitivity", Mando, STICK_SCALES, "100%", None, Now, "settings.rs:990-999"), "v0.7.7"),
+    since(d("right_stick_curve", Mando, STICK_CURVES, "linear", None, Now, "settings.rs:1000-1009"), "v0.7.7"),
+    // ----- F10's overlay options, in the same [picture] section (larp-hle settings/panels.rs) -----
+    since(d("panel_position", Overlay, PANEL_POSITIONS, "top-left", Some("LARP_PANEL_POSITION"), Now, "larp-hle settings/panels.rs:15-29; larp-hle settings.rs:77"), "v0.8.0"),
+    since(d("menu_scale", Overlay, MENU_SCALES, "100%", Some("LARP_MENU_SCALE"), Now, "larp-hle settings/panels.rs:30-39"), "v0.8.0"),
+    since(d("overlay_opacity", Overlay, OPACITIES, "80%", Some("LARP_OVERLAY_OPACITY"), Now, "larp-hle settings/panels.rs:40-49; larp-hle settings.rs:78"), "v0.8.0"),
+    // ----- launch options of VODKA's launcher (config.rs:80-200), at the next start -----
+    exp(launch(d("rainFix", Experimental, SWITCH, "off", Some("LARP_RAIN_FIX"), Start, "config.rs:110,189; environment.rs:510-514"))),
+    exp(launch(d("weatherFix", Experimental, SWITCH, "off", Some("LARP_WEATHER_FIX"), Start, "config.rs:108,188; environment.rs:507-509"))),
+    launch(d("allowTearing", Latencia, SWITCH, "on", Some("LARP_NO_TEARING"), Start, "config.rs:105,185; environment.rs:498-500")),
+    launch(d("vsync", Latencia, SWITCH, "off", Some("LARP_VSYNC"), Start, "config.rs:106,186; environment.rs:501-503")),
+    launch(d("asyncCompute", CpuStreaming, SWITCH, "on", Some("LARP_ASYNC_COMPUTE"), Start, "config.rs:107,187; environment.rs:504-506")),
+    // Ultrawide with Auto resolution: the game fills a wide screen at its own size (hardware.rs:36-42).
+    launch(d("ultrawide", Pantalla, SWITCH, "off", Some("LARP_ULTRAWIDE"), Start, "config.rs:103,183; environment.rs:399-412,424")),
+    // 0 lets the game choose by the CPU's threads; else 5 to 8 (config.rs:95,175,333-335,421).
+    launch(d("subrenderWorkers", CpuStreaming, &["auto", "5", "6", "7", "8"], "auto", Some("LARP_SUBRENDER_WORKERS"), Start, "config.rs:95,175,421; environment.rs:478-482")),
+    launch(d("dlssPreset", Upscaling, &["M", "L", "K", "J", "E", "D", "C", "B", "A"], "", Some("LARP_DLSS_PRESET"), Start, "config.rs:90,171,393; environment.rs:464-466")),
+    // VODKA takes any finite number (config.rs:413); Ocaso offers these.
+    launch(d("mipBias", Calidad, &["-1", "-0.5", "0", "0.5", "1"], "", Some("LARP_MIP_BIAS"), Start, "config.rs:93,174,413; environment.rs:434-436")),
+    // VODKA takes any positive number of MB (config.rs:426); Ocaso offers these.
+    launch(d("cardBudget", Memoria, &["4096", "5120", "6144", "7168", "8192", "10240", "12288", "16384", "20480", "24576"], "", None, Start, "config.rs:86,167,426; environment.rs:544-551 (--card-budget)")),
+    launch(d("keptMipsMb", Memoria, &["256", "512", "1024", "2048", "4096"], "", Some("LARP_KEPT_MIPS_MB"), Start, "config.rs:87,168; environment.rs:532-534")),
+    launch(d("dstorageCacheGb", Memoria, &["16", "32", "64", "128", "256"], "", Some("LARP_DSTORAGE_CACHE_GB"), Start, "config.rs:118,196,435; environment.rs:535-537")),
+    // The F9/F10 panels' colours: VODKA's presets, or Ocaso's own (larp-overlay theme.rs:250-293;
+    // environment.rs:56-63,330). "" is VODKA's (ember).
+    launch(d("overlayTheme", Overlay, &["ocaso", "ember", "obsidian", "paper", "vice", "ocean", "leonida", "zinc", "chalk", "ink"], "", Some("LARP_OVERLAY_THEME"), Start, "config.rs:260,276; environment.rs:56-63,330; larp-overlay theme.rs:250-293")),
 ];
 
-/// The 36 options of VODKA's Picture page (the first entries of `DEFS`).
+/// Ocaso's colours for VODKA's panels (src/styles/ocaso.css, the OKLCH values turned into sRGB),
+/// in the `preset;key=#rrggbb` form LARP_OVERLAY_THEME takes (theme.rs:256-293).
+pub const OCASO_THEME: &str = "preset=obsidian;bg=#080418;bg-elevated=#130726;surface=#201532;surface-hover=#281e39;border=#2d233e;border-strong=#423951;fg=#fbf4ed;fg-muted=#e1cddc;fg-subtle=#b8a2bd;accent=#ffbb49;accent-fg=#150b24;ok=#58e3dc;warn=#ff7041;danger=#ff696d";
+
+/// The game's output size that VODKA 0.8's Auto resolution picks for `console` ("series-s" or
+/// "series-x") on a `display` of that size: the largest size of its list that fits the display
+/// and the console's pixel budget, the display's shape first (hardware.rs:53-75 at v0.8.1).
+pub fn auto_resolution(console: &str, display: Option<(u32, u32)>) -> &'static str {
+    let x = console == "series-x";
+    let Some((width, height)) = display else {
+        return if x { "3840x2160" } else { "1920x1080" };
+    };
+    let cap = if x { 3840u64 * 2400 } else { 2560 * 1440 };
+    RESOLUTIONS
+        .iter()
+        .filter_map(|r| {
+            let (w, h) = r.split_once('x')?;
+            let (w, h) = (w.parse::<u64>().ok()?, h.parse::<u64>().ok()?);
+            let same_shape = w * height as u64 == h * width as u64;
+            (w <= width as u64 && h <= height as u64 && w * h <= cap).then_some(((same_shape, w * h), *r))
+        })
+        .max_by_key(|(rank, _)| *rank)
+        .map_or("1280x720", |(_, r)| r)
+}
+
+/// A display Ultrawide can fill at its own size with Auto resolution (hardware.rs:36-42).
+pub fn ultrawide_display(ultrawide: bool, display: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    display.filter(|(w, h)| ultrawide && (640..=7680).contains(w) && (360..=4320).contains(h))
+}
+
+/// The primary display's size in pixels (Ocaso is DPI aware, so these are real pixels).
+pub fn primary_display() -> Option<(u32, u32)> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+        // SAFETY: GetSystemMetrics takes an index and returns a number.
+        let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+        (w > 0 && h > 0).then_some((w as u32, h as u32))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// The 48 options of VODKA 0.8.1's Picture page and F10's overlay options (the first entries of `DEFS`).
 #[cfg(test)]
-pub const GAME_OPTIONS: usize = 36;
+pub const GAME_OPTIONS: usize = 48;
 
 pub fn def(key: &str) -> Option<&'static Def> {
     DEFS.iter().find(|d| d.key == key)
 }
 
-/// `v` is a value `def` accepts.
+/// `v` is a value `def` accepts. VODKA 0.8's launcher calls the upscaler mode's default "auto"
+/// (larp-game settings.rs:330-332, `is_default_value`): taken as the same as "default".
 pub fn accepts(def: &Def, v: &str) -> bool {
-    v == "default" || def.values.contains(&v)
+    v == "default" || def.values.contains(&v) || (def.key == "upscaler_mode" && v == "auto")
+}
+
+/// Values of an option that came after the option itself, and the release that brought them.
+pub fn value_since(key: &str, v: &str) -> Option<&'static str> {
+    match (key, v) {
+        // settings.rs:575-587 and 637-646 at v0.8.1 (0.7.7 had neither).
+        ("frame_rate", "120") | ("upscaler_sharpener", "nis") => Some("v0.8.0"),
+        // settings.rs:330-332, since 0.7.6.
+        ("upscaler_mode", "auto") => Some("v0.7.6"),
+        _ => None,
+    }
+}
+
+/// The frame limits options.ini may ask for this port: 30, 40 and 60 for LarpCity; 120 too for a
+/// VODKA 0.8.0 or newer (settings.rs:575-587 at v0.8.1).
+pub fn frame_rates(paths: &Paths) -> &'static [&'static str] {
+    let v120 = paths.vodka && crate::vodka_update::installed_version(&paths.root).and_then(|v| version(&v)).is_some_and(|v| v >= [0, 8, 0]);
+    if v120 { &["30", "40", "60", "120"] } else { &["30", "40", "60"] }
+}
+
+/// `vX.Y.Z` as numbers.
+pub fn version(tag: &str) -> Option<[u64; 3]> {
+    let mut it = tag.trim().trim_start_matches('v').split('.');
+    let mut v = [0u64; 3];
+    for slot in &mut v {
+        *slot = it.next()?.parse().ok()?;
+    }
+    it.next().is_none().then_some(v)
+}
+
+/// The release `v` of `def` needs when the installed VODKA (`installed`, "" when unknown) is older
+/// than it; None when it can have it (an unknown version is not refused).
+pub fn needs_newer(def: &Def, v: &str, installed: &str) -> Option<&'static str> {
+    let have = version(installed)?;
+    let want = value_since(def.key, v).filter(|_| v != "default").or((!def.since.is_empty() && v != "default").then_some(def.since))?;
+    (version(want)? > have).then_some(want)
 }
 
 // ---------- the launch file ----------
@@ -232,16 +361,38 @@ pub struct LaunchAdditions {
     pub args: Vec<String>,
 }
 
+/// Where vodka.exe starts: the console (`--console`) and the primary display, for Auto resolution.
+#[derive(Clone, Copy, Debug)]
+pub struct Start<'a> {
+    pub console: &'a str,
+    pub display: Option<(u32, u32)>,
+}
+
 /// The environment and arguments VODKA's launcher would give for these options
-/// (environment.rs:312-330, 344-347, 367-369, 394-396, 408-412, 428-444, 462-467, 474-481).
-/// `launch` is `read_launch`; `ini` reads a key of the profile's settings.ini ("default" if absent).
-pub fn additions_from(launch: &HashMap<String, String>, ini: &dyn Fn(&str) -> String) -> LaunchAdditions {
+/// (environment.rs at v0.8.1: 56-63, 330, 370-551). `launch` is `read_launch`; `ini` reads a key of
+/// the profile's settings.ini ("default" if absent).
+pub fn additions_from(launch: &HashMap<String, String>, ini: &dyn Fn(&str) -> String, start: Start) -> LaunchAdditions {
     let get = |k: &str| launch.get(k).cloned().unwrap_or_else(|| "default".into());
     let mut a = LaunchAdditions::default();
     let mut set = |k: &str, v: &str| a.env.push((k.to_string(), v.to_string()));
+    // Resolution: a size chosen by the player; with Auto, nothing when Ultrawide fills the screen
+    // itself, else the size VODKA 0.8 picks for this display when it is not the console's plain
+    // one (environment.rs:399-412).
+    let ultrawide = get("ultrawide") == "on";
     let r = get("resolution");
     if r != "default" {
         set("LARP_RESOLUTION", &r);
+    } else if ultrawide_display(ultrawide, start.display).is_none() {
+        let size = auto_resolution(start.console, start.display);
+        if size != auto_resolution(start.console, None) {
+            set("LARP_RESOLUTION", size);
+        }
+    }
+    set("LARP_ULTRAWIDE", if ultrawide { "1" } else { "0" });
+    match get("overlayTheme").as_str() {
+        "default" => {}
+        "ocaso" => set("LARP_OVERLAY_THEME", OCASO_THEME),
+        preset => set("LARP_OVERLAY_THEME", &format!("preset={preset}")),
     }
     if get("rainFix") == "on" {
         set("LARP_RAIN_FIX", "1");
@@ -295,10 +446,10 @@ pub fn additions_from(launch: &HashMap<String, String>, ini: &dyn Fn(&str) -> St
 /// For the Agent building vodka.exe's start (`launch::plan`): Ocaso's launch options for this
 /// VODKA and the profile's settings.ini, as environment variables, variables to clear and
 /// arguments (before `--`).
-pub fn launch_additions(paths: &Paths, profile: Profile) -> LaunchAdditions {
+pub fn launch_additions(paths: &Paths, profile: Profile, console: &str) -> LaunchAdditions {
     let launch = read_launch(paths);
     let ini = ini_values(paths, profile);
-    additions_from(&launch, &|k| ini.get(k).cloned().unwrap_or_else(|| "default".into()))
+    additions_from(&launch, &|k| ini.get(k).cloned().unwrap_or_else(|| "default".into()), Start { console, display: primary_display() })
 }
 
 fn ini_values(paths: &Paths, profile: Profile) -> HashMap<String, String> {
@@ -432,16 +583,20 @@ pub fn check(v: &dyn Fn(&str) -> String, card: &Card) -> Vec<Issue> {
     out
 }
 
-/// Refuses `changes` (settings.ini keys) when a value is not VODKA's or when they bring an error
+/// Refuses `changes` (settings.ini keys) when a value is not VODKA's, when the installed VODKA
+/// (`installed`, "" when unknown) is older than the option or value, or when they bring an error
 /// `check` did not report before them. A conflict already in the file can always be switched off.
-pub fn check_ini_changes(opts: &[IniOption], changes: &HashMap<String, String>, card: &Card) -> Res<()> {
+pub fn check_ini_changes(opts: &[IniOption], changes: &HashMap<String, String>, card: &Card, installed: &str) -> Res<()> {
     for (k, v) in changes {
         if let Some(d) = def(k) {
             if d.store != Store::Ini {
                 return Err(format!("{k} no va en settings.ini: se da al arrancar"));
             }
             if !accepts(d, v) {
-                return Err(format!("{v} no es un valor válido de {k} en VODKA 0.7.5"));
+                return Err(format!("{v} no es un valor válido de {k} en VODKA"));
+            }
+            if let Some(want) = needs_newer(d, v, installed) {
+                return Err(format!("{v} en {k} es de VODKA {}; tienes la {}: actualízalo en «actualizar»", want.trim_start_matches('v'), installed.trim_start_matches('v')));
             }
         }
     }
@@ -510,11 +665,27 @@ pub struct DefView {
     pub when: When,
     pub experimental: bool,
     pub src: &'static str,
+    /// The first VODKA with it ("" when 0.7.5 had it already).
+    pub since: &'static str,
+    /// Values that came later than the option, with their release.
+    pub value_since: Vec<(&'static str, &'static str)>,
 }
 
 pub fn defs_view() -> Vec<DefView> {
     DEFS.iter()
-        .map(|d| DefView { key: d.key, category: d.cat, store: d.store, values: d.values.to_vec(), default: d.default, env: d.env, when: d.when, experimental: d.experimental, src: d.src })
+        .map(|d| DefView {
+            key: d.key,
+            category: d.cat,
+            store: d.store,
+            values: d.values.to_vec(),
+            default: d.default,
+            env: d.env,
+            when: d.when,
+            experimental: d.experimental,
+            src: d.src,
+            since: d.since,
+            value_since: d.values.iter().filter_map(|v| value_since(d.key, v).map(|r| (*v, r))).collect(),
+        })
         .collect()
 }
 
@@ -556,6 +727,11 @@ pub(crate) mod commands {
         pub needs: Vec<Need>,
         pub profiles: Vec<ProfileView>,
         pub warp: Option<WarpLog>,
+        /// The installed VODKA ("v0.8.1"; "" when unknown) and the one Ocaso follows.
+        pub version: String,
+        pub known: &'static str,
+        /// What Auto resolution comes to on this screen and console.
+        pub auto_resolution: String,
     }
 
     #[tauri::command]
@@ -586,7 +762,14 @@ pub(crate) mod commands {
                     ProfileView { plan, changes, error }
                 })
                 .collect();
-            Ok(GraphicsView { defs: defs_view(), ini, ini_error, launch, console, machine, issues, needs, profiles, warp: frame_warp_last(&p) })
+            let version = crate::vodka_update::installed_version(&p.root).unwrap_or_default();
+            let display = primary_display().or((width > 0 && height > 0).then_some((width, height)));
+            let ultra = ultrawide_display(launch.get("ultrawide").is_some_and(|v| v == "on"), display);
+            let auto_resolution = match ultra {
+                Some((w, h)) => format!("{w}x{h}"),
+                None => auto_resolution(if console == "s" { "series-s" } else { "series-x" }, display).to_string(),
+            };
+            Ok(GraphicsView { defs: defs_view(), ini, ini_error, launch, console, machine, issues, needs, profiles, warp: frame_warp_last(&p), version, known: crate::vodka_update::KNOWN, auto_resolution })
         })
         .await
     }
@@ -623,7 +806,12 @@ pub(crate) mod commands {
                     return Err(format!("{v} no es un valor válido de {k}"));
                 }
             }
-            let ini: HashMap<String, String> = plan.settings.iter().cloned().collect();
+            let mut ini: HashMap<String, String> = plan.settings.iter().cloned().collect();
+            if !plan.untested.is_empty() {
+                // PS5 Pro's [untested] values: only the keys this settings.ini has.
+                let now: HashMap<String, String> = crate::ini::read_settings(&p, prof)?.into_iter().map(|o| (o.key, o.value)).collect();
+                ini.extend(hw_profiles::untested_present(&plan, &now));
+            }
             let n = crate::ini::write_settings(&p, prof, ini)?;
             Ok(n + write_launch(&p, &launch)?)
         })
@@ -683,9 +871,10 @@ mod tests {
 
     #[test]
     fn table_is_vodkas() {
-        assert_eq!(DEFS[..GAME_OPTIONS].iter().filter(|d| d.store == Store::Ini).count(), 35);
+        assert_eq!(DEFS[..GAME_OPTIONS].iter().filter(|d| d.store == Store::Ini).count(), 47);
         assert_eq!(DEFS[0].key, "resolution");
-        assert_eq!(DEFS[GAME_OPTIONS - 1].key, "panel_scale");
+        assert_eq!(DEFS[GAME_OPTIONS - 4].key, "right_stick_curve");
+        assert_eq!(DEFS[GAME_OPTIONS - 1].key, "overlay_opacity");
         for (n, d) in DEFS.iter().enumerate() {
             assert!(DEFS[n + 1..].iter().all(|o| o.key != d.key), "{}", d.key);
             assert!(d.default.is_empty() || d.default == "auto" || d.default == "launcher" || d.values.contains(&d.default), "{}", d.key);
@@ -696,7 +885,7 @@ mod tests {
         assert_eq!(reach.default, "1.9");
         assert_eq!(def("neural_rendering_scale").unwrap().values, ["100%", "75%", "50%", "25%"]);
         // Every category has real options.
-        for c in [Pantalla, Calidad, Upscaling, FrameGen, Latencia, RayTracing, CpuStreaming, Memoria, Experimental] {
+        for c in [Pantalla, Calidad, Upscaling, FrameGen, Latencia, RayTracing, CpuStreaming, Memoria, Overlay, Mando, Experimental] {
             assert!(DEFS.iter().any(|d| d.cat == c), "{c:?}");
         }
     }
@@ -714,7 +903,9 @@ mod tests {
                 _ => assert_eq!(d.default, "off", "{}", d.key),
             }
         }
-        assert!(additions_from(&HashMap::new(), &|_| "default".into()).env.is_empty());
+        // Nothing but LARP_ULTRAWIDE=0 (which VODKA's launcher always gives) on a plain 1080p screen.
+        let a = additions_from(&HashMap::new(), &|_| "default".into(), Start { console: "series-s", display: Some((1920, 1080)) });
+        assert_eq!(a.env, [("LARP_ULTRAWIDE".to_string(), "0".to_string())]);
     }
 
     #[test]
@@ -729,9 +920,9 @@ mod tests {
         let opts = vec![IniOption { section: "picture".into(), key: "frame_warp_reach".into(), value: "default".into(), title: String::new(), about: String::new(), values: vec![], range: None, takes_effect: String::new(), env: None }];
         let mut ch = HashMap::new();
         ch.insert("frame_warp_reach".to_string(), "6.0".to_string());
-        assert!(check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151)).is_err());
+        assert!(check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151), "").is_err());
         ch.insert("frame_warp_reach".to_string(), "2.5".to_string());
-        assert!(check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151)).is_ok());
+        assert!(check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151), "").is_ok());
     }
 
     #[test]
@@ -772,20 +963,20 @@ mod tests {
         let clean = vec![opt("frame_warp", "off"), opt("frame_generation", "2x"), opt("frame_generator", "fsr")];
         let mut ch = HashMap::new();
         ch.insert("frame_warp".to_string(), "on".to_string());
-        let e = check_ini_changes(&clean, &ch, &rtx50).unwrap_err();
+        let e = check_ini_changes(&clean, &ch, &rtx50, "").unwrap_err();
         assert!(e.contains("Frame Warp"));
         // A file that already has the conflict: changing something else is fine, and so is turning it off.
         let saved = vec![opt("frame_warp", "on"), opt("frame_generation", "2x"), opt("frame_generator", "fsr")];
         let mut other = HashMap::new();
         other.insert("gamma".to_string(), "16".to_string());
-        assert!(check_ini_changes(&saved, &other, &rtx50).is_ok());
+        assert!(check_ini_changes(&saved, &other, &rtx50, "").is_ok());
         let mut off = HashMap::new();
         off.insert("frame_warp".to_string(), "off".to_string());
-        assert!(check_ini_changes(&saved, &off, &rtx50).is_ok());
+        assert!(check_ini_changes(&saved, &off, &rtx50, "").is_ok());
         // resolution is given at launch, never written to settings.ini.
         let mut res = HashMap::new();
         res.insert("resolution".to_string(), "1920x1080".to_string());
-        assert!(check_ini_changes(&clean, &res, &rtx50).is_err());
+        assert!(check_ini_changes(&clean, &res, &rtx50, "").is_err());
     }
 
     #[test]
@@ -795,14 +986,78 @@ mod tests {
             l.insert(k.to_string(), v.to_string());
         }
         let ini = |k: &str| match k { "frame_generator" => "xess".to_string(), "frame_generation" => "2x".to_string(), _ => "default".to_string() };
-        let a = additions_from(&l, &ini);
+        let st = Start { console: "series-s", display: Some((2560, 1440)) };
+        let a = additions_from(&l, &ini, st);
         let has = |k: &str, v: &str| a.env.iter().any(|(a, b)| a == k && b == v);
         assert!(has("LARP_RESOLUTION", "1920x1080") && has("LARP_RAIN_FIX", "1") && has("LARP_NO_TEARING", "1") && has("LARP_XESS_FG", "2"));
         assert!(!a.env.iter().any(|(k, _)| k == "LARP_KEPT_MIPS_MB" || k == "LARP_SUBRENDER_WORKERS"));
         assert_eq!(a.unset, ["LARP_SUBRENDER_WORKERS"]);
         assert_eq!(a.args, ["--card-budget", "6144"]);
         l.insert("subrenderWorkers".into(), "6".into());
-        assert!(additions_from(&l, &|_| "default".into()).env.contains(&("LARP_SUBRENDER_WORKERS".into(), "6".into())));
+        assert!(additions_from(&l, &|_| "default".into(), st).env.contains(&("LARP_SUBRENDER_WORKERS".into(), "6".into())));
+        // Ocaso's colours for the panels.
+        l.insert("overlayTheme".into(), "ocaso".into());
+        assert!(additions_from(&l, &|_| "default".into(), st).env.contains(&("LARP_OVERLAY_THEME".into(), OCASO_THEME.into())));
+        l.insert("overlayTheme".into(), "paper".into());
+        assert!(additions_from(&l, &|_| "default".into(), st).env.contains(&("LARP_OVERLAY_THEME".into(), "preset=paper".into())));
+    }
+
+    #[test]
+    fn auto_resolution_is_vodkas() {
+        // VODKA 0.8.1 hardware.rs tests: (display, Series S, Series X).
+        for (display, s, x) in [
+            (None, "1920x1080", "3840x2160"),
+            (Some((3840, 2400)), "1920x1200", "3840x2400"),
+            (Some((3840, 2160)), "2560x1440", "3840x2160"),
+            (Some((3440, 1440)), "2560x1440", "3440x1440"),
+            (Some((2880, 1800)), "1920x1200", "2560x1600"),
+            (Some((1366, 768)), "1280x720", "1280x720"),
+            (Some((1024, 600)), "1280x720", "1280x720"),
+        ] {
+            assert_eq!(auto_resolution("series-s", display), s, "{display:?}");
+            assert_eq!(auto_resolution("series-x", display), x, "{display:?}");
+        }
+        let env = |launch: &[(&str, &str)], console: &str, display| {
+            let l: HashMap<String, String> = launch.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            additions_from(&l, &|_| "default".into(), Start { console, display }).env
+        };
+        let res = |e: &Vec<(String, String)>| e.iter().find(|(k, _)| k == "LARP_RESOLUTION").map(|(_, v)| v.clone());
+        // Only when it differs from the console's own size.
+        assert_eq!(res(&env(&[], "series-s", Some((1920, 1080)))), None);
+        assert_eq!(res(&env(&[], "series-x", Some((3840, 2160)))), None);
+        assert_eq!(res(&env(&[], "series-s", Some((2560, 1440)))).as_deref(), Some("2560x1440"));
+        assert_eq!(res(&env(&[], "series-x", Some((2560, 1440)))).as_deref(), Some("2560x1440"));
+        assert_eq!(res(&env(&[], "series-s", Some((1366, 768)))).as_deref(), Some("1280x720"));
+        // Ultrawide on a wide screen: the game fills it itself, no size.
+        let uw = env(&[("ultrawide", "on")], "series-s", Some((3440, 1440)));
+        assert_eq!(res(&uw), None);
+        assert!(uw.contains(&("LARP_ULTRAWIDE".into(), "1".into())));
+        // A size the player chose always wins.
+        assert_eq!(res(&env(&[("resolution", "1600x900"), ("ultrawide", "on")], "series-s", Some((3440, 1440)))).as_deref(), Some("1600x900"));
+    }
+
+    #[test]
+    fn newer_options_wait_for_their_vodka() {
+        let fr = def("frame_rate").unwrap();
+        assert_eq!(needs_newer(fr, "120", "v0.7.5"), Some("v0.8.0"));
+        assert_eq!(needs_newer(fr, "120", "v0.8.1"), None);
+        assert_eq!(needs_newer(fr, "60", "v0.7.5"), None);
+        // Unknown version: not refused.
+        assert_eq!(needs_newer(fr, "120", ""), None);
+        assert_eq!(needs_newer(def("upscaler_sharpener").unwrap(), "nis", "v0.7.7"), Some("v0.8.0"));
+        assert_eq!(needs_newer(def("hdr_peak_brightness").unwrap(), "1000", "v0.7.5"), Some("v0.7.6"));
+        assert_eq!(needs_newer(def("hdr_peak_brightness").unwrap(), "default", "v0.7.5"), None);
+        assert_eq!(needs_newer(def("left_stick_curve").unwrap(), "quadratic", "v0.7.6"), Some("v0.7.7"));
+        assert_eq!(needs_newer(def("menu_scale").unwrap(), "90%", "v0.7.7"), Some("v0.8.0"));
+        assert!(accepts(def("upscaler_mode").unwrap(), "auto") && !accepts(def("upscaler").unwrap(), "nis"));
+        let opts = vec![];
+        let mut ch = HashMap::new();
+        ch.insert("frame_rate".to_string(), "120".to_string());
+        let e = check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151), "v0.7.5").unwrap_err();
+        assert!(e.contains("VODKA 0.8.0") && e.contains("0.7.5"), "{e}");
+        check_ini_changes(&opts, &ch, &card("nvidia", Some(50), "621.24", 8151), "v0.8.1").unwrap();
+        assert_eq!(version("v0.8.1"), Some([0, 8, 1]));
+        assert_eq!(version("0.8"), None);
     }
 
     #[test]
