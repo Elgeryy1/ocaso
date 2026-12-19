@@ -222,6 +222,7 @@ fieldset { min-width: 0; }
 .content > .page, .tabpanel { animation: enter var(--d-mid) var(--ease-out) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
 .page { display: grid; gap: var(--s-6); min-width: 0; }
+.page > div:empty { display: none; } /* placeholders (a message that will come) leave no double gap */
 .page-sub { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
 .page-sub .lead { flex: 1 1 40ch; }
 .page-sub__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
