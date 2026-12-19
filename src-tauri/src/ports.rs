@@ -1,25 +1,34 @@
-//! Ports: the programs that run the game on this PC. Ocaso knows three, picked as the best
-//! maintained ones with official, verifiable downloads (see KINDS):
+//! Ports: the programs that run the game on this PC. Ocaso knows four, picked as the best
+//! maintained ones with official, verifiable downloads (see KINDS). Since Take-Two's DMCA notice of
+//! 15 December 2026, GitHub answers 451 for LarpCity, Darner and ReVIctory: each kind has its own
+//! ordered list of sources (gh.rs), its new forge first, then copies.
 //!
-//! - LarpCity (github.com/larpcity/larp): the one Ocaso drives fully (graphics, controls, mods,
-//!   saves, co-op). "jugar" and every settings page use the active LarpCity port.
-//! - ReVIctory (github.com/ReTerryDavis/ReVIctory): one victory.exe with its own launcher. Ocaso
-//!   installs it in a folder of its own and starts it with VICTORY_GAME_DIR, so the game folder
-//!   is never touched.
-//! - Darner (github.com/tyr0nsur/Darner): one darner.exe. Started with no arguments it looks for
-//!   the game beside itself or in DARNER_GAME_DIR (apps/darner/src/bare_start.rs), so Ocaso keeps
-//!   it in a folder of its own and starts it with DARNER_GAME_DIR. An older full package
-//!   (bin/darner.exe with series-s.cmd) is started with its own .cmd, as its docs ask.
-//! - VODKA (github.com/skuza-oss/vodka): a LarpCity fork tuned for NVIDIA RTX, shipped as a zip
-//!   with vodka.exe and its own launcher, vodka-launcher.exe. Ocaso unpacks it in a folder of its
-//!   own and starts the launcher. Its launcher's first start reads LARP_GAME_DIR, LARP_DATA_DIR and
-//!   LARP_CACHE_DIR (launcher/src-tauri/src/config.rs); without LARP_DATA_DIR it would keep its
-//!   saves in the game folder's own data\, so Ocaso points them at VODKA's folder.
+//! - LarpCity (git.larpcity.xyz/larpcity/larp, a copy on git.gtahub.st): the one Ocaso drives
+//!   fully (graphics, controls, mods, saves, co-op). "jugar" and every settings page use the active
+//!   LarpCity port.
+//! - ReVIctory (formerly github.com/ReTerryDavis/ReVIctory): one victory.exe with its own launcher.
+//!   Its author has not published it again; only a frozen copy of v0.10.0 is left on git.gtahub.st,
+//!   with no hash of its own, so Ocaso installs that one file only, checked against the SHA-256
+//!   GitHub published for it (PIN). Ocaso installs it in a folder of its own and starts it with
+//!   VICTORY_GAME_DIR, so the game folder is never touched.
+//! - Darner (git.gtahub.st/TrustNo1/Darner, its author's new home): one darner.exe, whose SHA-256
+//!   is written in each release's notes. Started with no arguments it looks for the game beside
+//!   itself or in DARNER_GAME_DIR (apps/darner/src/bare_start.rs), so Ocaso keeps it in a folder of
+//!   its own and starts it with DARNER_GAME_DIR. An older full package (bin/darner.exe with
+//!   series-s.cmd) is started with its own .cmd, as its docs ask.
+//! - VODKA (github.com/skuza-oss/vodka, its official mirror on git.gtahub.st/skuza/vodka): a
+//!   LarpCity fork tuned for NVIDIA RTX, shipped as a zip with vodka.exe and its own launcher,
+//!   vodka-launcher.exe. Ocaso unpacks it in a folder of its own and starts the launcher. Its
+//!   launcher's first start reads LARP_GAME_DIR, LARP_DATA_DIR and LARP_CACHE_DIR
+//!   (launcher/src-tauri/src/config.rs); without LARP_DATA_DIR it would keep its saves in the game
+//!   folder's own data\, so Ocaso points them at VODKA's folder.
 //!
-//! Every download is checked against the SHA-256 GitHub publishes for it. Ocaso never deletes a
-//! port's folder: removing one only takes it off the list; an updated exe keeps the old one as a
-//! .bak beside it.
+//! Every download is checked against a SHA-256 before it is installed: GitHub's digest, the
+//! release's SHA256SUMS.txt, the line in its notes (Darner) or Ocaso's pin (ReVIctory). Without one,
+//! nothing is installed. Ocaso never deletes a port's folder: removing one only takes it off the
+//! list; an updated exe keeps the old one as a .bak beside it.
 
+use crate::gh::{Source, GTAHUB_CDN};
 use crate::util::{decode_text, err, is_larp_root, LauncherConfig, Paths, Res, TITLE_EXE};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -70,6 +79,7 @@ pub fn sync_name(p: &mut Port, now: &str) -> bool {
 pub struct PortKind {
     pub kind: &'static str,
     pub name: &'static str,
+    /// Where it lives now: host/owner/repo of its first source.
     pub repo: &'static str,
     pub about: &'static str,
     /// Who it suits best, in plain words.
@@ -82,52 +92,89 @@ pub struct PortKind {
     pub asset: &'static str,
     /// Ocaso manages its settings (only LarpCity).
     pub managed: bool,
+    /// No new versions will come: only the last one Ocaso can check is offered (ReVIctory).
+    pub frozen: bool,
+    /// Where its releases are read and downloaded from, in order.
+    #[serde(skip)]
+    pub sources: &'static [Source],
+    /// The one file Ocaso installs for a project that publishes no SHA-256 any more.
+    #[serde(skip)]
+    pub pin: Option<Pin>,
 }
+
+/// A release file Ocaso knows by its SHA-256.
+#[derive(Clone, Copy, Debug)]
+pub struct Pin {
+    pub tag: &'static str,
+    pub name: &'static str,
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
+/// Darner's author (TrustNo1) publishes it on git.gtahub.st since GitHub took it down.
+pub const DARNER_SOURCES: &[Source] = &[Source::gitea("git.gtahub.st", "TrustNo1/Darner", GTAHUB_CDN)];
+/// ReVIctory was not published again: only a frozen copy made by git.gtahub.st's mirror bot.
+pub const VICTORY_SOURCES: &[Source] = &[Source::gitea_copy("git.gtahub.st", "github/ReTerryDavis--ReVIctory", GTAHUB_CDN)];
+/// victory.exe v0.10.0, with the SHA-256 GitHub published for it before the takedown (the copy
+/// publishes none).
+pub const VICTORY_PIN: Pin = Pin { tag: "v0.10.0", name: "victory.exe", size: 117436928, sha256: "955fbc6d09db554c47140f6d6755d3d81e99d77a9b0d45dc5584ff1dde7aa872" };
 
 pub const KINDS: &[PortKind] = &[
     PortKind {
         kind: "vodka",
         name: "VODKA",
-        repo: "skuza-oss/vodka",
+        repo: "github.com/skuza-oss/vodka",
         about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.",
         best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; en AMD Radeon RX 6000 o más nuevas es experimental, y en Intel está sin probar.",
         warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». Los controles de Ocaso son solo para LarpCity.",
         how: "install",
         asset: "vodka-win64.zip",
         managed: true,
+        frozen: false,
+        sources: crate::vodka_update::VODKA_SOURCES,
+        pin: None,
     },
     PortKind {
         kind: "larpcity",
         name: "LarpCity",
-        repo: "larpcity/larp",
-        about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.",
-        best_for: "El original y el más usado. Para gráficas AMD o Intel.",
+        repo: "git.larpcity.xyz/larpcity/larp",
+        about: "El original y el más usado, ahora en su propia página (git.larpcity.xyz) desde que GitHub lo retiró. Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.",
+        best_for: "Para gráficas AMD o Intel: Ocaso baja la versión hecha para tu gráfica.",
         warn: "",
         how: "install",
         asset: "",
         managed: true,
+        frozen: false,
+        sources: crate::update::LARP_SOURCES,
+        pin: None,
     },
     PortKind {
         kind: "revictory",
         name: "ReVIctory",
-        repo: "ReTerryDavis/ReVIctory",
+        repo: "git.gtahub.st/github/ReTerryDavis--ReVIctory",
         about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.",
         best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.",
-        warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.",
+        warn: "Sin actualizaciones: GitHub lo retiró por una reclamación legal y su autor no lo ha vuelto a publicar. Ocaso instala su última versión (v0.10.0) desde una copia, comprobada con la huella que publicaba GitHub. En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.",
         how: "install",
         asset: "victory.exe",
         managed: false,
+        frozen: true,
+        sources: VICTORY_SOURCES,
+        pin: Some(VICTORY_PIN),
     },
     PortKind {
         kind: "darner",
         name: "Darner",
-        repo: "tyr0nsur/Darner",
+        repo: "git.gtahub.st/TrustNo1/Darner",
         about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.",
         best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.",
-        warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.",
+        warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. Desde la v2026.12.17.01 ya no trae DLSS 5 (nvngx_dlssnr.dll). La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.",
         how: "install",
         asset: "darner.exe",
         managed: false,
+        frozen: false,
+        sources: DARNER_SOURCES,
+        pin: None,
     },
 ];
 
@@ -535,7 +582,7 @@ pub fn set_game_dir(paths: &Paths, dir: &str) -> Res<String> {
     crate::setup::write_game_dir(&paths.root, dir)
 }
 
-// ---------- the catalogue: what each port has published, read live from GitHub ----------
+// ---------- the catalogue: what each port has published, read live from its sources ----------
 
 #[derive(Clone, Serialize)]
 pub struct Offer {
@@ -547,13 +594,18 @@ pub struct Offer {
     pub page: String,
     /// Why the latest version could not be read (no connection, no release...).
     pub error: String,
+    /// Where it was read from ("git.larpcity.xyz"); "" when it could not be read.
+    pub source: String,
+    /// Why from there and not its first source (GitHub's legal block...); "" when nothing to say.
+    pub note: String,
 }
 
 pub fn catalog() -> Vec<Offer> {
     KINDS
         .iter()
         .map(|k| {
-            let mut o = Offer { kind: k.clone(), latest: String::new(), published: String::new(), size: 0, page: format!("https://github.com/{}", k.repo), error: String::new() };
+            let first = k.sources.first().map(|s| s.page()).unwrap_or_default();
+            let mut o = Offer { kind: k.clone(), latest: String::new(), published: String::new(), size: 0, page: first, error: String::new(), source: String::new(), note: String::new() };
             if k.kind == "larpcity" {
                 match crate::update::latest_release("") {
                     Ok(i) => {
@@ -561,16 +613,20 @@ pub fn catalog() -> Vec<Offer> {
                         o.published = i.published;
                         o.size = i.asset.map(|a| a.size).unwrap_or(0);
                         o.page = i.url;
+                        o.source = i.forge;
+                        o.note = i.note;
                     }
                     Err(e) => o.error = e,
                 }
             } else {
-                match crate::update::github_latest(k.repo) {
+                match crate::update::latest(k.sources) {
                     Ok(r) => {
                         o.latest = r.tag_name;
                         o.published = r.published_at.unwrap_or_default().chars().take(10).collect();
                         o.size = r.assets.iter().find(|a| a.name.eq_ignore_ascii_case(k.asset)).map(|a| a.size).unwrap_or(0);
                         o.page = r.html_url;
+                        o.source = r.source.map(|s| s.label().to_string()).unwrap_or_default();
+                        o.note = r.note;
                     }
                     Err(e) => o.error = e,
                 }
@@ -580,15 +636,33 @@ pub fn catalog() -> Vec<Offer> {
         .collect()
 }
 
-fn release_file(k: &PortKind) -> Res<(String, crate::update::Asset)> {
-    let rel = crate::update::github_latest(k.repo).map_err(|e| format!("{}: {e}", k.name))?;
+/// The latest release of a port and the file Ocaso installs from it, with the SHA-256 it must have.
+fn release_file(k: &PortKind) -> Res<(crate::update::Release, crate::update::Asset, String)> {
+    let rel = crate::update::latest(k.sources).map_err(|e| format!("{}: {e}", k.name))?;
     let asset = rel
         .assets
         .iter()
         .find(|a| a.name.eq_ignore_ascii_case(k.asset))
         .cloned()
         .ok_or_else(|| format!("la última versión de {} no trae {}", k.name, k.asset))?;
-    Ok((rel.tag_name, asset))
+    let want = sha256_for(k, &rel, &asset)?;
+    Ok((rel, asset, want))
+}
+
+/// What a port's file is checked against. A pinned port only installs its pinned file; any other
+/// needs a SHA-256 its release publishes (SHA256SUMS.txt, its notes, GitHub's digest).
+fn sha256_for(k: &PortKind, rel: &crate::update::Release, asset: &crate::update::Asset) -> Res<String> {
+    let pin = match k.pin {
+        Some(p) if rel.tag_name == p.tag && asset.name == p.name && asset.size == p.size => Some(p.sha256),
+        Some(p) => {
+            return Err(format!(
+                "{} ya no publica versiones comprobables y Ocaso solo instala la {} que conoce: esta ({}) no la puede comprobar",
+                k.name, p.tag, rel.tag_name
+            ))
+        }
+        None => None,
+    };
+    crate::update::release_sha256(rel, asset, pin).map_err(|e| if pin.is_none() && e.starts_with("no hay forma") { format!("{} no publica el SHA-256 de su versión {}: no la instalo", k.name, rel.tag_name) } else { e })
 }
 
 /// Installs ReVIctory or Darner in a folder of its own inside `parent`. Returns the folder and the version installed; the
@@ -609,11 +683,12 @@ pub fn install_exe(kind: &str, parent: &Path, progress: impl Fn(u64, u64, &str))
         let tag = crate::vodka_update::install_fresh(&folder, &progress)?;
         return Ok((folder, tag));
     }
-    let (tag, asset) = release_file(k)?;
+    let (rel, asset, want) = release_file(k)?;
+    let src = *crate::update::check_official(&asset, k.sources)?;
     fs::create_dir_all(&folder).map_err(err("crear la carpeta"))?;
     if is_zip(k) {
         let zip = folder.join(&asset.name);
-        crate::update::download_checked(&asset, k.repo, &zip, &progress)?;
+        crate::update::download_checked(&asset, &src, &want, &zip, &progress)?;
         progress(asset.size, asset.size, "descomprimiendo");
         let unpacked = crate::update::extract(&zip, &folder);
         let _ = fs::remove_file(&zip);
@@ -622,10 +697,10 @@ pub fn install_exe(kind: &str, parent: &Path, progress: impl Fn(u64, u64, &str))
             return Err(format!("el zip de {} no trae {}", k.name, exe.file_name().unwrap_or_default().to_string_lossy()));
         }
     } else {
-        crate::update::download_checked(&asset, k.repo, &exe, &progress)?;
+        crate::update::download_checked(&asset, &src, &want, &exe, &progress)?;
     }
     progress(asset.size, asset.size, "listo");
-    Ok((folder, tag))
+    Ok((folder, rel.tag_name))
 }
 
 pub fn add_installed(cfg: &mut LauncherConfig, kind: &str, folder: &Path, version: String) -> Res<Port> {
@@ -658,12 +733,15 @@ pub fn update_exe(p: &Port, progress: impl Fn(u64, u64, &str)) -> Res<(Option<St
         let (line, undo) = crate::vodka_update::move_to(&root, &p.version, &latest.tag, progress)?;
         return Ok((Some(undo.to), line));
     }
-    let (tag, asset) = release_file(k)?;
+    let (rel, asset, want) = release_file(k)?;
+    let tag = rel.tag_name.clone();
     if tag == p.version {
-        return Ok((None, format!("{} ya está en la última versión ({tag}).", p.name)));
+        let more = if k.frozen { " No saldrán más: su autor no lo ha vuelto a publicar." } else { "" };
+        return Ok((None, format!("{} ya está en la última versión ({tag}).{more}", p.name)));
     }
+    let src = *crate::update::check_official(&asset, k.sources)?;
     let new = exe.with_extension("new");
-    crate::update::download_checked(&asset, k.repo, &new, &progress)?;
+    crate::update::download_checked(&asset, &src, &want, &new, &progress)?;
     let old_label = if p.version.is_empty() { chrono::Local::now().format("%Y%m%d-%H%M").to_string() } else { p.version.clone() };
     let bak = exe.with_file_name(format!("{}.{old_label}.bak", exe.file_name().unwrap_or_default().to_string_lossy()));
     fs::rename(&exe, &bak).map_err(err("apartar la versión anterior"))?;
@@ -886,31 +964,65 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "reads GitHub"]
-    fn catalog_reads_github() {
+    #[ignore = "reads the ports' forges"]
+    fn catalog_reads_the_forges() {
         for o in catalog() {
-            println!("{}: {} {} {} bytes {}", o.kind.name, o.latest, o.published, o.size, o.error);
+            println!("{}: {} {} {} bytes de {} {} {}", o.kind.name, o.latest, o.published, o.size, o.source, o.note, o.error);
             assert!(o.error.is_empty(), "{}: {}", o.kind.name, o.error);
             assert!(!o.latest.is_empty());
         }
     }
 
     #[test]
-    #[ignore = "downloads from GitHub"]
+    #[ignore = "downloads Darner from git.gtahub.st (50 MB, and ReVIctory's hash check, 117 MB)"]
     fn download_is_checked() {
         let k = kind_info("darner").unwrap();
-        let (_, asset) = release_file(k).unwrap();
+        let (rel, asset, want) = release_file(k).unwrap();
+        println!("Darner {} de {}: {want}", rel.tag_name, rel.source.unwrap().host);
+        let src = *crate::update::check_official(&asset, k.sources).unwrap();
         let dir = std::env::temp_dir().join(format!("ocaso-dl-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let dest = dir.join("darner.exe");
-        crate::update::download_checked(&asset, k.repo, &dest, &|_, _, _| {}).unwrap();
+        crate::update::download_checked(&asset, &src, &want, &dest, &|_, _, _| {}).unwrap();
         assert_eq!(fs::metadata(&dest).unwrap().len(), asset.size);
-        let mut bad = asset.clone();
-        bad.digest = Some(format!("sha256:{}", "0".repeat(64)));
-        let e = crate::update::download_checked(&bad, k.repo, &dir.join("otro.exe"), &|_, _, _| {}).unwrap_err();
+        let e = crate::update::download_checked(&asset, &src, &"0".repeat(64), &dir.join("otro.exe"), &|_, _, _| {}).unwrap_err();
         assert!(e.contains("no coincide"), "{e}");
         assert!(!dir.join("otro.exe").exists() && !dir.join("otro.part").exists(), "a bad download leaves nothing behind");
+        let v = kind_info("revictory").unwrap();
+        let (rel, asset, want) = release_file(v).unwrap();
+        assert_eq!((rel.tag_name.as_str(), want.as_str()), (VICTORY_PIN.tag, VICTORY_PIN.sha256));
+        let src = *crate::update::check_official(&asset, v.sources).unwrap();
+        crate::update::download_checked(&asset, &src, &want, &dir.join("victory.exe"), &|_, _, _| {}).unwrap();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn release(tag: &str, notes: &str, asset: &crate::update::Asset) -> crate::update::Release {
+        let src = DARNER_SOURCES[0];
+        let json = serde_json::json!({ "tag_name": tag, "name": tag, "body": notes, "published_at": "2026-12-19T02:14:17Z", "html_url": format!("{}/tag/{tag}", src.releases_page()), "prerelease": false, "assets": [asset] });
+        crate::update::parse_release(&json.to_string(), &src).unwrap()
+    }
+
+    #[test]
+    fn every_port_file_needs_a_hash() {
+        let darner = kind_info("darner").unwrap();
+        let a = crate::update::Asset { name: "darner.exe".into(), browser_download_url: "https://git.gtahub.st/TrustNo1/Darner/releases/download/v2026.12.18.02/darner.exe".into(), size: 50323968, digest: None };
+        let h = "dfe3e0fd14f86529e57b4c49b3ea244df8e13edc8ba3a00cc1e81e2019b6f7d7";
+        let r = release("v2026.12.18.02", &format!("- fixes\r\n\r\nsha256 of darner.exe: {h}"), &a);
+        assert_eq!(sha256_for(darner, &r, &a).unwrap(), h);
+        assert!(crate::update::check_official(&a, darner.sources).is_ok());
+        let old = release("v2026.12.03.01", "first build", &a);
+        let e = sha256_for(darner, &old, &a).unwrap_err();
+        assert_eq!(e, "Darner no publica el SHA-256 de su versión v2026.12.03.01: no la instalo");
+
+        let victory = kind_info("revictory").unwrap();
+        assert!(victory.frozen);
+        let v = crate::update::Asset { name: "victory.exe".into(), browser_download_url: "https://git.gtahub.st/github/ReTerryDavis--ReVIctory/releases/download/v0.10.0/victory.exe".into(), size: 117436928, digest: None };
+        assert_eq!(sha256_for(victory, &release("v0.10.0", "", &v), &v).unwrap(), VICTORY_PIN.sha256);
+        assert!(sha256_for(victory, &release("v0.11.0", "", &v), &v).is_err(), "a newer copy is not the file Ocaso knows");
+        let resized = crate::update::Asset { size: 1, ..v.clone() };
+        assert!(sha256_for(victory, &release("v0.10.0", "", &resized), &resized).is_err());
+        assert!(crate::update::check_official(&v, victory.sources).is_ok());
+        assert!(crate::update::check_official(&v, darner.sources).is_err(), "each port only from its own sources");
     }
 
     #[test]

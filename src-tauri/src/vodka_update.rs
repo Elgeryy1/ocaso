@@ -1,14 +1,16 @@
-//! VODKA's own versions, from Ocaso: what is installed, what github.com/skuza-oss/vodka has, what
-//! changed in between, and a safe move to any of them (newer, or back to an older one). Also the
-//! check before playing VODKA.
+//! VODKA's own versions, from Ocaso: what is installed, what github.com/skuza-oss/vodka has (or,
+//! when GitHub fails or takes it down, its official mirror git.gtahub.st/skuza/vodka, with the same
+//! files and SHA256SUMS.txt), what changed in between, and a safe move to any of them (newer, or
+//! back to an older one). Also the check before playing VODKA.
 //!
 //! The rules are those of VODKA 0.7.5's own updater (launcher/src-tauri/src/updater.rs and
 //! updater/{install,history}.rs), rewritten for Ocaso:
 //! - only stable releases tagged exactly `vX.Y.Z`, never drafts or pre-releases (history.rs:8-11,
 //!   60-65). VODKA publishes no other channel.
 //! - the package is vodka-win64.zip, checked against the release's SHA256SUMS.txt, its size and
-//!   the SHA-256 GitHub reports for it, before anything is unpacked (updater.rs:73-78, 232-253,
-//!   331-450; history.rs:76-99).
+//!   the SHA-256 GitHub reports for it (the mirror reports none), before anything is unpacked
+//!   (updater.rs:73-78, 232-253, 331-450; history.rs:76-99). A download that fails on one source is
+//!   tried again, same version, from the other.
 //! - only what VODKA's own updater takes from the zip is installed: vodka.exe, vodka-launcher.exe,
 //!   their docs and licences, and shader-replace\ (updater.rs:452-532). Saves and settings.ini
 //!   (data\), bindings.ini, mods, the shader cache (cache\), Ocaso's enhanced\ and the runtime
@@ -25,6 +27,7 @@
 //! with a list of what changed (`ocaso-deshacer.json`), so the move can be undone later without
 //! downloading anything.
 
+use crate::gh::{Source, GTAHUB_CDN};
 use crate::util::{err, Paths, Profile, Res};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -33,9 +36,9 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-/// The repository skuza-oss/vodka (updater.rs:24, :61, :68).
-const API: &str = "https://api.github.com/repos/skuza-oss/vodka/releases";
-const PAGE: &str = "https://github.com/skuza-oss/vodka/releases";
+/// The repository skuza-oss/vodka (updater.rs:24, :61, :68), then VODKA's own mirror, used when
+/// GitHub fails (no network, 5xx, a legal block).
+pub const VODKA_SOURCES: &[Source] = &[Source::github("skuza-oss/vodka"), Source::gitea("git.gtahub.st", "skuza/vodka", GTAHUB_CDN)];
 /// updater.rs:73-74
 pub const ZIP: &str = "vodka-win64.zip";
 const SUMS: &str = "SHA256SUMS.txt";
@@ -206,10 +209,14 @@ pub struct Release {
     /// vodka-win64.zip, in bytes.
     pub size: u64,
     pub cache: Cache,
+    /// Where it is read and downloaded from ("GitHub", "git.gtahub.st").
+    pub from: String,
     #[serde(skip)]
     zip: crate::update::Asset,
     #[serde(skip)]
     sums: crate::update::Asset,
+    #[serde(skip)]
+    source: Source,
 }
 
 /// Phrases of VODKA's release notes (CHANGELOG.md, 0.4.x to 0.7.5) that say a shader rebuild
@@ -266,19 +273,20 @@ fn cache_through(steps: &[Release]) -> Cache {
 
 /// A release as VODKA's own updater accepts it (history.rs:60-99): stable, its page and files
 /// where they should be, one vodka-win64.zip and one SHA256SUMS.txt of sane sizes.
-fn accept(r: GhRelease) -> Option<Release> {
+fn accept(r: GhRelease, src: &Source) -> Option<Release> {
     if r.draft || r.prerelease {
         return None;
     }
     stable(&r.tag_name)?;
     let tag = r.tag_name.as_str();
-    if r.html_url != format!("{PAGE}/tag/{tag}") {
+    let page = src.releases_page();
+    if r.html_url != format!("{page}/tag/{tag}") {
         return None;
     }
     let one = |name: &str| -> Option<crate::update::Asset> {
         let mut m = r.assets.iter().filter(|a| a.name.eq_ignore_ascii_case(name));
         let a = m.next()?;
-        (m.next().is_none() && a.name == name && a.browser_download_url == format!("{PAGE}/download/{tag}/{name}")).then(|| a.clone())
+        (m.next().is_none() && a.name == name && a.browser_download_url == format!("{page}/download/{tag}/{name}")).then(|| a.clone())
     };
     let zip = one(ZIP)?;
     let sums = one(SUMS)?;
@@ -294,24 +302,38 @@ fn accept(r: GhRelease) -> Option<Release> {
         cache: cache_from_notes(tag, &notes),
         notes,
         size: zip.size,
+        from: src.label().to_string(),
         zip,
         sums,
+        source: *src,
     })
 }
 
-fn parse_releases(json: &str) -> Res<Vec<Release>> {
-    let all: Vec<GhRelease> = serde_json::from_str(json).map_err(err("leer la lista de versiones de GitHub"))?;
-    let mut out: Vec<Release> = all.into_iter().filter_map(accept).collect();
+fn parse_releases(json: &str, src: &Source) -> Res<Vec<Release>> {
+    let all: Vec<GhRelease> = serde_json::from_str(json).map_err(err(&format!("leer la lista de versiones de {}", src.label())))?;
+    let mut out: Vec<Release> = all.into_iter().filter_map(|r| accept(r, src)).collect();
     out.sort_by_key(|r| std::cmp::Reverse(stable(&r.tag)));
     out.dedup_by(|a, b| a.tag == b.tag);
     Ok(out)
 }
 
-/// VODKA's stable releases on GitHub, newest first (the last 100, as its own launcher lists them:
-/// history.rs:150-156). Read through gh.rs: cached, and the cache is used when GitHub cannot answer.
+/// VODKA's stable releases, newest first (the last 100, as its own launcher lists them:
+/// history.rs:150-156), from GitHub or else its mirror. Read through gh.rs: cached, and the cache
+/// is used when neither can answer.
 pub fn releases() -> Res<Vec<Release>> {
-    let body = crate::gh::get(&format!("{API}?per_page=100")).map_err(|e| e.msg)?;
-    parse_releases(&body)
+    releases_noted().map(|(list, _)| list)
+}
+
+/// `releases`, and why they come from the mirror ("" when from GitHub).
+fn releases_noted() -> Res<(Vec<Release>, String)> {
+    let a = crate::gh::first(VODKA_SOURCES, |s| s.list_url(100)).map_err(|e| e.msg)?;
+    Ok((parse_releases(&a.body, &a.source)?, a.note))
+}
+
+/// The releases one source lists (to download a version again from the other source).
+fn releases_on(src: &Source) -> Res<Vec<Release>> {
+    let a = crate::gh::first(std::slice::from_ref(src), |s| s.list_url(100)).map_err(|e| e.msg)?;
+    parse_releases(&a.body, &a.source)
 }
 
 // ---------- what the player sees ----------
@@ -353,6 +375,8 @@ pub struct Versions {
     pub undo: Option<Undo>,
     /// Why GitHub could not be read ("" when it could).
     pub error: String,
+    /// Why the versions come from VODKA's mirror and not GitHub ("" when from GitHub).
+    pub note: String,
 }
 
 /// The installed version: the launcher's own, else what Ocaso recorded, else the port's tag.
@@ -381,9 +405,13 @@ pub fn versions(root: &Path, stored: &str) -> Versions {
         older: vec![],
         undo,
         error: String::new(),
+        note: String::new(),
     };
-    match releases() {
-        Ok(list) => fill(&mut out, list),
+    match releases_noted() {
+        Ok((list, note)) => {
+            out.note = note;
+            fill(&mut out, list)
+        }
         Err(e) => out.error = e,
     }
     out
@@ -407,29 +435,25 @@ fn fill(out: &mut Versions, list: Vec<Release>) {
 
 // ---------- download ----------
 
-/// Hosts a VODKA release is downloaded from (updater.rs:255-269, without its mirror).
-fn allowed_host(url: &reqwest::Url) -> bool {
-    url.scheme() == "https"
-        && matches!(url.host_str(), Some("api.github.com" | "github.com" | "objects.githubusercontent.com" | "release-assets.githubusercontent.com" | "uploads.github.com"))
-}
-
-/// Downloads `asset` into `dest`, at most `cap` bytes; returns its SHA-256.
-fn fetch(asset: &crate::update::Asset, tag: &str, dest: &Path, cap: u64, progress: &dyn Fn(u64, u64, &str), stage: &str) -> Res<String> {
-    if asset.browser_download_url != format!("{PAGE}/download/{tag}/{}", asset.name) {
+/// Downloads `asset` of release `tag` from `src` into `dest`, at most `cap` bytes; returns its
+/// SHA-256. Redirects only to that source's own file servers (updater.rs:255-269).
+fn fetch(asset: &crate::update::Asset, src: &Source, tag: &str, dest: &Path, cap: u64, progress: &dyn Fn(u64, u64, &str), stage: &str) -> Res<String> {
+    if asset.browser_download_url != format!("{}/download/{tag}/{}", src.releases_page(), asset.name) || !src.owns_download(&asset.browser_download_url) {
         return Err("la descarga no apunta a las releases oficiales de VODKA".into());
     }
+    let s = *src;
     let client = reqwest::blocking::Client::builder()
         .user_agent(crate::update::UA)
         .https_only(true)
         .connect_timeout(std::time::Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::custom(|a| {
-            if a.previous().len() > 8 || !allowed_host(a.url()) { a.error("redirección a un sitio que no es GitHub") } else { a.follow() }
+        .redirect(reqwest::redirect::Policy::custom(move |a| {
+            if a.previous().len() > 8 || !s.may_redirect_to(a.url()) { a.error("redirección a un sitio que no es el de VODKA") } else { a.follow() }
         }))
         .build()
         .map_err(err("preparar la descarga"))?;
     let mut resp = client.get(&asset.browser_download_url).send().map_err(err("descargar")).and_then(|r| r.error_for_status().map_err(err("descargar")))?;
-    if !allowed_host(resp.url()) {
-        return Err("la descarga acabó en un sitio que no es GitHub: descartada".into());
+    if !src.may_redirect_to(resp.url()) {
+        return Err("la descarga acabó en un sitio que no es el de VODKA: descartada".into());
     }
     let mut f = File::create(dest).map_err(err("guardar la descarga"))?;
     let mut h = Sha256::new();
@@ -450,7 +474,7 @@ fn fetch(asset: &crate::update::Asset, tag: &str, dest: &Path, cap: u64, progres
     }
     f.sync_all().map_err(err("guardar la descarga"))?;
     if done != asset.size {
-        return Err(format!("{} no tiene el tamaño que publica GitHub: descarga descartada", asset.name));
+        return Err(format!("{} no tiene el tamaño publicado: descarga descartada", asset.name));
     }
     let got = hex(&h.finalize());
     if let Some(d) = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")) {
@@ -461,16 +485,42 @@ fn fetch(asset: &crate::update::Asset, tag: &str, dest: &Path, cap: u64, progres
     Ok(got)
 }
 
+/// Downloads release `rel`'s SHA256SUMS.txt and vodka-win64.zip into `temp`, and checks the zip
+/// against it. Returns the zip and its SHA-256.
+fn fetch_package_from(rel: &Release, temp: &Path, progress: &dyn Fn(u64, u64, &str)) -> Res<(PathBuf, String)> {
+    let sums = temp.join(SUMS);
+    fetch(&rel.sums, &rel.source, &rel.tag, &sums, MAX_SUMS, progress, "descargando SHA256SUMS.txt")?;
+    let text = fs::read_to_string(&sums).map_err(err("leer SHA256SUMS.txt"))?;
+    let want = checksum_for(&text, ZIP).ok_or("SHA256SUMS.txt no incluye vodka-win64.zip: no lo instalo")?;
+    let zip = temp.join(ZIP);
+    let got = fetch(&rel.zip, &rel.source, &rel.tag, &zip, MAX_ZIP, progress, "descargando")?;
+    if !got.eq_ignore_ascii_case(&want) {
+        return Err("el zip no coincide con el SHA-256 de SHA256SUMS.txt: descarga descartada, no se ha cambiado nada".into());
+    }
+    Ok((zip, want))
+}
+
+/// `fetch_package_from`, and when it fails, the same version from VODKA's other source (each one
+/// checked against its own SHA256SUMS.txt).
+fn fetch_package(rel: &Release, temp: &Path, progress: &dyn Fn(u64, u64, &str)) -> Res<(PathBuf, String)> {
+    let mut why = match fetch_package_from(rel, temp, progress) {
+        Ok(p) => return Ok(p),
+        Err(e) => e,
+    };
+    for src in VODKA_SOURCES.iter().filter(|s| **s != rel.source) {
+        let Some(other) = releases_on(src).ok().and_then(|l| l.into_iter().find(|r| r.tag == rel.tag)) else { continue };
+        match fetch_package_from(&other, temp, progress) {
+            Ok(p) => return Ok(p),
+            Err(e) => why = format!("{why}; {}: {e}", src.label()),
+        }
+    }
+    Err(why)
+}
+
 /// The SHA-256 SHA256SUMS.txt gives for `name` (`<hash>  <name>`, the name maybe with `*` or a
 /// folder before it; updater.rs:232-253).
 fn checksum_for(sums: &str, name: &str) -> Option<String> {
-    sums.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).find_map(|l| {
-        let mut parts = l.split_whitespace();
-        let hash = parts.next()?;
-        let file = parts.next().unwrap_or("").trim_start_matches('*');
-        let base = file.rsplit(['/', '\\']).next().unwrap_or(file);
-        (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && (file.eq_ignore_ascii_case(name) || base.eq_ignore_ascii_case(name))).then(|| hash.to_ascii_lowercase())
-    })
+    crate::gh::sum_for(sums, name)
 }
 
 // ---------- the package ----------
@@ -861,17 +911,12 @@ pub fn move_to(root: &Path, stored: &str, tag: &str, progress: impl Fn(u64, u64,
     if back && target < FIRST_PAIRED {
         return Err(format!("VODKA solo deja volver hasta la {}", tag_of(FIRST_PAIRED)));
     }
-    let rel = releases()?.into_iter().find(|r| r.tag == tag).ok_or_else(|| format!("{tag} no está entre las versiones estables de VODKA en GitHub"))?;
+    let rel = releases()?.into_iter().find(|r| r.tag == tag).ok_or_else(|| format!("{tag} no está entre las versiones estables publicadas de VODKA"))?;
     let temp = std::env::temp_dir().join(format!("ocaso-vodka-{tag}-{}", crate::util::stamp()));
     let _ = fs::remove_dir_all(&temp);
     fs::create_dir_all(&temp).map_err(err("crear una carpeta temporal"))?;
     let result = (|| -> Res<Undo> {
-        let sums = temp.join(SUMS);
-        fetch(&rel.sums, tag, &sums, MAX_SUMS, &progress, "descargando SHA256SUMS.txt")?;
-        let text = fs::read_to_string(&sums).map_err(err("leer SHA256SUMS.txt"))?;
-        let want = checksum_for(&text, ZIP).ok_or("SHA256SUMS.txt no incluye vodka-win64.zip: no lo instalo")?;
-        let zip = temp.join(ZIP);
-        fetch(&rel.zip, tag, &zip, MAX_ZIP, &progress, "descargando")?;
+        let (zip, want) = fetch_package(&rel, &temp, &progress)?;
         // Both programs of one build, and the launcher saying it is that release (history.rs:200-223).
         install_zip(root, &zip, &want, tag, &now, Some(target), &progress, &|_| Ok(()))
     })();
@@ -895,12 +940,7 @@ pub fn install_fresh(folder: &Path, progress: impl Fn(u64, u64, &str)) -> Res<St
     let _ = fs::remove_dir_all(&temp);
     fs::create_dir_all(&temp).map_err(err("crear una carpeta temporal"))?;
     let result = (|| -> Res<()> {
-        let sums = temp.join(SUMS);
-        fetch(&rel.sums, &rel.tag, &sums, MAX_SUMS, &progress, "descargando SHA256SUMS.txt")?;
-        let text = fs::read_to_string(&sums).map_err(err("leer SHA256SUMS.txt"))?;
-        let want = checksum_for(&text, ZIP).ok_or("SHA256SUMS.txt no incluye vodka-win64.zip: no lo instalo")?;
-        let zip = temp.join(ZIP);
-        fetch(&rel.zip, &rel.tag, &zip, MAX_ZIP, &progress, "descargando")?;
+        let (zip, want) = fetch_package(&rel, &temp, &progress)?;
         let u = install_zip(folder, &zip, &want, &rel.tag, "", stable(&rel.tag), &progress, &|_| Ok(()))?;
         // Nothing was replaced in an empty folder: no backup to keep.
         let _ = fs::remove_dir(folder.join(&u.folder));
@@ -1598,10 +1638,34 @@ mod tests {
             cache: cache_from_notes(tag, notes),
             zip: crate::update::Asset { name: ZIP.into(), browser_download_url: String::new(), size: 1, digest: None },
             sums: crate::update::Asset { name: SUMS.into(), browser_download_url: String::new(), size: 1, digest: None },
+            from: String::new(),
+            source: VODKA_SOURCES[0],
         };
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.4", n075)]).kind, "keeps");
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.2", n072)]).tag, "v0.7.2");
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.3", "nothing")]).kind, "unknown");
+    }
+
+    /// VODKA's mirror on git.gtahub.st (Gitea JSON, trimmed): its releases are accepted only with
+    /// its own pages and files, and a GitHub release is not one of its releases.
+    #[test]
+    fn the_mirror_lists_like_github() {
+        let mirror = VODKA_SOURCES[1];
+        let base = "https://git.gtahub.st/skuza/vodka/releases";
+        let a = |tag: &str, n: &str, size: u64| format!(r#"{{"id":1,"name":"{n}","size":{size},"download_count":0,"uuid":"x","browser_download_url":"{base}/download/{tag}/{n}","type":"attachment"}}"#);
+        let rel = |tag: &str| format!(
+            r#"{{"id":9,"tag_name":"{tag}","name":"VODKA {tag}","body":"**Upgrade from v0.8.0.** Keep your shader cache.","html_url":"{base}/tag/{tag}","draft":false,"prerelease":false,"published_at":"2026-12-19T05:31:03Z","author":{{"login":"skuza"}},"assets":[{},{},{}]}}"#,
+            a(tag, SUMS, 259), a(tag, "VODKA-Setup.exe", 18804322), a(tag, ZIP, 24866132)
+        );
+        let json = format!("[{},{}]", rel("v0.8.1"), rel("v0.8.0"));
+        let list = parse_releases(&json, &mirror).unwrap();
+        assert_eq!(list.iter().map(|r| r.tag.as_str()).collect::<Vec<_>>(), ["v0.8.1", "v0.8.0"]);
+        assert_eq!(list[0].size, 24866132);
+        assert_eq!(list[0].from, "git.gtahub.st");
+        assert!(list[0].zip.digest.is_none());
+        assert!(mirror.owns_download(&list[0].zip.browser_download_url));
+        assert!(parse_releases(&json, &VODKA_SOURCES[0]).unwrap().is_empty(), "files of another forge are not GitHub's releases");
+        assert_eq!(checksum_for("e12bd35aa927ef22825e6ae130b85f83de66baf06bf6e869c755f0d3662de040  vodka-win64.zip\n", ZIP).unwrap(), "e12bd35aa927ef22825e6ae130b85f83de66baf06bf6e869c755f0d3662de040");
     }
 
     #[test]
@@ -1620,10 +1684,10 @@ mod tests {
             rel("v0.4.14", "", ok("v0.4.14")),
             rel("v0.7.2-beta", "", ok("v0.7.2-beta")),
         );
-        let list = parse_releases(&json).unwrap();
+        let list = parse_releases(&json, &VODKA_SOURCES[0]).unwrap();
         let tags: Vec<_> = list.iter().map(|r| r.tag.as_str()).collect();
         assert_eq!(tags, ["v0.7.5", "v0.4.14"], "no pre-release, no release without SHA256SUMS.txt, no oversized zip");
-        let mut v = Versions { installed: "v0.7.4".into(), from_exe: true, known: KNOWN, latest: None, newer: false, between: vec![], cache: cache_from_notes("", ""), size: 0, older: vec![], undo: None, error: String::new() };
+        let mut v = Versions { installed: "v0.7.4".into(), from_exe: true, known: KNOWN, latest: None, newer: false, between: vec![], cache: cache_from_notes("", ""), size: 0, older: vec![], undo: None, error: String::new(), note: String::new() };
         fill(&mut v, list);
         assert!(v.newer);
         assert_eq!(v.size, 17181336);
@@ -1649,6 +1713,19 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// The real mirror: its newest release reads, and it is the same as GitHub's when both answer.
+    #[test]
+    #[ignore = "reads git.gtahub.st/skuza/vodka and github.com/skuza-oss/vodka"]
+    fn real_mirror() {
+        let mirror = releases_on(&VODKA_SOURCES[1]).unwrap();
+        let first = &mirror[0];
+        println!("espejo: {} {} bytes", first.tag, first.size);
+        if let Ok(gh) = releases_on(&VODKA_SOURCES[0]) {
+            let same = gh.iter().find(|r| r.tag == first.tag).expect("the mirror's newest is on GitHub");
+            assert_eq!(same.size, first.size);
+        }
+    }
+
     /// The real releases on GitHub: the list reads, 0.7.5 is there with its size and cache note.
     #[test]
     #[ignore = "reads github.com/skuza-oss/vodka"]
@@ -1657,7 +1734,7 @@ mod tests {
         let r = list.iter().find(|r| r.tag == "v0.7.5").expect("v0.7.5 is published");
         println!("{} {} bytes, caché: {:?}", r.tag, r.size, r.cache);
         assert!(r.size > 1_000_000);
-        let v = { let mut v = Versions { installed: "v0.7.4".into(), from_exe: false, known: KNOWN, latest: None, newer: false, between: vec![], cache: cache_from_notes("", ""), size: 0, older: vec![], undo: None, error: String::new() }; fill(&mut v, list); v };
+        let v = { let mut v = Versions { installed: "v0.7.4".into(), from_exe: false, known: KNOWN, latest: None, newer: false, between: vec![], cache: cache_from_notes("", ""), size: 0, older: vec![], undo: None, error: String::new(), note: String::new() }; fill(&mut v, list); v };
         println!("between: {:?}", v.between.iter().map(|r| &r.tag).collect::<Vec<_>>());
     }
 

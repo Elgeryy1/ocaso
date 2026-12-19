@@ -27,6 +27,8 @@ export interface VodkaRelease {
   /** vodka-win64.zip, bytes. */
   size: number;
   cache: VodkaCache;
+  /** Where it is downloaded from: "GitHub" or VODKA's mirror, "git.gtahub.st". */
+  from?: string;
 }
 
 export interface VodkaUndo {
@@ -60,6 +62,8 @@ export interface VodkaVersions {
   undo: VodkaUndo | null;
   /** Why GitHub could not be read ("" when it could). */
   error: string;
+  /** Why the versions come from VODKA's mirror and not GitHub ("" when from GitHub). */
+  note?: string;
 }
 
 export interface VodkaFinding {

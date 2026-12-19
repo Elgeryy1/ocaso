@@ -53,7 +53,7 @@ export function recommend(hw: Hardware): Recommendation {
     reasons.push(t("Generación de frames x2 encendida: casi duplica los fps que ves."));
   }
 
-  if (!hw.nvidia) warning = t("No he encontrado una gráfica NVIDIA. El LarpCity que instala Ocaso es la versión para NVIDIA: puede que no arranque.");
+  if (!hw.nvidia) warning = t("No he encontrado una gráfica NVIDIA. VODKA y la generación de frames de DLSS son para NVIDIA; LarpCity tiene versiones para AMD e Intel Arc, y Ocaso baja la de tu gráfica.");
 
   return { console, preset, values, frameGen, gpu: gpu?.name ?? "", vramGb, reasons, warning };
 }

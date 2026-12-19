@@ -42,7 +42,7 @@ Ocaso speaks **English and Spanish**: it picks your Windows language the first t
 | 💾 **Bring your save** | Carry on on PC where you left off on **Xbox**, **PS5** or another port. [How](#bring-your-save), below. |
 | 🛒 **Mod store** | 51 open-source mods by category, each with its own page, plus search, favorites and ready-made packs (Vanilla Plus, Realism, Cinematic…). It only shows the ones that work with your port, downloads each from its own GitHub, checks its SHA-256, installs what it needs first, warns you about mods that don't work together and lets you go back to an older version. Removing them is just as easy, and cheat menus never load online. The catalogue and its rules are in [`tienda/`](tienda/). |
 | 🧯 **If the game closes, it tells you why** | One sentence saying what happened (the graphics card stopped responding, memory ran out, a Windows component is missing, a mod…) and the buttons to fix it, starting with **play without mods**, without uninstalling anything. |
-| 🧩 **The best ports, one click away** | LarpCity, VODKA, Darner and ReVIctory download from inside the app, with their latest version read from GitHub on the spot. |
+| 🧩 **The best ports, one click away** | LarpCity, VODKA, Darner and ReVIctory download from inside the app, with their latest version read on the spot from wherever each one publishes now (GitHub or its new forge). The setup assistant offers VODKA with an NVIDIA card and LarpCity with any other. |
 | 📊 **Which one runs best on your PC?** | The benchmark measures fps, 1 % lows, frame times, VRAM and temperatures, and ranks the ports from smoothest to roughest. |
 | 🌐 **Online** | Play on community servers with [VI:MP](https://github.com/VI-MP/VI-MP) or [AmericasM](https://github.com/Vonsek/AmericasM), whichever you pick. Ocaso downloads its stable version from its GitHub (checking its SHA-256), tells it which port you play with, hands it your shader cache and only loads your mods ticked for online, never a cheat menu. The server list is its own launcher's. |
 | 🔋 **Laptop mode** | On battery it plays with the performance profile as Series S; plugged in, your settings come back. It warns you if the graphics card goes over 87 °C. |
@@ -61,16 +61,18 @@ Ocaso speaks **English and Spanish**: it picks your Windows language the first t
 
 ## The ports
 
-Ocaso only brings in projects whose downloads can be checked. Every file is verified against the SHA-256 that GitHub publishes before it's used.
+Ocaso only brings in projects whose downloads can be checked. Every file is verified against a SHA-256 before it's used: the one GitHub publishes, the release's `SHA256SUMS.txt`, the line in its notes (Darner) or, for ReVIctory, the one GitHub published before taking it down. Without one, nothing is installed.
+
+On 15 December 2026 GitHub blocked LarpCity, Darner and ReVIctory (HTTP 451) after a legal claim from Take-Two. Ocaso downloads them from where they live now, and if a source doesn't answer it tries the next one:
 
 <img src="docs/capturas/en/ports.png" width="820" alt="Ports page: the ones you have and the ones you can install" />
 
 | Port | How Ocaso handles it | Who it's for |
 |---|---|---|
-| [**VODKA**](https://github.com/skuza-oss/vodka) | A version of LarpCity built for more fps. Downloads it (checked against its SHA-256), installs it separately, fetches what it needs (Direct3D 12, SDL3, DLSS, FSR and Streamline, each file checked) and you play it from “play”, without its own program. Its saves and cache live in its own folder: neither the game nor your LarpCity are touched. | **Recommended: the one that runs best.** NVIDIA RTX graphics cards. |
-| [**LarpCity**](https://github.com/larpcity/larp) | Installs and sets it up by itself, without `configure.cmd`: finds your game and checks it's complete, and prepares the NVIDIA driver. Then it fully manages it: graphics, controls, mods, saves and online. | The original and the most used. AMD or Intel graphics cards. |
-| [**Darner**](https://github.com/tyr0nsur/Darner) | A single `darner.exe`: installs it separately, opens it with your game and keeps it up to date. You tune it from its own menu. | Anyone who wants to try an alternative. |
-| [**ReVIctory**](https://github.com/ReTerryDavis/ReVIctory) | Installs it separately and opens it with your game. You tune it from its own menu. | Mostly AMD graphics cards. |
+| [**VODKA**](https://github.com/skuza-oss/vodka) ([mirror](https://git.gtahub.st/skuza/vodka)) | A version of LarpCity built for more fps. Downloads it (checked against its SHA-256), installs it separately, fetches what it needs (Direct3D 12, SDL3, DLSS, FSR and Streamline, each file checked) and you play it from “play”, without its own program. Its saves and cache live in its own folder: neither the game nor your LarpCity are touched. | **Recommended: the one that runs best.** NVIDIA RTX graphics cards. |
+| [**LarpCity**](https://git.larpcity.xyz/larpcity/larp) ([copy](https://git.gtahub.st/github/git.larpcity.xyz--larpcity--larp)) | Installs and sets it up by itself, without `configure.cmd`, in the build for your graphics card (NVIDIA, AMD or Intel Arc): finds your game and checks it's complete, and prepares the NVIDIA driver. Then it fully manages it: graphics, controls, mods, saves and online. | The original and the most used. AMD or Intel graphics cards. |
+| [**Darner**](https://git.gtahub.st/TrustNo1/Darner) | A single `darner.exe`, from its author's new home: installs it separately, opens it with your game and keeps it up to date. You tune it from its own menu. Since v2026.12.17.01 it no longer includes DLSS 5. | Anyone who wants to try an alternative. |
+| [**ReVIctory**](https://git.gtahub.st/github/ReTerryDavis--ReVIctory) | **No updates**: its author hasn't published it again. Ocaso installs its last version (v0.10.0) from a frozen copy, only if it matches the SHA-256 GitHub published. Opens it with your game; you tune it from its own menu. | Mostly AMD graphics cards. |
 
 You can have several at once. Removing one from the list never deletes its folder, and when updating, the previous version is kept as `.bak`.
 
@@ -158,7 +160,7 @@ Publishing a version needs the private update key, which isn't in the repository
 
 ## Thanks to
 
-[LarpCity](https://github.com/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://github.com/tyr0nsur/Darner), [ReVIctory](https://github.com/ReTerryDavis/ReVIctory), [VI:MP](https://github.com/VI-MP/VI-MP) (GPL-3.0), [AmericasM](https://github.com/Vonsek/AmericasM) (AGPL-3.0), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (how the Xbox cloud is downloaded), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (how the PS5 save is converted; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (where the keys are read from, without copying them here) and [PresentMon](https://github.com/GameTechDev/PresentMon); in the store, every mod's author, credited on its page. Ocaso just brings them together and makes them easy; the credit for each one belongs to its people.
+[LarpCity](https://git.larpcity.xyz/larpcity/larp), [VODKA](https://github.com/skuza-oss/vodka), [Darner](https://git.gtahub.st/TrustNo1/Darner), ReVIctory (by ReTerryDavis), [VI:MP](https://github.com/VI-MP/VI-MP) (GPL-3.0), [AmericasM](https://github.com/Vonsek/AmericasM) (AGPL-3.0), [xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (how the Xbox cloud is downloaded), [Save Garage](https://github.com/NotHGM/save-garage), [gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (how the PS5 save is converted; MIT), [GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt) (where the keys are read from, without copying them here) and [PresentMon](https://github.com/GameTechDev/PresentMon); in the store, every mod's author, credited on its page. Ocaso just brings them together and makes them easy; the credit for each one belongs to its people.
 
 ## Licence
 

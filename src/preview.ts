@@ -65,9 +65,9 @@ const port = (id: string, name: string, root: string, active: boolean, kind = "l
   id, kind, name, root, added: "2026-12-09 19:00", active, ok: true, error: "", version, installed: kind === "larpcity" ? "v1.3.0" : version, game_dir: "D:\\Juegos\\juego-xbox", game_ok: true, managed: kind === "larpcity", scripted: false,
 });
 const KINDS = [
-  { kind: "larpcity", name: "LarpCity", repo: "larpcity/larp", about: "El más usado (más de 15.000 estrellas en GitHub). Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.", best_for: "El original y el más usado. Para gráficas AMD o Intel.", warn: "", how: "install", asset: "", managed: true },
-  { kind: "revictory", name: "ReVIctory", repo: "ReTerryDavis/ReVIctory", about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.", warn: "En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "victory.exe", managed: false },
-  { kind: "darner", name: "Darner", repo: "tyr0nsur/Darner", about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.", warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "darner.exe", managed: false },
+  { kind: "larpcity", name: "LarpCity", repo: "git.larpcity.xyz/larpcity/larp", about: "El original y el más usado, ahora en su propia página (git.larpcity.xyz) desde que GitHub lo retiró. Ocaso lo controla del todo: gráficos, controles, mods, partidas y online.", best_for: "Para gráficas AMD o Intel: Ocaso baja la versión hecha para tu gráfica.", warn: "", how: "install", asset: "", managed: true, frozen: false },
+  { kind: "revictory", name: "ReVIctory", repo: "git.gtahub.st/github/ReTerryDavis--ReVIctory", about: "Un solo programa con su propio menú, que prepara los gráficos y aplica ajustes según tu gráfica. Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Pensado sobre todo para gráficas AMD Radeon RX 7000 y 9000.", warn: "Sin actualizaciones: GitHub lo retiró por una reclamación legal y su autor no lo ha vuelto a publicar. Ocaso instala su última versión (v0.10.0) desde una copia, comprobada con la huella que publicaba GitHub. En NVIDIA está aún en pruebas. Pide 32 GB de RAM y un archivo de paginación grande. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "victory.exe", managed: false, frozen: true },
+  { kind: "darner", name: "Darner", repo: "git.gtahub.st/TrustNo1/Darner", about: "Un solo programa, muy activo (versiones nuevas casi a diario), con su propio menú dentro del juego (F1). Ocaso lo instala aparte y lo abre con tu juego.", best_for: "Para probar sus mejoras de rendimiento, con NVIDIA o AMD.", warn: "Necesita el Visual C++ 2015-2022 x64 de Microsoft. Desde la v2026.12.17.01 ya no trae DLSS 5 (nvngx_dlssnr.dll). La primera vez te ofrece en su ventana descargar los archivos de DLSS o FSR: contesta Y. Sus partidas van aparte de las de LarpCity.", how: "install", asset: "darner.exe", managed: false, frozen: false },
 ];
 const portsState = {
   ports: [
@@ -89,10 +89,10 @@ const setupState = (id: string, done: boolean) => ({
   ready: done,
 });
 const catalog = [
-  { kind: "vodka", name: "VODKA", repo: "skuza-oss/vodka", about: "Una versión de LarpCity hecha para sacar más fps, con su propio programa para ajustarlo y jugar. Muy activo: a veces varias versiones al día. Ocaso lo instala aparte y lo abre.", best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; en AMD Radeon RX 6000 o más nuevas es experimental, y en Intel está sin probar.", warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Para traer tus partidas de LarpCity, usa su página «PC Setup» (guarda antes las suyas).", how: "install", asset: "vodka-win64.zip", managed: false, latest: "v0.5.5", published: "2026-12-11", size: 17181336, page: "https://github.com/skuza-oss/vodka/releases/tag/v0.5.5", error: "" },
-  { ...KINDS[0], latest: "v1.3.0", published: "2026-12-09", size: 132928911, page: "https://github.com/larpcity/larp/releases/tag/v1.3.0", error: "" },
-  { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://github.com/ReTerryDavis/ReVIctory/releases/tag/v0.10.0", error: "" },
-  { ...KINDS[2], latest: "v2026.12.10.05", published: "2026-12-10", size: 40531968, page: "https://github.com/tyr0nsur/Darner/releases/tag/v2026.12.10.05", error: "" },
+  { kind: "vodka", name: "VODKA", repo: "github.com/skuza-oss/vodka", about: "Una versión de LarpCity hecha para sacar más fps. Ocaso lo instala aparte, le pone lo que necesita y lo juegas desde «jugar», como LarpCity: gráficos, partidas y copias incluidos. Muy activo: a veces varias versiones al día.", best_for: "Recomendado: el que mejor va. Para gráficas NVIDIA GeForce RTX; en AMD Radeon RX 6000 o más nuevas es experimental, y en Intel está sin probar.", warn: "Sus partidas y su caché de shaders van aparte de las de LarpCity: la primera partida tarda de 30 a 60 minutos en prepararla, y tu LarpCity no se toca. Tus partidas de LarpCity se pasan desde «traer partida». Los controles de Ocaso son solo para LarpCity.", how: "install", asset: "vodka-win64.zip", managed: true, frozen: false, latest: "v0.8.1", published: "2026-12-19", size: 24866132, page: "https://github.com/skuza-oss/vodka/releases/tag/v0.8.1", error: "", source: "GitHub", note: "" },
+  { ...KINDS[0], latest: "v1.3.1", published: "2026-12-11", size: 133940605, page: "https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.3.1", error: "", source: "git.larpcity.xyz", note: "" },
+  { ...KINDS[1], latest: "v0.10.0", published: "2026-12-09", size: 117436928, page: "https://git.gtahub.st/github/ReTerryDavis--ReVIctory/releases/tag/v0.10.0", error: "", source: "git.gtahub.st", note: "" },
+  { ...KINDS[2], latest: "v2026.12.18.02", published: "2026-12-19", size: 50323968, page: "https://git.gtahub.st/TrustNo1/Darner/releases/tag/v2026.12.18.02", error: "", source: "git.gtahub.st", note: "" },
 ];
 
 const onlineState = {
@@ -137,7 +137,7 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   ports_update: () => "Darner actualizado a v2026.12.10.05. La versión anterior queda como darner.exe.v2026.12.09.02.bak.",
   ports_open: () => "Darner abierto con series-s.cmd (Xbox Series S).",
   ports_game_dir: () => "Se abre el configurador de Darner: elige ahí la carpeta del juego.",
-  ports_latest: () => ({ current: "", latest: "v1.3.0", newer: true, title: "LarpCity v1.3.0", notes: "", published: "2026-12-01", url: "", asset: { name: "larp-v1.3.0-windows-FULL.zip", browser_download_url: "", size: 1650000000 }, sums: null }),
+  ports_latest: () => ({ current: "", latest: "v1.3.1", newer: true, title: "LarpCity v1.3.1 - NVIDIA, AMD, Intel Arc and Linux", notes: "", published: "2026-12-11", url: "https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.3.1", asset: { name: "larp-v1.3.1-windows-FULL.zip", browser_download_url: "https://git.larpcity.xyz/larpcity/larp/releases/download/v1.3.1/larp-v1.3.1-windows-FULL.zip", size: 133940605 }, sums: { name: "SHA256SUMS.txt" }, forge: "git.larpcity.xyz", note: "" }),
   game_find: () => ["D:\\Juegos\\juego-xbox"],
   game_set_dir: (a) => a.dir,
   larp_setup: (a) => setupState(String(a.id ?? "larpcity-1"), a.id !== "larpcity-2"),
@@ -270,7 +270,7 @@ if (new URLSearchParams(location.search).has("vodka")) {
 }
 const vodkaNote = (tag: string, line: string) => `## ${tag}\n\n${line}\n\n- Fixes and performance work.\n- Keep your existing cache.`;
 const vodkaRel = (tag: string, published: string, size: number, kind: "keeps" | "once" | "unknown", quote: string) => ({
-  tag, title: `VODKA ${tag}`, published, url: `https://github.com/skuza-oss/vodka/releases/tag/${tag}`, size, notes: vodkaNote(tag, quote || "Bug fixes."), cache: { kind, tag, quote },
+  tag, title: `VODKA ${tag}`, published, url: `https://github.com/skuza-oss/vodka/releases/tag/${tag}`, size, notes: vodkaNote(tag, quote || "Bug fixes."), cache: { kind, tag, quote }, from: "GitHub",
 });
 const vodkaVersions = {
   installed: "v0.7.2", from_exe: true, known: "v0.7.5",
@@ -290,6 +290,7 @@ const vodkaVersions = {
   ],
   undo: { from: "v0.7.1", to: "v0.7.2", when: "2026-12-14 16:02:11", folder: "version-anterior-v0.7.1", placed: ["vodka.exe", "vodka-launcher.exe"], had: ["vodka.exe", "vodka-launcher.exe"], retired: [] },
   error: "",
+  note: "",
 };
 const vodkaPreflight = {
   vodka: true, installed: "v0.7.2", known: "v0.7.5", ok: true,
