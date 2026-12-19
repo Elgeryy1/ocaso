@@ -2693,6 +2693,153 @@
           "keep": []
         }
       ]
+    },
+    {
+      "id": "leonida-rebalance",
+      "name": "Leonida Rebalance · Keys",
+      "author": "C1yHAX",
+      "page": "https://github.com/C1yHAX/Leonida-Rebalance",
+      "license": "GPL-3.0",
+      "category": "gameplay",
+      "featured": false,
+      "experimental": true,
+      "about": "Añade al móvil la app Keys: compra coches, motos, barcos y avionetas (78 modelos en 11 concesionarios), casas y garajes, alquila hangares y amarres por semanas y mueve tu dinero con una cuenta propia. Usa las habitaciones del juego: cama, ducha y ropero. La app está en alemán.",
+      "about_en": "Adds the Keys app to the phone: buy cars, bikes, boats and planes (78 models at 11 dealers), homes and garages, rent hangars and marina berths by the week and move your money with an account of its own. It uses the game's own rooms: bed, shower and wardrobe. The app is in German.",
+      "how": "Usa una partida aparte y haz copia antes. En juego libre, toca el icono turquesa de Keys en el móvil o pulsa F3 con el móvil cerrado; Mayús+F3 te sienta al volante de un coche parado cercano. Guarda la partida después de comprar.",
+      "how_en": "Use a separate save and back it up first. In free roam, tap the turquoise Keys icon on the phone or press F3 with the phone closed; Shift+F3 puts you behind the wheel of a nearby parked car. Save the game after buying.",
+      "trainer": false,
+      "loader": "",
+      "requires": [
+        "vise"
+      ],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "vodka"
+          ],
+          "version": "0.3.0",
+          "date": "2026-12-15",
+          "changelog": "First public release: buy vehicles, homes and garages, rent hangars and marina berths, banking on the phone (German interface).",
+          "url": "https://github.com/C1yHAX/Leonida-Rebalance/releases/download/v0.3.0/Leonida-Rebalance-0.3.0-Keys.zip",
+          "sha256": "c4e6f5d906c9f0c3a1e01fbef7a9b67c80e4e6a3d8d5d4159f74297ae65d251f",
+          "size": 127594,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "scripts/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ],
+      "hotkeys": [
+        "F3",
+        "Shift+F3"
+      ]
+    },
+    {
+      "id": "home-sweet-home",
+      "name": "Home Sweet Home",
+      "author": "sjackp",
+      "page": "https://github.com/sjackp/Home-Sweet-Home",
+      "license": "MIT",
+      "category": "gameplay",
+      "featured": false,
+      "experimental": true,
+      "about": "Recupera la casa de Key Lento después del incendio del capítulo 1, con su interior, los muebles, la cama y el alijo compartido. Se restaura sola al cargar la partida. Si quieres, también vuelven las actividades de casa del capítulo 1.",
+      "about_en": "Brings back the Key Lento house after the Chapter 1 fire, with its interior, furniture, bed and shared stash. It restores itself when the save loads. Chapter 1 home activities can come back too, if you want.",
+      "how": "Ve a Key Lento después del incendio. Ctrl+Mayús+F8 la pone o la quita estando cerca y Ctrl+Mayús+F11 la apaga hasta reiniciar el juego. Ajustes en HomeSweetHome.ini (EnableChapter1Activities=1 para las actividades). En VODKA tienen que estar encendidos los mods nativos.",
+      "how_en": "Go to Key Lento after the fire. Ctrl+Shift+F8 toggles it near the house and Ctrl+Shift+F11 turns it off until you restart. Settings in HomeSweetHome.ini (EnableChapter1Activities=1 for the activities). VODKA needs Native mods turned on.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "vodka"
+          ],
+          "version": "0.3.0",
+          "date": "2026-12-19",
+          "changelog": "Loads from VODKA's native mods folder, no ViceHook or VISE needed; the house still restores itself after the fire.",
+          "url": "https://github.com/sjackp/Home-Sweet-Home/releases/download/v0.3.0/HomeSweetHome-v0.3.0.zip",
+          "sha256": "b74a8ff0dc0746e379549aabfd5c63c5e8319de78d655f0664642a5364231112",
+          "size": 222250,
+          "library": ".",
+          "library_only": [
+            "HomeSweetHome.dll",
+            "HomeSweetHome.ini",
+            "HomeSweetHome.early.ini"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ],
+      "hotkeys": [
+        "Ctrl+Shift+F8",
+        "Ctrl+Shift+F11",
+        "Ctrl+Shift+F6"
+      ]
+    },
+    {
+      "id": "companion-pets",
+      "name": "Companion Pets",
+      "author": "kadiratesdev",
+      "page": "https://github.com/kadiratesdev/gta6-companion-pets",
+      "license": "MIT",
+      "category": "gameplay",
+      "featured": false,
+      "experimental": false,
+      "about": "Un perro, un gato o un caimán que te acompaña: te sigue, se sienta, viene, ataca a quien le digas, sube a tu coche, come y se deja acariciar o llevar en brazos. Varias razas. Menú en inglés o turco.",
+      "about_en": "A dog, cat or alligator companion: it follows you, sits, comes, attacks who you tell it to, rides in your car, eats and can be petted or carried. Several breeds. Menu in English or Turkish.",
+      "how": "F6 abre su menú (en LarpCity F6 es también una tecla del port). Teclado numérico: 0 lo llama o lo despide, 1 seguir, 2 sentarse, 3 venir, 4 atacar, 5 parar, 6 comer, 7 acariciar, 8 cogerlo o dejarlo. Ajustes en companion-pets.ini. Solo responde si la ventana del juego se llama «Americas»: por eso no va con Window Title.",
+      "how_en": "F6 opens its menu (on LarpCity F6 is also a port key). Numpad: 0 summons or dismisses, 1 follow, 2 sit, 3 come, 4 attack, 5 stand down, 6 feed, 7 pet, 8 carry or put down. Settings in companion-pets.ini. It only answers while the game window is called \"Americas\", so it does not work with Window Title.",
+      "trainer": false,
+      "loader": "",
+      "requires": [],
+      "conflicts": [
+        "window-title"
+      ],
+      "images": [],
+      "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "1.0.4",
+          "date": "2026-12-14",
+          "changelog": "Summon/dismiss moved to Numpad 0, menu freeze fixed, safer despawn, HUD and hang diagnostics.",
+          "url": "https://github.com/kadiratesdev/gta6-companion-pets/releases/download/v1.0.4/companion-pets-v1.0.4.zip",
+          "sha256": "82e2c8e21c05c5056b540115708141dab1834877672ad0e89280bfa54c4b4c0d",
+          "size": 271024,
+          "library": ".",
+          "library_only": [
+            "companion-pets.dll",
+            "companion-pets.ini"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        }
+      ],
+      "hotkeys": [
+        "F6",
+        "Num0",
+        "Num1",
+        "Num2",
+        "Num3",
+        "Num4",
+        "Num5",
+        "Num6"
+      ]
     }
   ],
   "packs": [
@@ -2787,6 +2934,19 @@
         "larpfpv",
         "x3gps",
         "vicecam"
+      ]
+    },
+    {
+      "id": "life-in-leonida",
+      "name": "Vida en Leonida",
+      "name_en": "Life in Leonida",
+      "about": "Compra coches y casas desde el móvil, recupera la casa de Key Lento y llévate un perro o un gato. Para VODKA; usa una partida aparte.",
+      "about_en": "Buy cars and homes from the phone, get the Key Lento house back and take a dog or cat along. For VODKA; use a separate save.",
+      "mods": [
+        "vise",
+        "leonida-rebalance",
+        "home-sweet-home",
+        "companion-pets"
       ]
     }
   ]
