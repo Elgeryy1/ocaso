@@ -107,7 +107,7 @@ export function Online({ ov, refresh }: { ov: Overview; refresh: () => void }) {
         <h2 id="name-h">{t("tu nombre")}</h2>
         <div className="row">
           <label className="field__label" htmlFor="online-name">{t("Cómo te ven los demás en VI:MP (AmericasM usa tu cuenta de su launcher)")}</label>
-          <input id="online-name" className="input" style={{ maxWidth: "18rem" }} value={name} maxLength={24} placeholder={t("el de Windows")} onChange={(e) => { editing.current = true; setSaved(false); setName(e.target.value); }} onBlur={saveName}
+          <input id="online-name" className="input input--short" value={name} maxLength={24} placeholder={t("el de Windows")} onChange={(e) => { editing.current = true; setSaved(false); setName(e.target.value); }} onBlur={saveName}
             onKeyDown={(e) => { if (e.key === "Enter") saveName(); }} />
           {saved ? <span className="muted" role="status">{t("nombre guardado")}</span> : null}
         </div>

@@ -69,7 +69,7 @@ function Hello({ onNext }: { onNext: () => void }) {
       <h1 id="wiz-title" tabIndex={-1}>{t("Bienvenido a Ocaso")}</h1>
       <p className="lead">{t("En unos minutos te dejo el juego listo: busco LarpCity (o lo descargo), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
       <Foot onNext={onNext} nextLabel={t("empezar")} />
-      <div className="row" style={{ justifyContent: "center" }}>
+      <div className="row row--center">
         <span id="wiz-lang" className="visually-hidden">Idioma / Language</span>
         <Segmented name="wiz-lang" labelledBy="wiz-lang" value={lang} options={LANGS.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => setLang(v as typeof lang)} />
       </div>
@@ -135,7 +135,7 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
     <>
       <h1 id="wiz-title" tabIndex={-1}>LarpCity</h1>
       <p className="lead">{t("LarpCity es el programa que hace funcionar el juego en tu PC. Ocaso lo maneja por ti.")}</p>
-      <fieldset className="options" disabled={busy === "install" || busy === "add"} style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="options" disabled={busy === "install" || busy === "add"}>
         <legend className="visually-hidden">{t("Qué LarpCity usar")}</legend>
         {mine.map((p) => (
           <label key={p.id} className="option">
@@ -252,7 +252,7 @@ function InputStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () 
   return (
     <>
       <h1 id="wiz-title" tabIndex={-1}>{t("¿Con qué juegas?")}</h1>
-      <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="options">
         <legend className="visually-hidden">{t("Cómo juegas")}</legend>
         {opts.map((o) => (
           <label key={o.v} className="option">

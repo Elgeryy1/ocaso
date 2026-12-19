@@ -5,10 +5,13 @@ import { api, PROFILE_LABEL, Backup, errText, fmtMB, Overview, ProfileKey, Slot 
 import { t } from "../i18n";
 import { Button, Field, Notice, PageHead, Segmented, Skeleton, useLoad } from "../ui";
 import { SettingsCarry } from "./SettingsCarry";
+import { TransferBackups } from "./Transfer";
 
 const KIND: Record<string, string> = { partida: t("partida"), perfil: t("perfil del jugador"), ajustes: t("ajustes del juego"), otro: t("otro") };
 
-export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
+// Two tabs of partidas: «mis partidas» (the slots of each profile) and «copias» (Ocaso's backups,
+// the ones from bringing saves, and the F10 settings of another port).
+export function Saves({ ov, refresh, part = "mis" }: { ov: Overview; refresh: () => void; part?: "mis" | "copias" }) {
   const [profile, setProfile] = useState<ProfileKey>("main");
   const running = !!ov.running_pid;
   const slots = useLoad<Slot[]>(() => api.listSlots(profile), [profile]);
@@ -93,7 +96,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   return (
     <div className="page">
       <PageHead
-        title={t("partidas")}
+        title={part === "copias" ? t("copias") : t("mis partidas")}
         line={t("Las ranuras se leen de la cabecera de cada guardado. Las copias van a Larp\\enhanced\\backups y nunca tocan la caché.")}
         actions={
           <Segmented name="perfil" value={profile} onChange={(v) => setProfile(v as ProfileKey)}
@@ -103,14 +106,14 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
       {running ? <Notice tone="warn">{t("El juego está abierto: puedes hacer copias, pero restaurar espera a que lo cierres.")}</Notice> : null}
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
 
-      <section className="group" aria-labelledby="sv-slots">
+      {part === "mis" ? <section className="group" aria-labelledby="sv-slots">
         <h2 id="sv-slots">{t("ranuras")}</h2>
         {slots.error ? <Notice tone="error">{t(slots.error)}</Notice> : null}
         {slots.loading && !slots.data ? <Skeleton rows={5} /> : null}
         {slots.data && slots.data.length === 0 ? (
           <div className="empty empty--inline">
             <h3>{t("sin partidas en este perfil")}</h3>
-            <p>{profile === "sandbox" ? (ov.sandbox_ready ? t("Juega en sandbox para crear una, o copia aquí las de historia.") : t("Prepara el sandbox desde jugar.")) : t("Guarda una partida en el juego y aparecerá aquí.")}</p>
+            <p>{profile === "sandbox" ? (ov.sandbox_ready ? t("Juega en sandbox para crear una, o copia aquí las de historia.") : t("Prepara el sandbox desde inicio.")) : t("Guarda una partida en el juego y aparecerá aquí.")}</p>
             {profile === "sandbox" && ov.sandbox_ready ? <Button onClick={copyToSandbox} busy={busy === "copy"} disabled={running || busy !== null}>{t("copiar partidas de historia")}</Button> : null}
           </div>
         ) : null}
@@ -136,9 +139,9 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             <Button kind="quiet" onClick={copyToSandbox} busy={busy === "copy"} disabled={running || busy !== null}>{t("volver a copiar las de historia")}</Button>
           ) : null}
         </div>
-      </section>
+      </section> : null}
 
-      <section className="group" aria-labelledby="sv-backups">
+      {part === "copias" ? <section className="group" aria-labelledby="sv-backups">
         <div className="group__head">
           <h2 id="sv-backups">{t("copias de seguridad")}</h2>
         </div>
@@ -150,7 +153,7 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
         </form>
         {backups.loading && !backups.data ? <Skeleton rows={3} /> : null}
         {backups.data && backups.data.length === 0 ? (
-          <p className="muted">{t("Aún no hay copias. Ocaso hace una antes de cada partida si lo tienes activado en jugar.")}</p>
+          <p className="muted">{t("Aún no hay copias. Ocaso hace una antes de cada partida si lo tienes activado en ajustes.")}</p>
         ) : null}
         {backups.data && backups.data.length > 0 ? (
           <table className="table">
@@ -170,9 +173,13 @@ export function Saves({ ov, refresh }: { ov: Overview; refresh: () => void }) {
             </tbody>
           </table>
         ) : null}
-      </section>
+      </section> : null}
 
-      <SettingsCarry running={running} />
+      {part === "copias" ? <>
+        {/* SLOT: SavesCloud */}
+        <TransferBackups running={running} />
+        <SettingsCarry running={running} />
+      </> : null}
     </div>
   );
 }

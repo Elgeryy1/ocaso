@@ -1,7 +1,7 @@
 // Controller navigation for the whole launcher (standard mapping, Xbox layout):
 // D-pad or left stick move focus to the nearest control in that direction, A activates,
-// B goes back (closes a dialog, else returns to the console home), LB / RB step through the
-// sections, Start opens the power menu, the right stick scrolls. Inside a select, left and right
+// B goes back (closes a dialog, else returns to inicio), LB / RB step through the sections,
+// LT / RT through the tabs of a section, Start opens the power menu, the right stick scrolls. Inside a select, left and right
 // change its value. Polling stops while the window is not focused, so the game gets the pad.
 
 type Dir = "up" | "down" | "left" | "right";
@@ -13,6 +13,7 @@ export interface PadHandlers {
   back: () => void;
   start: () => void;
   section: (step: -1 | 1) => void;
+  tab: (step: -1 | 1) => void;
 }
 
 function visible(el: HTMLElement): boolean {
@@ -109,7 +110,7 @@ function activate() {
 }
 
 // Buttons of the standard mapping.
-const A = 0, B = 1, LB = 4, RB = 5, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
 export function startGamepad(h: PadHandlers): () => void {
   let raf = 0;
@@ -148,6 +149,9 @@ export function startGamepad(h: PadHandlers): () => void {
       if (b(B)) down.add("b");
       if (b(LB)) down.add("lb");
       if (b(RB)) down.add("rb");
+      // The triggers are analog: half way down counts as a press.
+      if ((p.buttons[LT]?.value ?? 0) > 0.5) down.add("lt");
+      if ((p.buttons[RT]?.value ?? 0) > 0.5) down.add("rt");
       if (b(START)) down.add("start");
       if (Math.abs(ry) > 0.3) window.scrollBy({ top: ry * 22 });
     }
@@ -178,9 +182,11 @@ export function startGamepad(h: PadHandlers): () => void {
           if (dlg) { if (dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close(); }
           else h.back();
         } else if (document.querySelector("dialog[open]")) {
-          // LB, RB and Start do nothing while a dialog is open.
+          // LB, RB, LT, RT and Start do nothing while a dialog is open.
         } else if (key === "lb") h.section(-1);
         else if (key === "rb") h.section(1);
+        else if (key === "lt") h.tab(-1);
+        else if (key === "rt") h.tab(1);
         else if (key === "start") h.start();
       }
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ask } from "../confirm";
@@ -7,11 +7,15 @@ import { Button, Field, Notice, PageHead, Readout, Segmented, Select, Toggle } f
 import { ConsoleSetupSection } from "./ConsoleSetup";
 import { SelfUpdate } from "../selfupdate";
 import { Lang, LANGS, lang, setLang, t } from "../i18n";
+import { getSky, setSkyAnimated, setThemePref, subscribeSky, THEME_PREFS, ThemePref } from "../sky";
+
+export const THEME_LABEL: Record<ThemePref, string> = { auto: t("según la hora"), claro: t("claro"), oscuro: t("oscuro"), sistema: t("según Windows") };
 
 export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; refresh: () => void; su: SelfUpdate; onWizard: () => void }) {
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const cfg = ov.config;
+  const sky = useSyncExternalStore(subscribeSky, getSky);
 
   async function pickRoot() {
     const dir = await open({ directory: true, title: t("Carpeta Larp (la que tiene bin\\larp.exe)") });
@@ -65,22 +69,36 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
 
   return (
     <div className="page">
-      <PageHead title={t("ajustes")} line={t("Cómo se ve Ocaso, sus actualizaciones y cómo se protegen tus partidas.")} />
+      <PageHead title="Ocaso" />
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       {!ov.root_ok && ov.root_error ? <Notice tone="error">{t(ov.root_error)}</Notice> : null}
 
-      <section className="group" aria-labelledby="ls-lang">
-        <h2 id="ls-lang">{t("idioma")}</h2>
-        <Segmented name="idioma" labelledBy="ls-lang" value={lang} onChange={(v) => setLang(v as Lang)}
-          options={LANGS.map((l) => ({ value: l.id, label: l.name }))} />
-        <p className="group__line">{t("Cambia el idioma de Ocaso. Los mods de la tienda se describen en español o en inglés.")}</p>
-      </section>
-
-      <section className="group" aria-labelledby="ls-mode">
-        <h2 id="ls-mode">{t("modo")}</h2>
-        <Segmented name="modo" labelledBy="ls-mode" value={cfg.mode} onChange={(v) => set({ mode: v as "facil" | "experto" })}
-          options={[{ value: "facil", label: t("fácil") }, { value: "experto", label: t("experto") }]} />
-        <p className="group__line">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto enseña todas las opciones: gráficos una a una, controles, mods, partidas, rendimiento y diagnóstico.") : t("Todas las opciones a la vista. El modo fácil deja solo jugar, online, ports, ayuda y ajustes.")}</p>
+      <section className="group" aria-labelledby="ls-you">
+        <h2 id="ls-you">{t("Ocaso a tu gusto")}</h2>
+        <div className="prefs">
+          <div className="prefs__row">
+            <span id="ls-lang">{t("idioma")}</span>
+            <Segmented name="idioma" labelledBy="ls-lang" value={lang} onChange={(v) => setLang(v as Lang)}
+              options={LANGS.map((l) => ({ value: l.id, label: l.name }))} />
+            <p className="field__hint">{t("Cambia el idioma de Ocaso. Los mods de la tienda se describen en español o en inglés.")}</p>
+          </div>
+          <div className="prefs__row">
+            <span id="ls-mode">{t("modo")}</span>
+            <Segmented name="modo" labelledBy="ls-mode" value={cfg.mode} onChange={(v) => set({ mode: v as "facil" | "experto" })}
+              options={[{ value: "facil", label: t("fácil") }, { value: "experto", label: t("experto") }]} />
+            <p className="field__hint">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto añade pestañas en cada sección: gráficos uno a uno, controles, rendimiento, diagnóstico, copias y componentes.") : t("Todas las pestañas a la vista. El modo fácil deja en cada sección solo lo necesario.")}</p>
+          </div>
+          <div className="prefs__row">
+            <span id="ls-theme">{t("tema")}</span>
+            <Segmented name="tema" labelledBy="ls-theme" value={sky.pref} onChange={(v) => setThemePref(v as ThemePref)}
+              options={THEME_PREFS.map((p) => ({ value: p, label: THEME_LABEL[p] }))} />
+            <p className="field__hint">{t("Según la hora: claro por la mañana y por la tarde, oscuro al caer el sol y de noche. El cielo de fondo sigue siempre la hora.")}</p>
+          </div>
+          <div className="prefs__row">
+            <span>{t("fondo")}</span>
+            <Toggle id="ls-motion" label={t("cielo animado (sol, estrellas y mar)")} checked={sky.animated} onChange={setSkyAnimated} />
+          </div>
+        </div>
         <div className="row"><Button kind="quiet" onClick={onWizard}>{t("volver a hacer el asistente")}</Button></div>
       </section>
 

@@ -4,7 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errText, FoundSave, Overview, SaveScan, TransferState, XboxCode, XboxStatus } from "../api";
 import { LOCALE, t } from "../i18n";
 import { Button, Notice, PageHead, Skeleton } from "../ui";
-import { XboxUpload } from "./XboxUpload";
 import { ask } from "../confirm";
 
 // "Traer mi partida": from an Xbox (xbox.rs downloads the cloud save), a PS5 (ps5.rs converts a
@@ -155,7 +154,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
 
   return (
     <div className="page">
-      <PageHead title={t("traer partida")} line={t("Sigue en el PC por donde ibas en la consola o en otro port. Ocaso no cambia nada de la partida: la copia tal cual y guarda antes lo que tengas.")} />
+      <PageHead title={t("traer")} line={t("Sigue en el PC por donde ibas en la consola o en otro port. Ocaso no cambia nada de la partida: la copia tal cual y guarda antes lo que tengas.")} />
       {running ? <Notice tone="warn">{t("Cierra el juego para traer partidas.")}</Notice> : null}
       <div ref={msgRef}>{msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}</div>
 
@@ -187,12 +186,12 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
                 </>
               ) : (
                 <>{t("Inicia sesión con tu cuenta de Xbox. Se abre la página de Microsoft dentro de Ocaso y solo te pide un código.")}
-                  <span className="row" style={{ marginTop: 8 }}><Button kind="primary" onClick={xboxLogin} busy={busy === "xlogin"}>{t("iniciar sesión")}</Button></span>
+                  <span className="row"><Button kind="primary" onClick={xboxLogin} busy={busy === "xlogin"}>{t("iniciar sesión")}</Button></span>
                 </>
               )}
             </span></li>
             <li><span>{t("Baja tu partida de la nube. Solo se lee: en tu Xbox no cambia nada.")}
-              <span className="row" style={{ marginTop: 8 }}>
+              <span className="row">
                 <Button kind={xb?.signed_in ? "primary" : "secondary"} onClick={xboxDownload} busy={busy === "xdown"} disabled={!xb?.signed_in || (busy !== null && busy !== "xdown")}>{t("bajar mi partida")}</Button>
               </span>
               {busy === "xdown" && stage ? <span className="muted">{t(stage)}…</span> : null}
@@ -201,8 +200,8 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
         </section>
       ) : null}
 
-      {from === "xbox" && xb?.signed_in && ov.config.channel === "beta" ? (
-        <XboxUpload places={places} gamertag={xb.gamertag} startPlace={`larp:${ov.config.active_port}:main`} running={running} stage={stage} />
+      {from === "xbox" && xb?.signed_in ? (
+        <p className="muted">{t("¿Quieres llevar una partida del PC a la Xbox?")} <a href="#partidas/subir">{t("subir a Xbox")}</a></p>
       ) : null}
 
       {from === "ps5" ? (
@@ -211,15 +210,15 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
           <Notice tone="info">{t("En pruebas. Ocaso convierte la partida él mismo, sin otros programas: comprueba que la convertida sea idéntica a la de tu PS5 antes de traerla, y tu archivo de PS5 no se toca.")}</Notice>
           <ol className="steps">
             <li><span>{t("Consigue tu partida")} <strong>{t("descifrada")}</strong>, {t("el archivo")} <code>PPSA38500_saves_dec.zip</code>:
-              <ul className="plain" style={{ marginTop: 6 }}>
+              <ul className="plain plain--spaced">
                 <li><strong>{t("PS5 sin jailbreak:")}</strong> {t("pasa tu partida cifrada al PC, abre garlicsaves.com aquí, súbela y pulsa Decrypt. Al descargarla, Ocaso la convierte sola.")}
-                  <span className="row" style={{ marginTop: 8 }}><Button onClick={() => run("garlic", () => api.inappSite("garlicsaves"))} busy={busy === "garlic"}>{t("abrir garlicsaves.com")}</Button></span>
+                  <span className="row"><Button onClick={() => run("garlic", () => api.inappSite("garlicsaves"))} busy={busy === "garlic"}>{t("abrir garlicsaves.com")}</Button></span>
                 </li>
                 <li><strong>{t("PS5 con jailbreak:")}</strong> {t("Garlic Save Manager, pestaña BROWSE, Grand Theft Auto VI, ⋮,")} <strong>Export All Decrypted</strong>.</li>
               </ul>
             </span></li>
             <li><span>{t("Si ya la tienes, elígela. «Export All Saves» no vale: sale cifrada y no se puede leer.")}
-              <span className="row" style={{ marginTop: 8 }}><Button kind="primary" onClick={ps5} busy={busy === "ps5"} disabled={busy !== null}>{t("elegir mi partida de PS5")}</Button></span>
+              <span className="row"><Button kind="primary" onClick={ps5} busy={busy === "ps5"} disabled={busy !== null}>{t("elegir mi partida de PS5")}</Button></span>
               {busy === "ps5" && stage ? <span className="muted">{t(stage)}…</span> : null}
             </span></li>
           </ol>
@@ -278,7 +277,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
               const to = picks[c.id] ?? "";
               const there = current.find((x) => x.name === to);
               return (
-                <li key={c.id} className="check" style={{ gridTemplateColumns: "auto 1fr auto" }}>
+                <li key={c.id} className="check check--pick">
                   <input type="checkbox" aria-label={t("Traer {name}", { name: c.title || t(c.label) })} checked={!!to} disabled={!c.ok} onChange={(e) => setPicks((p) => ({ ...p, [c.id]: e.target.checked ? (c.story ? c.name : "SARC0000") : "" }))} />
                   <div className="check__body">
                     <h3 className="check__title">{c.title || t(c.label)}</h3>
@@ -304,20 +303,40 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
         </section>
       ) : null}
 
-      {st && st.backups.length ? (
-        <section className="group" aria-labelledby="bk-h">
-          <h2 id="bk-h">{t("si algo no va bien")}</h2>
-          <p className="group__line">{t("Antes de cada cambio Ocaso guarda lo que había. Volver a una copia también guarda antes lo de ahora.")}</p>
-          <ul className="plain">
-            {st.backups.slice(0, 8).map((b) => (
-              <li key={b.place + b.file} className="row">
-                <span><strong>{labelOf(b.place)}</strong>: {b.file.replace(/\.zip$/, "")}</span>
-                <Button kind="quiet" onClick={async () => { if (await ask(t("¿Dejar {place} como estaba en esa copia?", { place: labelOf(b.place) }), { kind: "warning", okLabel: t("volver a esta"), cancelLabel: t("cancelar") })) run("restore", async () => { setMsg({ tone: "ok", text: t(await api.transferRestore(b.place, b.file)) }); load(); }); }} disabled={running || busy !== null}>{t("volver a esta")}</Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
+  );
+}
+
+/** Partidas, «copias»: what was there before each save was brought, to go back to it. */
+export function TransferBackups({ running }: { running: boolean }) {
+  const [st, setSt] = useState<TransferState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const load = () => api.transferState().then(setSt).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
+  useEffect(() => { load(); }, []);
+  const labelOf = (id: string) => st?.places.find((p) => p.id === id || p.id.replace(/:/g, "-") === id)?.label ?? id;
+  const restore = async (place: string, file: string) => {
+    if (!(await ask(t("¿Dejar {place} como estaba en esa copia?", { place: labelOf(place) }), { kind: "warning", okLabel: t("volver a esta"), cancelLabel: t("cancelar") }))) return;
+    setBusy(true);
+    setMsg(null);
+    try { setMsg({ tone: "ok", text: t(await api.transferRestore(place, file)) }); load(); }
+    catch (e) { setMsg({ tone: "error", text: t(errText(e)) }); }
+    finally { setBusy(false); }
+  };
+  if (!st?.backups.length && !msg) return null;
+  return (
+    <section className="group" aria-labelledby="bk-h">
+      <h2 id="bk-h">{t("antes de traer partidas")}</h2>
+      <p className="group__line">{t("Antes de cada cambio Ocaso guarda lo que había. Volver a una copia también guarda antes lo de ahora.")}</p>
+      {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+      <ul className="plain">
+        {(st?.backups ?? []).slice(0, 8).map((b) => (
+          <li key={b.place + b.file} className="row">
+            <span><strong>{labelOf(b.place)}</strong>: {b.file.replace(/\.zip$/, "")}</span>
+            <Button kind="quiet" onClick={() => restore(b.place, b.file)} disabled={running || busy}>{t("volver a esta")}</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
