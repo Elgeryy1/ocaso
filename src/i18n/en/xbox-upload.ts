@@ -63,8 +63,6 @@ export default {
   "leer la ranura": "reading the slot",
   "leer una parte": "reading a part",
   "preparar la subida": "preparing the upload",
-  "cerrar la subida": "finishing the upload",
-  "cambiar la ranura": "switching the slot",
   // xbox.rs: errors
   "Xbox no dio la versión de la ranura (ETag): sin ella no se puede subir con seguridad": "Xbox didn't give the slot's version (ETag): without it there's no safe way to upload",
   "la partida cambió en la nube mientras se subía (¿está el juego abierto en la Xbox?)": "the save changed in the cloud while uploading (is the game open on the Xbox?)",
