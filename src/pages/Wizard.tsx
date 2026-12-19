@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmt1, Hardware, Overview, PortsState, UpdateInfo } from "../api";
 import { recommend } from "../recommend";
-import { Button, Notice, Segmented } from "../ui";
+import { Button, Notice, Segmented, Sky } from "../ui";
 import { lang, LANGS, setLang, t } from "../i18n";
 import { LarpSetup } from "./LarpSetup";
 
@@ -35,6 +35,7 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
 
   return (
     <div className="wizard">
+      <div className="sky"><Sky /></div>
       <section className="wizard__panel" aria-labelledby="wiz-title">
         <div className="wizard__top">
           <div className="wizard__dots" aria-label={t("Paso {n} de {total}", { n: i + 1, total: STEPS.length })} role="img">
