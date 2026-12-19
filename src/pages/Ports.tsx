@@ -10,8 +10,9 @@ import { ask } from "../confirm";
 
 // Every program that can run the game, side by side. LarpCity is the one Ocaso drives fully and
 // "jugar" uses the active one; ReVIctory, Darner and VODKA open with their own menus. The catalogue below
-// reads each project's latest official release live from GitHub. Removing a port only takes it off
-// the list: its folder, saves and shader cache stay where they are.
+// reads each project's latest official release live from where it publishes now (GitHub, or the forge
+// it moved to after GitHub's legal takedown). Removing a port only takes it off the list: its folder,
+// saves and shader cache stay where they are.
 
 const KIND_NAME: Record<string, string> = { larpcity: "LarpCity", revictory: "ReVIctory", darner: "Darner", vodka: "VODKA" };
 const mb = (b: number) => (b >= 1073741824 ? `${fmt1(b / 1073741824)} GB` : `${Math.round(b / 1048576)} MB`);
@@ -137,6 +138,8 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
               const o = offerOf(p.kind);
               const own = !p.managed || p.kind === "vodka";
               const behind = own && o?.latest && p.installed !== o.latest;
+              // A port that will get no new versions (ReVIctory): no update to look for once it has the last one.
+              const frozen = !!st.kinds.find((k) => k.kind === p.kind)?.frozen;
               return (
                 <article key={p.id} className={"card" + (p.active ? " card--active" : "")} aria-label={p.name}>
                   <div className="row">
@@ -145,6 +148,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     {p.missing_drive ? <span className="pill pill--bad">{t("disco {drive} desconectado", { drive: p.missing_drive })}</span> : p.needs_setup ? <span className="pill pill--bad">{t("falta configurar")}</span> : !p.ok ? <span className="pill pill--bad">{t("no se encuentra")}</span> : p.game_ok ? <span className="pill pill--ok">{t("juego encontrado")}</span> : <span className="pill pill--bad">{t("falta el juego")}</span>}
                     {p.managed && p.ok && !p.missing_drive ? (p.has_cache ? <span className="pill pill--ok">{t("caché hecha")}</span> : <span className="pill pill--bad">{t("sin caché todavía")}</span>) : null}
                     {behind ? <span className="pill pill--sun">{t("hay versión nueva")}</span> : null}
+                    {frozen ? <span className="pill">{t("sin actualizaciones")}</span> : null}
                   </div>
                   {editing === p.id ? (
                     <div className="row">
@@ -166,7 +170,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     {p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>{t("usar este")}</Button> : null}
                     {p.managed && (p.ok || p.needs_setup) ? <Button kind={p.needs_setup ? "primary" : "quiet"} onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>{t("configurar")}</Button> : null}
                     {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>{t("abrir")}</Button> : null}
-                    {own && p.ok ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? t("actualizar a {v}", { v: o!.latest }) : t("buscar actualización")}</Button> : null}
+                    {own && p.ok && !(frozen && !behind) ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? t("actualizar a {v}", { v: o!.latest }) : t("buscar actualización")}</Button> : null}
                     {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.scripted ? t("elegir el juego") : t("carpeta del juego")}</Button> : null}
                     {editing !== p.id ? <Button kind="quiet" onClick={() => { setEditing(p.id); setName(p.name); }}>{t("cambiar nombre")}</Button> : null}
                     <Button kind="quiet" onClick={() => remove(p)} busy={busy === `rm-${p.id}`} disabled={running}>{t("quitar de la lista")}</Button>
@@ -181,7 +185,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
 
       <section className="stack" aria-labelledby="cat-h">
         <h2 id="cat-h">{t("ports que puedes tener")}</h2>
-        <p className="muted">{t("Los mejores que hay ahora: los originales, con más gente usándolos, que se actualizan a menudo y publican descargas que Ocaso puede comprobar. Las versiones se leen ahora mismo de su GitHub.")}</p>
+        <p className="muted">{t("Los mejores que hay ahora: los originales, con más gente usándolos, que se actualizan a menudo y publican descargas que Ocaso puede comprobar. Las versiones se leen ahora mismo de donde publica cada uno: GitHub o, si GitHub lo ha retirado, su página nueva.")}</p>
         {offers === null ? <Skeleton rows={3} /> : (
           <div className="cards">
             {offers.map((o) => {
@@ -191,14 +195,16 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   <div className="row">
                     {o.kind === "vodka" ? <span className="pill pill--sun">{t("recomendado")}</span> : null}
                     {have ? <span className="pill pill--ok">{t("ya lo tienes")}</span> : null}
+                    {o.frozen ? <span className="pill">{t("sin actualizaciones")}</span> : null}
                   </div>
                   <span className="card__title">{o.name}</span>
                   <span className="card__line">{t(o.about)}</span>
                   <span className="card__line"><strong>{t(o.best_for)}</strong></span>
                   {o.warn ? <span className="card__meta">{t(o.warn)}</span> : null}
                   <span className="card__meta">
-                    {o.error ? t("No se pudo leer su última versión: {error}", { error: t(o.error) }) : t("Última versión: {latest}, del {published}{size}.", { latest: o.latest, published: o.published, size: o.size ? `, ${mb(o.size)}` : "" })}
+                    {o.error ? t("No se pudo leer su última versión: {error}", { error: t(o.error) }) : o.source ? t("Última versión: {latest}, del {published}{size}, en {source}.", { latest: o.latest, published: o.published, size: o.size ? `, ${mb(o.size)}` : "", source: o.source }) : t("Última versión: {latest}, del {published}{size}.", { latest: o.latest, published: o.published, size: o.size ? `, ${mb(o.size)}` : "" })}
                   </span>
+                  {o.note ? <span className="card__meta">{t(o.note)}</span> : null}
                   {busy === `install-${o.kind}` ? bar(t("Instalando {name}", { name: o.name })) : null}
                   <div className="card__actions">
                     {o.how === "install" ? (
@@ -208,7 +214,7 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                     ) : (
                       <Button onClick={addFolder} disabled={running || busy !== null}>{t("ya lo tengo: elegir carpeta")}</Button>
                     )}
-                    <Button kind="quiet" onClick={() => openUrl(o.how === "update" ? `https://github.com/${o.repo}` : o.page).catch((e) => setErr(errText(e)))}>{t("ver en GitHub")}</Button>
+                    <Button kind="quiet" onClick={() => openUrl(o.page).catch((e) => setErr(errText(e)))}>{t("ver su página")}</Button>
                   </div>
                 </article>
               );

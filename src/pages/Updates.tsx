@@ -57,7 +57,7 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
     const steps = kind === "install" ? info!.between : [];
     const cache = cacheNotice(kind === "install" ? info!.cache : { kind: "unknown", tag: "", quote: "" }, tag);
     const ok = await ask(
-      t("Se descarga vodka-win64.zip de {v} ({size}) de las releases oficiales de VODKA en GitHub y se comprueba con su SHA256SUMS.txt antes de tocar nada. Solo se cambian vodka.exe, su launcher y shader-replace; tus partidas, settings.ini, controles, mods y la caché no se tocan. Lo que se sustituye queda en una carpeta «version-anterior» para poder deshacerlo.", { v: tag, size: fmtMB(rel.size) })
+      t("Se descarga vodka-win64.zip de {v} ({size}) de las releases oficiales de VODKA ({from}) y se comprueba con su SHA256SUMS.txt antes de tocar nada. Solo se cambian vodka.exe, su launcher y shader-replace; tus partidas, settings.ini, controles, mods y la caché no se tocan. Lo que se sustituye queda en una carpeta «version-anterior» para poder deshacerlo.", { v: tag, size: fmtMB(rel.size), from: rel.from || "GitHub" })
         + (steps.length > 1 ? "\n\n" + t("Incluye los cambios de {n} versiones.", { n: steps.length }) : "")
         + "\n\n" + cache.text,
       { title: kind === "install" ? t("Actualizar VODKA a {v}", { v: tag }) : t("Volver a VODKA {v}", { v: tag }), okLabel: kind === "install" ? t("actualizar") : t("volver"), cancelLabel: t("cancelar") },
@@ -108,7 +108,7 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
     <div className="page">
       <PageHead
         title={t("actualizar VODKA")}
-        line={t("Solo versiones estables de github.com/skuza-oss/vodka, comprobadas con su SHA256SUMS.txt. Tus partidas, ajustes, controles, mods y caché no se tocan.")}
+        line={t("Solo versiones estables de github.com/skuza-oss/vodka (o de su espejo oficial, git.gtahub.st/skuza/vodka, si GitHub falla), comprobadas con su SHA256SUMS.txt. Tus partidas, ajustes, controles, mods y caché no se tocan.")}
         actions={<Button kind="primary" onClick={load} busy={loading}>{t("buscar actualización")}</Button>}
       />
       <dl className="readouts">
@@ -119,7 +119,8 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
       </dl>
 
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      {info?.error ? <Notice tone="error">{t("No se pudo leer GitHub: {e}", { e: t(info.error) })}</Notice> : null}
+      {info?.error ? <Notice tone="error">{t("No se pudieron leer las versiones de VODKA: {e}", { e: t(info.error) })}</Notice> : null}
+      {info?.note ? <Notice tone="info">{t(info.note)}</Notice> : null}
       {info && !info.from_exe && info.installed ? <Notice tone="info">{t("No he podido leer la versión en vodka-launcher.exe: uso la que Ocaso apuntó al instalarlo.")}</Notice> : null}
       {loading && !info ? <Skeleton rows={4} /> : null}
 
@@ -152,7 +153,7 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
           ))}
           <div className="row">
             <Button kind="primary" onClick={() => move(latest.tag, "install")} busy={busy === "install"} disabled={running || !!busy}>{t("actualizar a {v}", { v: latest.tag })}</Button>
-            <Button kind="quiet" onClick={() => openUrl(latest.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver en GitHub")}</Button>
+            <Button kind="quiet" onClick={() => openUrl(latest.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver su página")}</Button>
           </div>
           {info.installed && info.installed !== info.known && latest.tag !== info.known ? (
             <p className="muted">{t("Ocaso está preparado para VODKA {v}: las opciones nuevas de otras versiones no salen aquí.", { v: info.known })}</p>
@@ -173,7 +174,7 @@ function VodkaUpdates({ port, ov, refresh }: { port: Port; ov: Overview; refresh
           ) : null}
           {info.older.length > 0 ? (
             <>
-              <Field label={t("otra versión anterior")} htmlFor="vodka-older" hint={t("Se descarga de GitHub y se comprueba igual que una actualización. VODKA solo deja volver hasta la v0.4.15. Si la versión es vieja, algunos ajustes de Ocaso no harán nada.")}>
+              <Field label={t("otra versión anterior")} htmlFor="vodka-older" hint={t("Se descarga de su página oficial y se comprueba igual que una actualización. VODKA solo deja volver hasta la v0.4.15. Si la versión es vieja, algunos ajustes de Ocaso no harán nada.")}>
                 <Select id="vodka-older" value={back} options={info.older.map((r) => r.tag)} onChange={setBack} disabled={!!busy}
                   labels={(v) => { const r = info.older.find((o) => o.tag === v); return r ? `${r.tag}${r.published ? ` · ${r.published}` : ""} · ${fmtMB(r.size)}` : v; }} />
               </Field>
@@ -215,7 +216,7 @@ function LarpUpdates({ ov, refresh }: { ov: Overview; refresh: () => void }) {
   async function install() {
     if (!info?.asset) return;
     const ok = await ask(
-      t("Se descarga {name} ({size}) de las releases oficiales de LarpCity en GitHub, en una carpeta nueva junto a la actual. Después, el propio script de LarpCity copia tus partidas, ajustes, controles y la caché de shaders (copiada, no movida: tu carpeta actual queda intacta como vuelta atrás). Necesitas espacio libre para otra copia de la caché.", { name: info.asset.name, size: fmtMB(info.asset.size) }),
+      t("Se descarga {name} ({size}) de las releases oficiales de LarpCity ({forge}), en una carpeta nueva junto a la actual. Después, el propio script de LarpCity copia tus partidas, ajustes, controles y la caché de shaders (copiada, no movida: tu carpeta actual queda intacta como vuelta atrás). Necesitas espacio libre para otra copia de la caché.", { name: info.asset.name, size: fmtMB(info.asset.size), forge: info.forge || "git.larpcity.xyz" }),
       { title: t("Actualizar a {v}", { v: info.latest }), okLabel: t("actualizar"), cancelLabel: t("cancelar") },
     );
     if (!ok) return;
@@ -239,7 +240,7 @@ function LarpUpdates({ ov, refresh }: { ov: Overview; refresh: () => void }) {
     <div className="page">
       <PageHead
         title={t("actualizar LarpCity")}
-        line={t("Solo versiones estables publicadas en github.com/larpcity/larp. Nunca se instala encima de tu carpeta actual.")}
+        line={t("Solo versiones estables publicadas en git.larpcity.xyz/larpcity/larp (o en su copia de git.gtahub.st, si no responde). Nunca se instala encima de tu carpeta actual.")}
         actions={<Button kind="primary" onClick={check} busy={checking}>{t("buscar actualización")}</Button>}
       />
       <dl className="readouts">
@@ -250,18 +251,19 @@ function LarpUpdates({ ov, refresh }: { ov: Overview; refresh: () => void }) {
 
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
 
+      {info?.note ? <Notice tone="info">{t(info.note)}</Notice> : null}
       {info && !info.newer ? <Notice tone="ok">{t("Tienes la última versión estable ({v}).", { v: info.latest })}</Notice> : null}
 
       {info?.newer ? (
         <section className="group" aria-labelledby="up-new">
           <h2 id="up-new">{t(info.title)}</h2>
           <p className="group__line">
-            {info.asset ? t("Paquete: {name}, {size}. {check}", { name: info.asset.name, size: fmtMB(info.asset.size), check: info.sums ? t("Se comprueba con su SHA256SUMS.txt.") : t("Esta versión no publica SHA-256.") }) : t("Esta versión no trae el zip FULL de Windows para NVIDIA: actualiza a mano desde GitHub.")}
+            {info.asset ? t("Paquete: {name}, {size}. {check}", { name: info.asset.name, size: fmtMB(info.asset.size), check: info.sums ? t("Se comprueba con su SHA256SUMS.txt.") : t("Esta versión no publica SHA-256.") }) : t("Esta versión no trae el zip FULL de Windows para tu gráfica: actualiza a mano desde su página.")}
           </p>
           <pre className="logbox notes" tabIndex={0} aria-label={t("Notas de la versión")}>{info.notes || t("Sin notas.")}</pre>
           <div className="row">
             <Button kind="primary" onClick={install} busy={installing} disabled={running || !info.asset}>{t("actualizar a {v}", { v: info.latest })}</Button>
-            <Button kind="quiet" onClick={() => openUrl(info.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver en GitHub")}</Button>
+            <Button kind="quiet" onClick={() => openUrl(info.url).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("ver su página")}</Button>
           </div>
           {running ? <p className="muted">{t("Cierra el juego para actualizar.")}</p> : null}
           {installing && progress ? (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, errText, fmt1, Hardware, Overview, PortsState, UpdateInfo } from "../api";
+import { api, errText, fmt1, Hardware, Overview, PortOffer, PortsState } from "../api";
 import { recommend } from "../recommend";
 import { Button, Notice, Segmented } from "../ui";
 import { lang, LANGS, setLang, t } from "../i18n";
@@ -67,7 +67,7 @@ function Hello({ onNext }: { onNext: () => void }) {
     <>
       <div className="wizard__sun" aria-hidden="true" />
       <h1 id="wiz-title" tabIndex={-1}>{t("Bienvenido a Ocaso")}</h1>
-      <p className="lead">{t("En unos minutos te dejo el juego listo: busco LarpCity (o lo descargo), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
+      <p className="lead">{t("En unos minutos te dejo el juego listo: busco tu port (o descargo el que mejor va con tu gráfica), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
       <Foot onNext={onNext} nextLabel={t("empezar")} />
       <div className="row" style={{ justifyContent: "center" }}>
         <span id="wiz-lang" className="visually-hidden">Idioma / Language</span>
@@ -77,6 +77,11 @@ function Hello({ onNext }: { onNext: () => void }) {
   );
 }
 
+// The two ports Ocaso can download here, the recommended one first: VODKA with an NVIDIA card
+// (the one that gets the most fps), LarpCity with any other (Ocaso picks its build for the card).
+const DOWNLOADS = ["vodka", "larpcity"] as const;
+const mb = (b: number) => (b >= 1073741824 ? `${fmt1(b / 1073741824)} GB` : `${Math.round(b / 1048576)} MB`);
+
 function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () => void; onNext: (id: string | null) => void; onBack: () => void }) {
   const [ports, setPorts] = useState<PortsState | null>(null);
   const [found, setFound] = useState<string[] | null>(null);
@@ -84,17 +89,25 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   const [busy, setBusy] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [latest, setLatest] = useState<UpdateInfo | null>(null);
+  const [offers, setOffers] = useState<PortOffer[] | null>(null);
+  const [nvidia, setNvidia] = useState<boolean | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; stage: string } | null>(null);
 
   useEffect(() => {
     api.portsList().then((p) => { setPorts(p); if (p.active) setChoice(`port:${p.active}`); }).catch(() => setPorts({ ports: [], kinds: [], active: "" }));
     // The search only adds options: it never holds up «siguiente».
-    api.portsDetect().then((all) => { const f = all.filter((x) => x.kind === "larpcity").map((x) => x.path); setFound(f); setChoice((c) => c || (f[0] ? `path:${f[0]}` : "download")); }).catch(() => setFound([])).finally(() => setDetecting(false));
-    api.portsLatest().then(setLatest).catch(() => setLatest(null));
+    api.portsDetect().then((all) => { const f = all.filter((x) => x.kind === "larpcity" || x.kind === "vodka").map((x) => x.path); setFound(f); setChoice((c) => c || (f[0] ? `path:${f[0]}` : "")); }).catch(() => setFound([])).finally(() => setDetecting(false));
+    api.portsCatalog().then(setOffers).catch(() => setOffers([]));
+    api.hardware().then((h) => setNvidia(h.nvidia)).catch(() => setNvidia(false));
     const un = listen<[number, number, string]>("port-progress", (e) => setProgress({ done: e.payload[0], total: e.payload[1], stage: e.payload[2] })).catch(() => () => undefined);
     return () => { un.then((f) => f()); };
   }, []);
+
+  const recommended = nvidia === false ? "larpcity" : "vodka";
+  // Nothing on this PC yet: the download that suits the card is picked.
+  useEffect(() => {
+    if (!detecting && nvidia !== null) setChoice((c) => c || `download:${recommended}`);
+  }, [detecting, nvidia, recommended]);
 
   const go = async () => {
     setErr(null);
@@ -105,18 +118,19 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
       } else if (choice.startsWith("path:")) {
         st = await api.portsAdd(choice.slice(5));
       } else if (choice === "pick") {
-        const dir = await open({ directory: true, title: t("La carpeta de LarpCity (la que tiene bin\\larp.exe)") });
+        const dir = await open({ directory: true, title: t("Carpeta de LarpCity o VODKA") });
         if (typeof dir !== "string") return;
         setBusy("add");
         st = await api.portsAdd(dir);
-      } else if (choice === "download") {
-        const dir = await open({ directory: true, title: t("¿Dónde instalo LarpCity? (necesita unos 3 GB libres)") });
+      } else if (choice.startsWith("download:")) {
+        const kind = choice.slice(9);
+        const dir = await open({ directory: true, title: kind === "vodka" ? t("¿Dónde instalo {name}? (se crea una carpeta nueva dentro)", { name: "VODKA" }) : t("¿Dónde instalo LarpCity? (necesita unos 3 GB libres)") });
         if (typeof dir !== "string") return;
         setBusy("install");
-        st = await api.portsInstall("larpcity", dir);
+        st = await api.portsInstall(kind, dir);
       }
       refresh();
-      // The LarpCity just chosen: the one installed, else the active one, else the one just added.
+      // The port just chosen: the one installed, else the active one, else the one just added.
       const larp = (st?.ports ?? []).filter((p) => p.managed);
       onNext(st?.installed || st?.active || larp[larp.length - 1]?.id || null);
     } catch (e) {
@@ -128,15 +142,16 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
   };
 
   const mine = (ports?.ports ?? []).filter((p) => p.managed);
-  const sizeGb = latest?.asset ? fmt1(latest.asset.size / 1073741824) : null;
   const pct = progress && progress.total ? Math.min(100, (progress.done / progress.total) * 100) : 0;
+  const installing = choice.startsWith("download:") ? (choice.slice(9) === "vodka" ? "VODKA" : "LarpCity") : "";
+  const downloads = nvidia === false ? [...DOWNLOADS].reverse() : DOWNLOADS;
 
   return (
     <>
-      <h1 id="wiz-title" tabIndex={-1}>LarpCity</h1>
-      <p className="lead">{t("LarpCity es el programa que hace funcionar el juego en tu PC. Ocaso lo maneja por ti.")}</p>
+      <h1 id="wiz-title" tabIndex={-1}>{t("Tu port")}</h1>
+      <p className="lead">{t("El port es el programa que hace funcionar el juego en tu PC, y Ocaso lo maneja por ti. Con una gráfica NVIDIA te recomiendo VODKA, el que más fps saca; con otra, LarpCity.")}</p>
       <fieldset className="options" disabled={busy === "install" || busy === "add"} style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="visually-hidden">{t("Qué LarpCity usar")}</legend>
+        <legend className="visually-hidden">{t("Qué port usar")}</legend>
         {mine.map((p) => (
           <label key={p.id} className="option">
             <input type="radio" name="larp" checked={choice === `port:${p.id}`} onChange={() => setChoice(`port:${p.id}`)} />
@@ -149,28 +164,38 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
             <span><span className="option__title">{t("Usar el que he encontrado")}</span><span className="option__line">{f}</span></span>
           </label>
         ))}
-        <label className="option">
-          <input type="radio" name="larp" checked={choice === "download"} onChange={() => setChoice("download")} />
-          <span>
-            <span className="option__title">{t("Descargarlo e instalarlo ahora")}</span>
-            <span className="option__line">{t("De la página oficial de LarpCity en GitHub{extra}. Compruebo que el archivo es el original antes de instalarlo.", { extra: (latest ? t(", versión {v}", { v: latest.latest }) : "") + (sizeGb ? `, ${sizeGb} GB` : "") })}</span>
-          </span>
-        </label>
+        {downloads.map((kind) => {
+          const o = offers?.find((x) => x.kind === kind);
+          const extra = (o?.latest ? t(", versión {v}", { v: o.latest }) : "") + (o?.size ? `, ${mb(o.size)}` : "");
+          return (
+            <label key={kind} className="option">
+              <input type="radio" name="larp" checked={choice === `download:${kind}`} onChange={() => setChoice(`download:${kind}`)} />
+              <span>
+                <span className="option__title">{t("Descargar e instalar {name}", { name: kind === "vodka" ? "VODKA" : "LarpCity" })}{kind === recommended ? ` · ${t("recomendado")}` : ""}</span>
+                <span className="option__line">
+                  {kind === "vodka"
+                    ? t("Para gráficas NVIDIA GeForce RTX. De la página oficial de VODKA{extra}. Compruebo que el archivo es el original antes de instalarlo.", { extra })
+                    : t("De la página oficial de LarpCity, git.larpcity.xyz{extra}, en la versión para tu gráfica. Compruebo que el archivo es el original antes de instalarlo.", { extra })}
+                </span>
+              </span>
+            </label>
+          );
+        })}
         <label className="option">
           <input type="radio" name="larp" checked={choice === "pick"} onChange={() => setChoice("pick")} />
           <span><span className="option__title">{t("Ya lo tengo en otra carpeta")}</span><span className="option__line">{t("Te dejo elegirla.")}</span></span>
         </label>
       </fieldset>
-      {detecting ? <p className="muted">{t("Buscando más LarpCity en tu PC…")}</p> : null}
+      {detecting ? <p className="muted">{t("Buscando más ports en tu PC…")}</p> : null}
       {busy === "install" ? (
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label={t("Instalando LarpCity")}>
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label={t("Instalando {name}", { name: installing })}>
           <div className="progress__bar" style={{ transform: `scaleX(${pct / 100})` }} />
           <span className="progress__label">{progress?.stage ? t(progress.stage) : t("preparando")} {progress?.total ? `${Math.round(pct)} %` : ""}</span>
         </div>
       ) : null}
       {err ? <Notice tone="error">{t(err)}</Notice> : null}
-      {!ov.root_ok && mine.length === 0 && found?.length === 0 ? <Notice>{t("No he encontrado LarpCity en este PC. Lo más fácil es descargarlo.")}</Notice> : null}
-      <Foot onBack={onBack} onNext={go} nextDisabled={!choice || busy !== null} busy={busy === "install" || busy === "add"} nextLabel={choice === "download" ? t("descargar e instalar") : t("siguiente")} />
+      {!ov.root_ok && mine.length === 0 && found?.length === 0 ? <Notice>{t("No he encontrado ningún port en este PC. Lo más fácil es descargar el recomendado.")}</Notice> : null}
+      <Foot onBack={onBack} onNext={go} nextDisabled={!choice || busy !== null} busy={busy === "install" || busy === "add"} nextLabel={choice.startsWith("download:") ? t("descargar e instalar") : t("siguiente")} />
     </>
   );
 }
@@ -179,7 +204,7 @@ function GameStep({ portId, refresh, onNext, onBack }: { portId: string | null; 
   const [ready, setReady] = useState(false);
   return (
     <>
-      <h1 id="wiz-title" tabIndex={-1}>{t("Configurar LarpCity")}</h1>
+      <h1 id="wiz-title" tabIndex={-1}>{t("Configurar tu port")}</h1>
       <p className="lead">{t("Lo que haría su configure.cmd, hecho desde aquí: decirle dónde está el juego y preparar el driver de NVIDIA.")}</p>
       <LarpSetup id={portId} activate onChange={(st) => { if (st.ready !== ready) { setReady(st.ready); refresh(); } }} />
       <Foot onBack={onBack} onNext={onNext} nextLabel={ready ? t("siguiente") : t("lo haré luego")} />

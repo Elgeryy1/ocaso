@@ -59,8 +59,9 @@ export interface DiscordState { config: DiscordConfig; status: string }
 
 export interface Port { id: string; kind: string; name: string; root: string; added: string; version: string; game_dir: string }
 export interface PortView extends Port { active: boolean; ok: boolean; error: string; installed: string; game_ok: boolean; managed: boolean; scripted: boolean; needs_setup?: boolean; has_cache?: boolean; missing_drive?: string }
-export interface PortKind { kind: string; name: string; repo: string; about: string; best_for: string; warn: string; how: "install" | "update"; asset: string; managed: boolean }
-export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string }
+export interface PortKind { kind: string; name: string; repo: string; about: string; best_for: string; warn: string; how: "install" | "update"; asset: string; managed: boolean; frozen?: boolean }
+// source: where its versions were read ("git.larpcity.xyz"); note: why not from its first source (GitHub's legal block...).
+export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string; source?: string; note?: string }
 export interface FoundPort { kind: string; path: string }
 export interface XboxStatus { signed_in: boolean; gamertag: string }
 export interface CloudSlot { name: string; display: string }
@@ -143,6 +144,8 @@ export interface UpdateInfo {
   current: string; latest: string; newer: boolean; title: string; notes: string; published: string; url: string;
   asset: { name: string; browser_download_url: string; size: number } | null;
   sums: { name: string } | null;
+  /** Where it is downloaded from ("git.larpcity.xyz") and why not from LarpCity's own forge ("" when it is). */
+  forge?: string; note?: string;
 }
 
 export interface LaunchPlan { larp_exe: string; title: string; args: string[]; env: [string, string][]; data_dir: string; cache_dir: string; log: string }
