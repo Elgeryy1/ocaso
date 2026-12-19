@@ -1726,6 +1726,13 @@ mod tests {
         fs::write(pipes.join("created-pipelines.bin"), b"VICPSOS1....").unwrap();
         fs::write(pipes.join("created-shaders.bin"), b"WRONGTAG....").unwrap();
         fs::write(pipes.join("drawn-pipelines.txt"), "a\nb\n\nc\n").unwrap();
+        // VODKA 0.8's preparation journal and crash log: its bookkeeping, not damaged entries.
+        let journal = cache.join("shaders").join("prep-inflight").join("v1");
+        fs::create_dir_all(&journal).unwrap();
+        fs::write(journal.join("owner"), b"1234").unwrap();
+        fs::write(journal.join("0001.rec"), b"PSOSLOT1....").unwrap();
+        fs::write(journal.join("0002.rec"), b"PSO-SET1....").unwrap();
+        fs::write(cache.join("shaders").join("prep-crashes.log"), b"crash at 12\n").unwrap();
         let files_before = crate::util::count_files(&cache);
 
         let quick = cache_report(&cache, false, &|_, _| {});

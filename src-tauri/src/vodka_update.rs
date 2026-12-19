@@ -1192,6 +1192,11 @@ pub fn preflight(paths: &Paths, profile: Profile, stored: &str, card: &crate::ru
         f.push(Finding { level, code: i.code, text: i.text });
     }
     f.extend(shader_findings(root));
+    // A laptop in a saving mode, a plan that holds the CPU back, a card with a low power limit
+    // (power.rs; read only).
+    for w in crate::power::limit_warnings() {
+        f.push(finding("warn", w.code, w.text));
+    }
     if programs_differ(root) {
         f.push(finding("warn", "build_mismatch", "vodka.exe y vodka-launcher.exe son de compilaciones distintas (no llevan la misma marca de compilación): VODKA puede no arrancar o comportarse raro. Vuelve a instalar tu versión en «actualizar»."));
     }
