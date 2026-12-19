@@ -80,6 +80,12 @@ export default {
   "la comprobación de la cabecera de los datos no cuadra (¿partida dañada?)": "the data header's checksum doesn't match (damaged save?)",
   "los datos están cortados": "the data is cut short",
   "la cabecera («Save Game Header») no corresponde a estos datos": "the header («Save Game Header») doesn't belong to this data",
+  "Cuenta de la app Xbox": "Xbox app account",
+  "Se sube a la cuenta que tiene abierta la app Xbox de este PC. Para subir a otra, cámbiala en la app Xbox (arriba a la izquierda) y pulsa «volver a mirar».": "It uploads to the account the Xbox app on this PC has open. To upload to another, switch it in the Xbox app (top left) and press «check again».",
+  "La app Xbox de este PC no tiene ninguna cuenta iniciada. Ábrela, entra con la cuenta a la que quieres subir la partida y vuelve a mirar.": "The Xbox app on this PC has no account signed in. Open it, sign in with the account you want to upload the save to and check again.",
+  "La app Xbox no respondió en 45 segundos. Si este PC no deja usar PowerShell (de trabajo o de clase), aquí no se puede; si no, actualiza la app Xbox y vuelve a probar.": "The Xbox app didn't answer in 45 seconds. If this PC doesn't allow PowerShell (work or school), it can't be done here; otherwise update the Xbox app and try again.",
+  "La app Xbox no dio ninguna cuenta.": "The Xbox app gave no account.",
+  "la carpeta temporal de Windows tiene comillas en su ruta y la app Xbox no puede usarla": "Windows' temporary folder has quotes in its path and the Xbox app can't use it",
 } as Record<string, string>;
 
 export const TEMPLATES: [string, string][] = [
@@ -122,4 +128,14 @@ export const TEMPLATES: [string, string][] = [
   ["guardar la copia de la ranura: {0}", "saving the copy of the slot: {0}"],
   ["crear la carpeta de la copia: {0}", "creating the copy's folder: {0}"],
   ["preparar la petición: {0}", "preparing the request: {0}"],
+  ["No se pudo usar la app Xbox de este PC ({0}). Instálala o actualízala, junto con Gaming Services, desde la Microsoft Store.", "The Xbox app on this PC couldn't be used ({0}). Install or update it, along with Gaming Services, from the Microsoft Store."],
+  ["No se pudo abrir PowerShell para usar la app Xbox ({0}).", "PowerShell couldn't be opened to use the Xbox app ({0})."],
+  ["La app Xbox dejó de responder ({0}).", "The Xbox app stopped answering ({0})."],
+  ["La app Xbox no pudo dar su cuenta ({0}). Ábrela, comprueba que tiene iniciada la cuenta a la que quieres subir y vuelve a mirar.", "The Xbox app couldn't give its account ({0}). Open it, check it has the account you want to upload to signed in and check again."],
+  ["Xbox Live no aceptó la cuenta de la app Xbox ({0}). Ábrela, comprueba que está conectada y vuelve a mirar.", "Xbox Live didn't accept the Xbox app's account ({0}). Open it, check it's online and check again."],
+  ["No se pudo usar el inicio de sesión de la app Xbox ({0}). Actualiza la app Xbox y Gaming Services desde la Microsoft Store.", "The Xbox app's sign-in couldn't be used ({0}). Update the Xbox app and Gaming Services from the Microsoft Store."],
+  ["preparar el inicio de sesión de la app Xbox: {0}", "preparing the Xbox app's sign-in: {0}"],
+  ["hablar con la app Xbox: {0}", "talking to the Xbox app: {0}"],
+  ["la app Xbox dejó de responder ({0})", "the Xbox app stopped answering ({0})"],
+  ["la app Xbox: {0}", "the Xbox app: {0}"],
 ];

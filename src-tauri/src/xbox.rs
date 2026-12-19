@@ -9,7 +9,9 @@
 //!    save containers and each one's parts, which are downloaded with GET only.
 //! 4. Beta: `upload` replaces one story slot that already exists in the cloud (see below), with
 //!    the lock held and a verified copy of that slot taken first as the way back; `undo` puts the
-//!    copy back while the slot still has what the upload left.
+//!    copy back while the slot still has what the upload left. Xbox refuses writes signed with the
+//!    sign-in above (HTTP 403), so uploads, undo and the slot list go through the Xbox app's own
+//!    sign-in instead (xbox_app.rs): the account the Xbox app has open on this PC.
 //!
 //! The result is a folder per container holding "Save Game Data" and "Save Game Header", which
 //! transfer.rs already reads like any other source.
@@ -605,6 +607,8 @@ struct Cloud {
     pfn: String,
     lock: Option<String>,
     lock_file: PathBuf,
+    /// The Xbox app signs the requests (every real upload). None: Ocaso's own token (the tests).
+    app: Option<RefCell<crate::xbox_app::Broker>>,
     /// Tests: upload addresses must start with this instead of being Azure's.
     blob_prefix: Option<String>,
     block: usize,
@@ -626,25 +630,22 @@ fn guid() -> String {
 }
 
 impl Cloud {
+    /// The cloud of the account the Xbox app has open on this PC, signed by the Xbox app.
     fn open(dir: &Path) -> Res<Cloud> {
         let c = http()?;
-        let (x, key) = signed_in_with_key(&c, dir)?;
-        let hub: Value = get(&c, &x, &format!("https://titlehub.xboxlive.com/users/xuid({})/titles/titlehistory/decoration/scid,detail", x.xuid), "2", None)?.json().unwrap_or(Value::Null);
-        let pfn = hub["titles"]
-            .as_array()
-            .and_then(|t| t.iter().find(|t| t["serviceConfigId"].as_str().is_some_and(|s| s.eq_ignore_ascii_case(SCID)) && t["pfn"].as_str().is_some()))
-            .and_then(|t| t["pfn"].as_str())
-            .unwrap_or(FALLBACK_PFN)
-            .to_string();
+        let app = crate::xbox_app::Broker::start()?;
+        let x = Xsts { auth: String::new(), xuid: app.xuid.clone(), gamertag: app.gamertag.clone() };
         let base = format!("{STORAGE}/users/xuid({})/scids/{SCID}", x.xuid);
         Ok(Cloud {
             c,
             x,
-            key,
+            // unused: the Xbox app signs
+            key: SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng),
             base,
-            pfn,
+            pfn: FALLBACK_PFN.to_string(),
             lock: None,
             lock_file: lock_path(dir),
+            app: Some(RefCell::new(app)),
             blob_prefix: None,
             block: BLOCK,
             lock_waits: LOCK_WAITS.to_vec(),
@@ -686,6 +687,33 @@ impl Cloud {
         let read = method == "GET";
         let mut attempt = 0u32;
         loop {
+            if let Some(app) = &self.app {
+                let mut hs: Vec<(String, String)> = vec![
+                    ("x-xbl-contract-version".into(), "107".into()),
+                    ("x-xbl-pfn".into(), self.pfn.clone()),
+                    ("Accept".into(), "application/json, */*".into()),
+                    ("Accept-Language".into(), "es-ES".into()),
+                    ("MS-CV".into(), format!("{}.0", &guid().replace('-', "")[..16])),
+                ];
+                if let Some(l) = &self.lock {
+                    hs.push(("x-xbl-lock-ext".into(), l.clone()));
+                }
+                if body.is_some() {
+                    hs.push(("Content-Type".into(), "application/json".into()));
+                }
+                hs.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+                let sent = app.borrow_mut().send(method, &url, &hs, &bytes);
+                let answer = sent.map(|r| Answer {
+                    status: r.status,
+                    etag: r.headers.get("etag").cloned(),
+                    retry_after: r.headers.get("retry-after").and_then(|s| s.trim().parse::<u64>().ok()),
+                    body: r.body,
+                });
+                match self.settle(answer, read, stage, &mut attempt) {
+                    Some(r) => return r,
+                    None => continue,
+                }
+            }
             let mut rq = self
                 .c
                 .request(m.clone(), &url)
@@ -709,34 +737,46 @@ impl Cloud {
             for (k, v) in extra {
                 rq = rq.header(*k, *v);
             }
-            let answer = rq.send().and_then(|r| {
-                let status = r.status().as_u16();
-                let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
-                let retry_after = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|s| s.trim().parse::<u64>().ok());
-                let body = r.bytes()?.to_vec();
-                Ok(Answer { status, etag, retry_after, body })
-            });
-            match answer {
-                Err(e) => {
-                    self.note(format!("{stage} sin respuesta"));
-                    if read && attempt < 3 {
-                        attempt += 1;
-                        self.pause(1 << attempt);
-                        continue;
-                    }
-                    return Err(format!("conectar con Xbox: {}", e.without_url()));
+            let answer = rq
+                .send()
+                .and_then(|r| {
+                    let status = r.status().as_u16();
+                    let etag = r.headers().get("etag").and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+                    let retry_after = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|s| s.trim().parse::<u64>().ok());
+                    let body = r.bytes()?.to_vec();
+                    Ok(Answer { status, etag, retry_after, body })
+                })
+                .map_err(|e| format!("conectar con Xbox: {}", e.without_url()));
+            match self.settle(answer, read, stage, &mut attempt) {
+                Some(r) => return r,
+                None => continue,
+            }
+        }
+    }
+
+    /// What to do with one answer: Some to return it, None to ask again (after waiting). Reads are
+    /// asked again when no answer comes or the service is busy; writes only when it said 429.
+    fn settle(&self, answer: Result<Answer, String>, read: bool, stage: &str, attempt: &mut u32) -> Option<Res<Answer>> {
+        match answer {
+            Err(e) => {
+                self.note(format!("{stage} sin respuesta"));
+                if read && *attempt < 3 {
+                    *attempt += 1;
+                    self.pause(1 << *attempt);
+                    return None;
                 }
-                Ok(a) => {
-                    self.note(format!("{stage} {}", a.status));
-                    let again = a.status == 429 || (read && matches!(a.status, 500 | 502 | 503 | 504));
-                    if again && attempt < 3 {
-                        let wait = a.retry_after.unwrap_or(2 << attempt).min(30);
-                        attempt += 1;
-                        self.pause(wait);
-                        continue;
-                    }
-                    return Ok(a);
+                Some(Err(e))
+            }
+            Ok(a) => {
+                self.note(format!("{stage} {}", a.status));
+                let again = a.status == 429 || (read && matches!(a.status, 500 | 502 | 503 | 504));
+                if again && *attempt < 3 {
+                    let wait = a.retry_after.unwrap_or(2 << *attempt).min(30);
+                    *attempt += 1;
+                    self.pause(wait);
+                    return None;
                 }
+                Some(Ok(a))
             }
         }
     }
@@ -1899,6 +1939,7 @@ mod tests {
             pfn: "pfn".into(),
             lock: None,
             lock_file: lock_path(dir),
+            app: None,
             blob_prefix: Some(format!("http://127.0.0.1:{port}/blob/")),
             block: 100,
             lock_waits: LOCK_WAITS.to_vec(),

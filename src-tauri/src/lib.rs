@@ -30,6 +30,7 @@ mod tienda;
 mod update;
 mod util;
 mod xbox;
+mod xbox_app;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

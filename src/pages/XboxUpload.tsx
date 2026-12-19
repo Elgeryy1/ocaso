@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { ask } from "../confirm";
-import { api, CloudSlot, errText, FoundSave, SavePlace, XboxCloud, XboxCode, XboxSaveCheck, XboxStatus } from "../api";
+import { api, CloudSlot, errText, FoundSave, SavePlace, XboxCloud, XboxSaveCheck } from "../api";
 import { LOCALE, t } from "../i18n";
 import { Button, Notice, Select, Skeleton } from "../ui";
 
@@ -10,7 +10,8 @@ import { Button, Notice, Select, Skeleton } from "../ui";
 // `upload`). Laid out as a bridge: what is on this PC on the left, what the Xbox has on the right,
 // the slot that gets replaced marked on both. Ocaso only replaces a slot the cloud already has,
 // takes a verified copy of it first (with the cloud locked) and can put it back («deshacer»).
-// It works on its own: it signs in to Xbox itself and finds the saves itself; every prop is optional.
+// Xbox only lets the Xbox app write to the cloud, so the account is the one the Xbox app on this PC
+// has open (xbox_app.rs). It finds the saves itself; every prop is optional.
 
 type Msg = { tone: "ok" | "error" | "warn" | "info"; text: string } | null;
 type Props = { places?: SavePlace[]; gamertag?: string; startPlace?: string; running?: boolean; stage?: string | null };
@@ -28,8 +29,6 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [save, setSave] = useState("");
   const [check, setCheck] = useState<XboxSaveCheck | null>(null);
-  const [xb, setXb] = useState<XboxStatus | null>(null);
-  const [code, setCode] = useState<XboxCode | null>(null);
   const [cloud, setCloud] = useState<XboxCloud | null>(null);
   const [cloudErr, setCloudErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -46,24 +45,18 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
     setCloudErr(null);
     return api.xboxCloudSlots()
       .then((c) => setCloud(c))
-      .catch((e) => setCloudErr(t(errText(e))))
+      .catch((e) => { setCloud(null); setCloudErr(t(errText(e))); })
       .finally(() => setBusy((b) => (b === "cloud" ? null : b)));
   };
 
   useEffect(() => {
     if (!given) api.transferState().then((s) => setPlaces(s.places)).catch(() => undefined);
-    api.xboxStatus().then(setXb).catch(() => setXb({ signed_in: false, gamertag: "" }));
+    loadCloud();
     const un = listen<[number, number, string]>("xbox-progress", (e) => {
       const [done, total, what] = e.payload;
       setProgress({ done, total, what });
     }).catch(() => () => undefined);
-    // The Microsoft sign-in finished (or failed) in its window.
-    const un2 = listen<{ ok: boolean; gamertag?: string; error?: string }>("xbox-login", (e) => {
-      setCode(null);
-      if (e.payload.ok) setXb({ signed_in: true, gamertag: e.payload.gamertag ?? "" });
-      else setMsg({ tone: "error", text: e.payload.error ? t(e.payload.error) : t("No se pudo iniciar sesión.") });
-    }).catch(() => () => undefined);
-    return () => { un.then((f) => f()); un2.then((f) => f()); };
+    return () => { un.then((f) => f()); };
   }, []);
 
   useEffect(() => { if (given) setPlaces(given); }, [given]);
@@ -99,7 +92,6 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
     return () => { live = false; };
   }, [source, save]);
 
-  useEffect(() => { if (xb?.signed_in) loadCloud(); else setCloud(null); }, [xb?.signed_in]);
   useEffect(() => { if (msg) msgRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }); }, [msg]);
 
   const run = async (key: string, f: () => Promise<unknown>) => {
@@ -117,15 +109,10 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
     const f = await open({ multiple: false, directory: false, title: t("Zip con tu partida"), filters: [{ name: "Zip", extensions: ["zip"] }] });
     if (typeof f === "string") setSource(f);
   };
-  const login = () => run("login", async () => {
-    setCode(await api.xboxLogin());
-    await api.inappSite("microsoft");
-  });
-  const logout = () => api.xboxLogout().then(() => { setXb({ signed_in: false, gamertag: "" }); setCloud(null); }).catch((e) => setMsg({ tone: "error", text: t(errText(e)) }));
 
   const chosen = saves?.find((s) => s.id === save) ?? null;
   const target = check && cloud ? cloud.slots.find((s) => s.name === check.slot) ?? null : null;
-  const gamertag = cloud?.gamertag || xb?.gamertag || "";
+  const gamertag = cloud?.gamertag || "";
   const ready = !!chosen && !!check && check.problems.length === 0 && !!target && !!cloud?.beta;
   const pcNewer = !!(chosen && target && chosen.saved && target.saved && chosen.saved > target.saved);
   const cloudNewer = !!(chosen && target && chosen.saved && target.saved && target.saved > chosen.saved);
@@ -217,27 +204,11 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
         {/* ---------- the Xbox ---------- */}
         <div className="stack" role="region" aria-labelledby="xup-xb-h">
           <h3 id="xup-xb-h">{t("en tu Xbox")}</h3>
-          {xb === null ? <Skeleton rows={2} /> : xb.signed_in ? (
-            <div className="row">
-              <span>{t("Cuenta")} <strong>{gamertag}</strong></span>
-              <Button kind="quiet" onClick={loadCloud} busy={busy === "cloud"} disabled={busy !== null}>{t("actualizar")}</Button>
-              <Button kind="quiet" onClick={logout} disabled={busy !== null}>{t("cerrar sesión")}</Button>
-            </div>
-          ) : code ? (
-            <div className="stack">
-              <p>{t("En la ventana de Microsoft escribe este código y entra con tu cuenta de Xbox. Ocaso no ve tu contraseña.")}</p>
-              <span className="xcode" aria-label={t("Código para Microsoft")}>{code.user_code}</span>
-              <div className="row">
-                <Button onClick={() => api.inappSite("microsoft").catch((e) => setMsg({ tone: "error", text: t(errText(e)) }))}>{t("abrir otra vez la ventana")}</Button>
-                <Button kind="quiet" onClick={() => { setCode(null); api.xboxLogout().catch(() => undefined); }}>{t("cancelar")}</Button>
-              </div>
-            </div>
-          ) : (
-            <div className="stack">
-              <p className="muted">{t("Inicia sesión con la cuenta de Xbox a la que quieres subir la partida. Se abre la página de Microsoft dentro de Ocaso y solo te pide un código.")}</p>
-              <div className="row"><Button kind="primary" onClick={login} busy={busy === "login"}>{t("iniciar sesión")}</Button></div>
-            </div>
-          )}
+          <div className="row">
+            {cloud ? <span>{t("Cuenta de la app Xbox")} <strong>{gamertag}</strong></span> : null}
+            <Button kind="quiet" onClick={loadCloud} busy={busy === "cloud"} disabled={busy !== null}>{t("volver a mirar")}</Button>
+          </div>
+          <p className="muted">{t("Se sube a la cuenta que tiene abierta la app Xbox de este PC. Para subir a otra, cámbiala en la app Xbox (arriba a la izquierda) y pulsa «volver a mirar».")}</p>
 
           {cloud?.lock_pending ? (
             <Notice tone="warn">
@@ -246,7 +217,7 @@ export function XboxUpload({ places: given, startPlace }: Props = {}) {
             </Notice>
           ) : null}
           {cloudErr ? <Notice tone="error">{cloudErr}</Notice> : null}
-          {xb?.signed_in && !cloud && !cloudErr ? <Skeleton rows={3} /> : null}
+          {busy === "cloud" && !cloud && !cloudErr ? <Skeleton rows={3} /> : null}
           {cloud && cloud.slots.length === 0 ? <p className="muted">{t("La nube de {name} no tiene partidas de historia todavía: entra en el juego con esa cuenta en la Xbox, guarda una vez y vuelve.", { name: gamertag })}</p> : null}
           {cloud && cloud.slots.length ? (
             <div className="stack" role="list" aria-label={t("Ranuras de la nube")}>
