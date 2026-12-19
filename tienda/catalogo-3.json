@@ -54,7 +54,10 @@
         }
       ],
       "featured": true,
-      "requires": []
+      "requires": [],
+      "hotkeys": [
+        "F4"
+      ]
     },
     {
       "id": "vise",
@@ -160,7 +163,11 @@
         }
       ],
       "featured": true,
-      "requires": []
+      "requires": [],
+      "hotkeys": [
+        "F4",
+        "Insert"
+      ]
     },
     {
       "id": "spotify-radio",
@@ -210,6 +217,9 @@
       "requires": [
         "kerosene"
       ],
+      "hotkeys": [
+        "F1"
+      ],
       "category": "maps",
       "experimental": false,
       "about_en": "In-game map editor: place, move and save objects, cars and people.",
@@ -247,6 +257,9 @@
       "how": "En el juego, ábrela con F1.",
       "requires": [
         "kerosene"
+      ],
+      "hotkeys": [
+        "F1"
       ],
       "category": "cameras",
       "experimental": false,
@@ -307,6 +320,9 @@
       "how": "En el juego, ábrela con F1.",
       "requires": [
         "vise"
+      ],
+      "hotkeys": [
+        "F1"
       ],
       "category": "cameras",
       "experimental": false,
@@ -515,6 +531,9 @@
       "requires": [
         "vise"
       ],
+      "hotkeys": [
+        "F5"
+      ],
       "category": "characters",
       "experimental": false,
       "about_en": "In-game character editor: body, face, clothes and hair, with colours.",
@@ -584,6 +603,9 @@
       "trainer": true,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F4"
+      ],
       "conflicts": [
         "kerosene"
       ],
@@ -659,6 +681,9 @@
       "loader": "",
       "requires": [
         "kerosene|vicehook"
+      ],
+      "hotkeys": [
+        "F3"
       ],
       "conflicts": [],
       "images": [
@@ -750,6 +775,11 @@
       "requires": [
         "vise"
       ],
+      "hotkeys": [
+        "Ctrl+Shift+O",
+        "Ctrl+Shift+N",
+        "Ctrl+Shift+B"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -790,6 +820,9 @@
       "trainer": false,
       "loader": "winmm.dll",
       "requires": [],
+      "hotkeys": [
+        "F5"
+      ],
       "conflicts": [
         "kerosene"
       ],
@@ -853,6 +886,9 @@
       "trainer": false,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "Home"
+      ],
       "conflicts": [],
       "images": [
         "https://raw.githubusercontent.com/Alexr03/x3GPS/main/docs/x3gps-cover.png"
@@ -976,6 +1012,10 @@
       "trainer": false,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F8",
+        "F6"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -1015,6 +1055,9 @@
       "loader": "",
       "requires": [
         "kerosene"
+      ],
+      "hotkeys": [
+        "F2"
       ],
       "conflicts": [
         "vise"
@@ -1360,6 +1403,12 @@
       "trainer": false,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F1",
+        "F2",
+        "F3",
+        "F4"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -1417,6 +1466,10 @@
       "trainer": false,
       "loader": "xinput1_4.dll",
       "requires": [],
+      "hotkeys": [
+        "Ctrl+F6",
+        "Ctrl+F8"
+      ],
       "conflicts": [
         "kerosene",
         "vise"
@@ -1461,6 +1514,12 @@
       "loader": "",
       "requires": [
         "vise"
+      ],
+      "hotkeys": [
+        "Ctrl+F1",
+        "Ctrl+F2",
+        "Ctrl+F3",
+        "Ctrl+F4"
       ],
       "conflicts": [],
       "images": [],
@@ -1524,6 +1583,11 @@
       "requires": [
         "vise"
       ],
+      "hotkeys": [
+        "F2",
+        "F3",
+        "Insert"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -1584,6 +1648,9 @@
       "trainer": false,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F11"
+      ],
       "conflicts": [
         "meritline"
       ],
@@ -1642,6 +1709,9 @@
       "trainer": false,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "Ctrl+Shift+F8"
+      ],
       "conflicts": [
         "larp-achievements"
       ],
@@ -1682,6 +1752,10 @@
       "trainer": true,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "PgDn",
+        "PgUp"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -1737,6 +1811,9 @@
       "trainer": true,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F8"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [
@@ -1796,6 +1873,11 @@
       "trainer": true,
       "loader": "",
       "requires": [],
+      "hotkeys": [
+        "F4",
+        "PgUp",
+        "F11"
+      ],
       "conflicts": [
         "kerosene",
         "vise",
@@ -1843,6 +1925,9 @@
       "trainer": true,
       "loader": "xinput1_4.dll",
       "requires": [],
+      "hotkeys": [
+        "F5"
+      ],
       "conflicts": [
         "vicehook"
       ],
@@ -1885,6 +1970,9 @@
       "trainer": true,
       "loader": "xinput1_4.dll",
       "requires": [],
+      "hotkeys": [
+        "F5"
+      ],
       "conflicts": [
         "vicehook"
       ],
@@ -2147,6 +2235,9 @@
       "trainer": false,
       "loader": "winmm.dll",
       "requires": [],
+      "hotkeys": [
+        "F7"
+      ],
       "conflicts": [],
       "images": [],
       "builds": [

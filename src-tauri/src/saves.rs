@@ -3,7 +3,7 @@
 //! deletes a save without a zip of it existing beside the backups.
 
 use crate::util::{copy_dir, ensure_not_running, err, rotate, stamp, Paths, Profile, Res, TITLE_ID};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -174,12 +174,21 @@ pub fn backup(paths: &Paths, profile: Profile, label: &str, auto: bool, keep_aut
     if auto {
         rotate(&dir, "auto-", keep_auto.max(1) as usize);
     }
+    // The copy in the player's cloud folder, when they chose one: a failure there never undoes the
+    // local copy (it is noted for the «nube» card).
+    if let Some(cfg_file) = cloud_config_file() {
+        mirror_configured(&cfg_file, &dest, profile);
+    }
     Ok(list_backups(paths, profile).into_iter().find(|b| b.name == name))
 }
 
 pub fn list_backups(paths: &Paths, profile: Profile) -> Vec<Backup> {
-    let dir = backup_dir(paths, profile);
-    let mut out: Vec<Backup> = fs::read_dir(&dir)
+    list_zips(&backup_dir(paths, profile))
+}
+
+/// The backup zips of a folder (Ocaso's own or the cloud one), newest first.
+fn list_zips(dir: &Path) -> Vec<Backup> {
+    let mut out: Vec<Backup> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
@@ -201,8 +210,13 @@ pub fn list_backups(paths: &Paths, profile: Profile) -> Vec<Backup> {
             }
         })
         .collect();
-    out.sort_by(|a, b| b.name[b.name.find('-').unwrap_or(0)..].cmp(&a.name[a.name.find('-').unwrap_or(0)..]));
+    out.sort_by(|a, b| stamp_part(&b.name).cmp(stamp_part(&a.name)));
     out
+}
+
+/// "auto-20261219-201500-x.zip" -> "20261219-201500-x.zip": auto and manual copies sort by time.
+fn stamp_part(name: &str) -> &str {
+    &name[name.find('-').map(|i| i + 1).unwrap_or(0)..]
 }
 
 fn backup_file_in_profile(paths: &Paths, profile: Profile, file: &str) -> Res<PathBuf> {
@@ -481,6 +495,334 @@ fn profile_name(p: Profile) -> &'static str {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// A copy in a cloud folder (OneDrive, Dropbox, Google Drive or any folder the player picks)
+// ---------------------------------------------------------------------------------------------
+//
+// Every backup Ocaso makes (the automatic one before each game, the manual ones, the ones before a
+// restore) is also copied to `<folder>\Ocaso\partidas-<perfil>`, which the cloud program then
+// uploads. Only the newest `keep` zips Ocaso put there stay; nothing else in that folder is touched.
+// The settings live beside launcher.json in nube-partidas.json.
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct CloudConfig {
+    /// The folder the player chose ("" when the copy is off).
+    pub folder: String,
+    /// How many zips stay in the cloud folder per profile.
+    pub keep: u32,
+    /// The last copy that went there, and when ("" when none yet).
+    pub last_copy: String,
+    pub last_copy_at: String,
+    /// Why the last copy could not be made ("" when it went fine).
+    pub last_error: String,
+}
+
+impl Default for CloudConfig {
+    fn default() -> Self {
+        CloudConfig { folder: String::new(), keep: CLOUD_KEEP_DEFAULT, last_copy: String::new(), last_copy_at: String::new(), last_error: String::new() }
+    }
+}
+
+pub const CLOUD_KEEP_DEFAULT: u32 = 10;
+pub const CLOUD_KEEP_MAX: u32 = 100;
+const CLOUD_FILE: &str = "nube-partidas.json";
+
+/// Where the settings are: beside launcher.json. Ocaso's commands set it from the app's folder; before
+/// one runs, the same folder Tauri uses on Windows (%APPDATA%\es.ocaso.launcher).
+static CLOUD_CFG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+pub fn set_cloud_config_dir(app_dir: &Path) {
+    *CLOUD_CFG.lock().unwrap() = Some(app_dir.join(CLOUD_FILE));
+}
+
+fn cloud_config_file() -> Option<PathBuf> {
+    if let Some(p) = CLOUD_CFG.lock().unwrap().clone() {
+        return Some(p);
+    }
+    // Tests never reach the player's real settings unless they set a folder themselves.
+    if cfg!(test) {
+        return None;
+    }
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("es.ocaso.launcher").join(CLOUD_FILE))
+}
+
+pub fn load_cloud(file: &Path) -> CloudConfig {
+    let mut c: CloudConfig = fs::read_to_string(file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    c.keep = c.keep.clamp(1, CLOUD_KEEP_MAX);
+    c
+}
+
+fn save_cloud(file: &Path, c: &CloudConfig) -> Res<()> {
+    if let Some(d) = file.parent() {
+        fs::create_dir_all(d).map_err(err("crear la carpeta de configuración"))?;
+    }
+    crate::util::write_atomic(file, serde_json::to_string_pretty(c).unwrap().as_bytes())
+}
+
+fn profile_slug(p: Profile) -> &'static str {
+    match p {
+        Profile::Main => "historia",
+        Profile::Sandbox => "sandbox",
+        Profile::Coop => "online",
+    }
+}
+
+/// The folder a profile's copies go to inside the chosen one.
+pub fn cloud_dir(folder: &Path, profile: Profile) -> PathBuf {
+    folder.join("Ocaso").join(format!("partidas-{}", profile_slug(profile)))
+}
+
+fn is_ours(name: &str) -> bool {
+    (name.starts_with("auto-") || name.starts_with("manual-")) && name.ends_with(".zip")
+}
+
+/// Copies one backup zip into the cloud folder (under another name until complete) and keeps the
+/// newest `keep` of the zips Ocaso put there.
+pub fn mirror(zip: &Path, folder: &Path, profile: Profile, keep: u32) -> Res<PathBuf> {
+    if !folder.is_dir() {
+        return Err(format!("la carpeta de la nube no está ({}): ¿se ha desconectado el disco o se ha cerrado sesión en la nube?", folder.display()));
+    }
+    let dir = cloud_dir(folder, profile);
+    fs::create_dir_all(&dir).map_err(err("crear la carpeta en la nube"))?;
+    let name = zip.file_name().ok_or("copia sin nombre")?.to_string_lossy().into_owned();
+    let dest = dir.join(&name);
+    let part = dir.join(format!("~{name}.part"));
+    if let Err(e) = fs::copy(zip, &part) {
+        let _ = fs::remove_file(&part);
+        return Err(format!("copiar a la nube: {e}"));
+    }
+    if let Err(e) = fs::rename(&part, &dest) {
+        let _ = fs::remove_file(&part);
+        return Err(format!("copiar a la nube: {e}"));
+    }
+    rotate_cloud(&dir, keep);
+    Ok(dest)
+}
+
+/// Keeps the newest `keep` zips Ocaso made in `dir` (its auto-/manual- names), by their time stamp.
+fn rotate_cloud(dir: &Path, keep: u32) {
+    let mut ours: Vec<String> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| is_ours(n)).collect();
+    ours.sort_by(|a, b| stamp_part(b).cmp(stamp_part(a)));
+    for n in ours.into_iter().skip(keep.max(1) as usize) {
+        let _ = fs::remove_file(dir.join(n));
+    }
+}
+
+fn mirror_configured(cfg_file: &Path, zip: &Path, profile: Profile) {
+    let mut c = load_cloud(cfg_file);
+    if c.folder.is_empty() {
+        return;
+    }
+    match mirror(zip, Path::new(&c.folder), profile, c.keep) {
+        Ok(dest) => {
+            c.last_copy = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            c.last_copy_at = chrono::Local::now().format("%d/%m/%Y %H:%M").to_string();
+            c.last_error.clear();
+        }
+        Err(e) => c.last_error = e,
+    }
+    let _ = save_cloud(cfg_file, &c);
+}
+
+/// The copies in the cloud folder for a profile, newest first.
+pub fn list_cloud(folder: &Path, profile: Profile) -> Vec<Backup> {
+    list_zips(&cloud_dir(folder, profile)).into_iter().filter(|b| is_ours(&b.name)).collect()
+}
+
+/// Puts a copy from the cloud folder in place of the profile's saves: checked like an imported zip
+/// (only this game's saves), read from a local copy (so the backup made first, which also goes to the
+/// cloud and may rotate the oldest away, never pulls it from under the restore), current saves zipped
+/// first.
+pub fn restore_cloud(paths: &Paths, profile: Profile, folder: &Path, file: &str, keep_auto: u32) -> Res<String> {
+    ensure_not_running("restaurar partidas")?;
+    let dir = cloud_dir(folder, profile).canonicalize().map_err(|_| "la carpeta de la nube no está".to_string())?;
+    let zip = PathBuf::from(file).canonicalize().map_err(|_| "esa copia ya no está en la nube".to_string())?;
+    if zip.parent() != Some(dir.as_path()) || !zip.file_name().is_some_and(|n| is_ours(&n.to_string_lossy())) {
+        return Err("esa copia no es de la carpeta de la nube de este perfil".into());
+    }
+    let local = std::env::temp_dir().join(format!("ocaso-nube-{}-{}.zip", std::process::id(), stamp()));
+    fs::copy(&zip, &local).map_err(err("traer la copia de la nube (si la nube aún la está bajando, espera un poco)"))?;
+    let r = (|| {
+        let preview = inspect_import(&local.to_string_lossy())?;
+        put_zip_in_place(paths, profile, &local, &preview.prefix, "antes-de-restaurar-nube", keep_auto, false)
+    })();
+    let _ = fs::remove_file(&local);
+    r
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CloudSuggestion {
+    /// "OneDrive", "OneDrive (trabajo)", "Dropbox", "Google Drive".
+    pub name: String,
+    pub path: String,
+}
+
+/// The `UserFolder` value as `reg query` prints it.
+pub fn parse_reg_sz(out: &str, value: &str) -> Option<String> {
+    out.lines().find_map(|l| {
+        let t = l.trim();
+        let rest = t.strip_prefix(value)?.trim_start();
+        let v = rest.strip_prefix("REG_EXPAND_SZ").or_else(|| rest.strip_prefix("REG_SZ"))?.trim();
+        (!v.is_empty()).then(|| v.to_string())
+    })
+}
+
+/// Cloud folders found on this PC, as suggestions: OneDrive (%OneDrive% and its registry key), the
+/// work OneDrive, Dropbox and Google Drive's usual places. Nothing is chosen for the player.
+pub fn cloud_suggestions() -> Vec<CloudSuggestion> {
+    let mut v: Vec<CloudSuggestion> = vec![];
+    let mut add = |name: &str, p: PathBuf| {
+        if p.is_dir() && !v.iter().any(|s| Path::new(&s.path) == p) {
+            v.push(CloudSuggestion { name: name.into(), path: p.to_string_lossy().into_owned() });
+        }
+    };
+    if let Some(p) = std::env::var_os("OneDriveConsumer").or_else(|| std::env::var_os("OneDrive")) {
+        add("OneDrive", PathBuf::from(p));
+    }
+    let reg = crate::util::hidden_command("reg").args(["query", r"HKCU\Software\Microsoft\OneDrive", "/v", "UserFolder"]).output();
+    if let Some(p) = reg.ok().and_then(|o| parse_reg_sz(&String::from_utf8_lossy(&o.stdout), "UserFolder")) {
+        add("OneDrive", PathBuf::from(p));
+    }
+    if let Some(p) = std::env::var_os("OneDriveCommercial") {
+        add("OneDrive (trabajo)", PathBuf::from(p));
+    }
+    if let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
+        add("Dropbox", home.join("Dropbox"));
+    }
+    for d in [r"G:\Mi unidad", r"G:\My Drive"] {
+        add("Google Drive", PathBuf::from(d));
+    }
+    v
+}
+
+#[derive(Serialize)]
+pub struct CloudView {
+    pub folder: String,
+    pub keep: u32,
+    pub last_copy: String,
+    pub last_copy_at: String,
+    pub last_error: String,
+    /// The folder exists now (a disconnected drive or a signed-out cloud says no).
+    pub folder_ok: bool,
+    /// Where this profile's copies go.
+    pub target: String,
+    pub suggestions: Vec<CloudSuggestion>,
+    pub copies: Vec<Backup>,
+}
+
+fn cloud_view(cfg_file: &Path, profile: Profile, suggestions: Vec<CloudSuggestion>) -> CloudView {
+    let c = load_cloud(cfg_file);
+    let folder = Path::new(&c.folder);
+    let on = !c.folder.is_empty();
+    CloudView {
+        folder_ok: on && folder.is_dir(),
+        target: if on { cloud_dir(folder, profile).to_string_lossy().into_owned() } else { String::new() },
+        copies: if on { list_cloud(folder, profile) } else { vec![] },
+        folder: c.folder,
+        keep: c.keep,
+        last_copy: c.last_copy,
+        last_copy_at: c.last_copy_at,
+        last_error: c.last_error,
+        suggestions,
+    }
+}
+
+/// Turns the cloud copy on (a folder that exists and can be written to) or off ("").
+pub fn set_cloud(cfg_file: &Path, folder: &str, keep: u32) -> Res<()> {
+    let mut c = load_cloud(cfg_file);
+    let folder = folder.trim().trim_matches('"');
+    if !folder.is_empty() {
+        let p = Path::new(folder);
+        if !p.is_dir() {
+            return Err(format!("no encuentro la carpeta {folder}"));
+        }
+        let probe = p.join("Ocaso");
+        fs::create_dir_all(&probe).map_err(err("crear la carpeta Ocaso en la nube"))?;
+        let test = probe.join(format!(".ocaso-prueba-{}", std::process::id()));
+        fs::write(&test, b"ok").map_err(|e| format!("no se puede escribir en {folder}: {e}"))?;
+        let _ = fs::remove_file(&test);
+    }
+    if c.folder != folder {
+        c.last_error.clear();
+        c.last_copy.clear();
+        c.last_copy_at.clear();
+    }
+    c.folder = folder.to_string();
+    c.keep = keep.clamp(1, CLOUD_KEEP_MAX);
+    save_cloud(cfg_file, &c)
+}
+
+// ---------- commands ----------
+
+fn cfg_file(state: &tauri::State<'_, crate::AppState>) -> PathBuf {
+    set_cloud_config_dir(&state.app_dir);
+    state.app_dir.join(CLOUD_FILE)
+}
+
+#[tauri::command]
+pub async fn saves_cloud_state(state: tauri::State<'_, crate::AppState>, profile: String) -> Res<CloudView> {
+    let prof = Profile::parse(&profile)?;
+    let f = cfg_file(&state);
+    crate::blocking(move || Ok(cloud_view(&f, prof, cloud_suggestions()))).await
+}
+
+#[tauri::command]
+pub async fn saves_cloud_set(state: tauri::State<'_, crate::AppState>, profile: String, folder: String, keep: u32) -> Res<CloudView> {
+    let prof = Profile::parse(&profile)?;
+    let f = cfg_file(&state);
+    crate::blocking(move || {
+        set_cloud(&f, &folder, keep)?;
+        Ok(cloud_view(&f, prof, cloud_suggestions()))
+    })
+    .await
+}
+
+/// Copies the newest backup of the profile to the cloud folder now (makes one when there is none).
+#[tauri::command]
+pub async fn saves_cloud_copy_now(state: tauri::State<'_, crate::AppState>, profile: String) -> Res<String> {
+    let prof = Profile::parse(&profile)?;
+    let f = cfg_file(&state);
+    let p = crate::paths(&state)?;
+    let keep = state.cfg.lock().unwrap().keep_auto_backups;
+    crate::blocking(move || {
+        let c = load_cloud(&f);
+        if c.folder.is_empty() {
+            return Err("elige antes una carpeta de la nube".into());
+        }
+        let name = match list_backups(&p, prof).into_iter().next() {
+            Some(b) => {
+                mirror_configured(&f, Path::new(&b.file), prof);
+                b.name
+            }
+            // backup() copies it to the cloud itself
+            None => backup(&p, prof, "nube", false, keep)?.map(|b| b.name).ok_or("no hay partidas que copiar en este perfil")?,
+        };
+        let after = load_cloud(&f);
+        if !after.last_error.is_empty() {
+            return Err(after.last_error);
+        }
+        Ok(name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn saves_cloud_restore(state: tauri::State<'_, crate::AppState>, profile: String, file: String) -> Res<String> {
+    let prof = Profile::parse(&profile)?;
+    let f = cfg_file(&state);
+    let p = crate::paths(&state)?;
+    let keep = state.cfg.lock().unwrap().keep_auto_backups;
+    crate::blocking(move || {
+        let c = load_cloud(&f);
+        if c.folder.is_empty() {
+            return Err("la copia en la nube está apagada".into());
+        }
+        restore_cloud(&p, prof, Path::new(&c.folder), &file, keep)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod import_tests {
     use super::*;
@@ -521,5 +863,90 @@ mod import_tests {
         assert_eq!((slot.as_str(), v), ("SARC0015~ab12", 270));
         assert_eq!(save_parts("0009000000000001/00000000-0000-0000-0000-00007952987a/Player~1/v78/manifest").unwrap().0, "");
         assert!(save_parts("fotos/vacaciones/v1/0").is_none());
+    }
+}
+
+#[cfg(test)]
+mod cloud_tests {
+    use super::*;
+
+    fn fake_port(tag: &str) -> (PathBuf, Paths) {
+        let root = std::env::temp_dir().join(format!("ocaso-nube-{tag}-{}-{}", std::process::id(), stamp()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(root.join("data")).unwrap();
+        fs::write(root.join("bin").join("larp.exe"), b"MZ").unwrap();
+        let paths = Paths::new(&root.to_string_lossy()).unwrap();
+        (root, paths)
+    }
+
+    /// One story save as the game writes it: ASAV header with the slot's name in UTF-16.
+    fn write_save(paths: &Paths, title: &str) {
+        let slot = paths.saves_dir(Profile::Main).join("0009000000000001").join("00000000-0000-0000-0000-00007952987a").join("SARC0001~ab12").join("v1");
+        fs::create_dir_all(&slot).unwrap();
+        let mut head = vec![0u8; 0x128];
+        head[..4].copy_from_slice(b"ASAV");
+        for (i, u) in title.encode_utf16().enumerate() {
+            head[0x28 + i * 2..0x2A + i * 2].copy_from_slice(&u.to_le_bytes());
+        }
+        fs::write(slot.join("0"), head).unwrap();
+    }
+
+    #[test]
+    fn the_onedrive_folder_is_read_from_the_registry() {
+        let out = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\OneDrive\r\n    UserFolder    REG_SZ    C:\\Users\\Pepe\\OneDrive\r\n\r\n";
+        assert_eq!(parse_reg_sz(out, "UserFolder").as_deref(), Some("C:\\Users\\Pepe\\OneDrive"));
+        assert_eq!(parse_reg_sz("ERROR: no existe", "UserFolder"), None);
+    }
+
+    #[test]
+    fn copies_go_to_the_cloud_rotate_and_come_back() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (root, paths) = fake_port("ida");
+        let cloud = root.join("OneDrive");
+        let cfg = root.join("ajustes").join(CLOUD_FILE);
+        // a folder that is not there is refused; the keep limit is clamped
+        assert!(set_cloud(&cfg, &cloud.to_string_lossy(), 3).is_err());
+        fs::create_dir_all(&cloud).unwrap();
+        set_cloud(&cfg, &cloud.to_string_lossy(), 0).unwrap();
+        assert_eq!(load_cloud(&cfg).keep, 1);
+        set_cloud(&cfg, &cloud.to_string_lossy(), 2).unwrap();
+
+        write_save(&paths, "Puerto");
+        let first = backup(&paths, Profile::Main, "", true, 10).unwrap().unwrap();
+        mirror_configured(&cfg, Path::new(&first.file), Profile::Main);
+        let c = load_cloud(&cfg);
+        assert!(c.last_error.is_empty() && c.last_copy == first.name);
+        // a file of the player's in the same folder is never touched by the rotation
+        fs::write(cloud_dir(&cloud, Profile::Main).join("mis-notas.txt"), b"x").unwrap();
+        for n in 0..3 {
+            let z = backup_dir(&paths, Profile::Main).join(format!("auto-20990101-00000{n}.zip"));
+            fs::copy(&first.file, &z).unwrap();
+            mirror(&z, &cloud, Profile::Main, 2).unwrap();
+        }
+        let left = list_cloud(&cloud, Profile::Main);
+        assert_eq!(left.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["auto-20990101-000002.zip", "auto-20990101-000001.zip"]);
+        assert!(cloud_dir(&cloud, Profile::Main).join("mis-notas.txt").is_file());
+        let view = cloud_view(&cfg, Profile::Main, vec![]);
+        assert!(view.folder_ok && view.copies.len() == 2 && view.target.ends_with("partidas-historia"));
+
+        // restore from the cloud: the saves come back, the current ones are zipped first
+        write_save(&paths, "Otra");
+        let before = restore_cloud(&paths, Profile::Main, &cloud, &left[0].file, 10).unwrap();
+        assert!(before.contains("antes-de-restaurar-nube"));
+        assert_eq!(list_slots(&paths, Profile::Main)[0].name, "Puerto");
+        // only zips of that profile's cloud folder are accepted
+        assert!(restore_cloud(&paths, Profile::Main, &cloud, &first.file, 10).is_err());
+        assert!(restore_cloud(&paths, Profile::Sandbox, &cloud, &left[0].file, 10).is_err());
+
+        // a folder that went away is noted, and the local copy stays
+        fs::remove_dir_all(&cloud).unwrap();
+        mirror_configured(&cfg, Path::new(&first.file), Profile::Main);
+        assert!(load_cloud(&cfg).last_error.contains("no está"));
+        assert!(Path::new(&first.file).is_file());
+        // off
+        set_cloud(&cfg, "", 5).unwrap();
+        assert!(cloud_view(&cfg, Profile::Main, vec![]).copies.is_empty());
+        let _ = fs::remove_dir_all(&root);
     }
 }

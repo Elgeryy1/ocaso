@@ -13,7 +13,7 @@
 //! A trainer (a menu with god mode and the like) is never loaded in co-op: its library mod is not
 //! enabled there, and co-op does not start while one sits beside the exe.
 
-use crate::util::{err, Paths, Res};
+use crate::util::{err, Paths, Profile, Res};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
@@ -98,6 +98,10 @@ pub struct Entry {
     /// either one (a ViceHook plugin runs with Kerosene, which ships ViceHook, or ViceHook alone).
     #[serde(default)]
     pub requires: Vec<String>,
+    /// The keys it takes in the game ("F11", "Ctrl+Shift+O"): only the ones that work anywhere (open
+    /// its menu, turn it on), never the keys inside its menu. A build can say otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hotkeys: Vec<String>,
     pub builds: Vec<Build>,
 }
 
@@ -134,6 +138,9 @@ pub struct Build {
     /// Settings files beside the exe that are never overwritten once there.
     #[serde(default)]
     pub keep: Vec<String>,
+    /// The keys of this version, when they differ from the mod's `hotkeys`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hotkeys: Vec<String>,
 }
 
 /// What Ocaso installed, in enhanced\tienda\<id>.json.
@@ -163,6 +170,9 @@ pub struct Installed {
     /// (what the mod wrote while playing) come along.
     #[serde(default)]
     pub shipped: Vec<String>,
+    /// The keys its version takes (from the catalogue when it was installed).
+    #[serde(default)]
+    pub hotkeys: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -180,6 +190,8 @@ pub struct Offer {
     pub versions: Vec<String>,
     /// Why it cannot be installed now (another mod uses its loader...), "" when it can.
     pub blocked: String,
+    /// Its keys that the port or an installed mod also use (a warning, never a block).
+    pub clashes: Vec<HotkeyClash>,
 }
 
 #[derive(Serialize, Clone)]
@@ -325,6 +337,10 @@ fn check_entry(e: &Entry, b: &Build) -> Res<()> {
     if b.version.is_empty() || b.version.contains(['/', '\\', ':']) {
         return Err(format!("{}: versión no válida", e.name));
     }
+    let keys = e.hotkeys.iter().chain(&b.hotkeys);
+    if e.hotkeys.len() > MAX_HOTKEYS || b.hotkeys.len() > MAX_HOTKEYS || keys.clone().any(|k| normalize_hotkey(k).is_none()) {
+        return Err(format!("{}: teclas no válidas", e.name));
+    }
     Ok(())
 }
 
@@ -400,6 +416,10 @@ fn blocked(paths: &Paths, e: &Entry, mine: &[Installed]) -> String {
 pub fn shop(paths: &Paths, port_name: &str, catalog: Res<Catalog>) -> Shop {
     let kind = port_kind(paths);
     let mine = installed(paths);
+    let keyed: Vec<ModKeys> = {
+        let entries = catalog.as_ref().map(|c| c.mods.as_slice()).unwrap_or(&[]);
+        mine.iter().map(|i| mod_keys(paths, i, entries.iter().find(|e| e.id == i.id))).collect()
+    };
     let mut s = Shop { port_name: port_name.to_string(), port_kind: kind.to_string(), offers: vec![], packs: vec![], orphans: vec![], error: String::new() };
     match catalog {
         Ok(c) => {
@@ -423,7 +443,9 @@ pub fn shop(paths: &Paths, port_name: &str, catalog: Res<Catalog>) -> Shop {
                 }
                 versions.sort_by(|a, b| cmp_version(b, a));
                 let blocked = blocked(paths, &e, &mine);
-                s.offers.push(Offer { entry: e, build: b, installed, update, versions, blocked });
+                let keys = keyed.iter().find(|k| k.id == e.id).map(|k| k.keys.clone()).unwrap_or_else(|| effective_hotkeys(&e, &b));
+                let clashes = clashes_for(kind, &e.id, &keys, &e.requires, &keyed);
+                s.offers.push(Offer { entry: e, build: b, installed, update, versions, blocked, clashes });
             }
             for p in c.packs {
                 let missing: Vec<String> = p.mods.iter().filter(|m| !s.offers.iter().any(|o| &o.entry.id == *m)).cloned().collect();
@@ -504,6 +526,352 @@ pub fn plan(all: &[Entry], kind: &str, mine: &[Installed], ids: &[String]) -> Re
         }
     }
     Ok(out)
+}
+
+// ---------- the keys mods take, and where they meet ----------
+
+/// At most this many keys per mod or build in the catalogue.
+const MAX_HOTKEYS: usize = 8;
+
+/// The keys each port answers to in the game by itself (LarpCity 1.3 gameinput/mouse.rs and the
+/// overlays; VODKA README «Overlays» and «Other shortcuts»).
+pub const PORT_KEYS: &[(&str, &str, &str)] = &[
+    ("larpcity", "F5", "controles a pie mientras conduces"),
+    ("larpcity", "F6", "soltar o atrapar el ratón"),
+    ("larpcity", "F7", "vista en primera persona"),
+    ("larpcity", "F8", "centrado de la cámara del vehículo"),
+    ("larpcity", "F9", "panel de rendimiento"),
+    ("larpcity", "F10", "menú de ajustes"),
+    ("vodka", "F5", "controles a pie mientras conduces"),
+    ("vodka", "F6", "soltar o atrapar el ratón"),
+    ("vodka", "F7", "vista en primera persona"),
+    ("vodka", "F8", "centrado de la cámara del vehículo"),
+    ("vodka", "F9", "panel de rendimiento"),
+    ("vodka", "F10", "menú de ajustes"),
+    ("vodka", "F11", "descartar los avisos de rendimiento (desde VODKA 0.7.6)"),
+];
+
+/// SumoNoir Achievements: its list key lives in `<data>\achievements\config.ini` (key = F11 by
+/// default, README «Settings»), one per profile because it follows LARP_DATA_DIR.
+pub const ACHIEVEMENTS_ID: &str = "larp-achievements";
+
+fn key_part(part: &str) -> Option<String> {
+    let low = part.trim().to_lowercase();
+    let named = match low.as_str() {
+        "ctrl" | "control" => "Ctrl",
+        "shift" | "mayús" | "mayus" => "Shift",
+        "alt" => "Alt",
+        "insert" | "ins" | "insertar" => "Insert",
+        "delete" | "del" | "supr" => "Delete",
+        "home" | "inicio" => "Home",
+        "end" | "fin" => "End",
+        "pgup" | "pageup" | "repág" | "repag" => "PgUp",
+        "pgdn" | "pagedown" | "avpág" | "avpag" => "PgDn",
+        "up" | "arriba" => "Up",
+        "down" | "abajo" => "Down",
+        "left" | "izquierda" => "Left",
+        "right" | "derecha" => "Right",
+        "space" | "espacio" => "Space",
+        "tab" => "Tab",
+        "enter" | "intro" | "return" => "Enter",
+        "esc" | "escape" => "Esc",
+        "backspace" => "Backspace",
+        "pause" | "pausa" => "Pause",
+        "scrolllock" => "ScrollLock",
+        "printscreen" | "impr" => "PrintScreen",
+        "capslock" => "CapsLock",
+        "numlock" => "NumLock",
+        "menu" => "Menu",
+        _ => "",
+    };
+    if !named.is_empty() {
+        return Some(named.into());
+    }
+    if let Some(n) = low.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()) {
+        return (1..=24).contains(&n).then(|| format!("F{n}"));
+    }
+    if let Some(n) = low.strip_prefix("num").and_then(|n| n.parse::<u8>().ok()) {
+        return (n <= 9).then(|| format!("Num{n}"));
+    }
+    let mut chars = low.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.is_ascii_alphanumeric() => Some(c.to_ascii_uppercase().to_string()),
+        (Some(c), None) if ";=,-./`[\\]'".contains(c) => Some(c.to_string()),
+        _ => None,
+    }
+}
+
+/// "ctrl + shift + o" to "Ctrl+Shift+O": up to three keys, modifiers first (Ctrl, Shift, Alt) and
+/// one other key last. None for a name it does not know, a repeated key or modifiers alone.
+pub fn normalize_hotkey(s: &str) -> Option<String> {
+    let parts: Vec<String> = s.split('+').map(key_part).collect::<Option<Vec<_>>>()?;
+    if parts.is_empty() || parts.len() > 3 {
+        return None;
+    }
+    let is_mod = |p: &String| matches!(p.as_str(), "Ctrl" | "Shift" | "Alt");
+    let keys: Vec<&String> = parts.iter().filter(|p| !is_mod(p)).collect();
+    if keys.len() != 1 {
+        return None;
+    }
+    let mut out: Vec<&str> = vec![];
+    for m in ["Ctrl", "Shift", "Alt"] {
+        match parts.iter().filter(|p| p.as_str() == m).count() {
+            0 => {}
+            1 => out.push(m),
+            _ => return None,
+        }
+    }
+    out.push(keys[0]);
+    Some(out.join("+"))
+}
+
+/// The keys a build takes: its own list, else the mod's.
+pub fn effective_hotkeys(e: &Entry, b: &Build) -> Vec<String> {
+    let v = if b.hotkeys.is_empty() { &e.hotkeys } else { &b.hotkeys };
+    v.iter().filter_map(|k| normalize_hotkey(k)).collect()
+}
+
+/// An installed mod and the keys it takes now.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ModKeys {
+    pub id: String,
+    pub name: String,
+    pub keys: Vec<String>,
+    #[serde(skip)]
+    pub requires: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct HotkeyClash {
+    pub key: String,
+    /// The mod looked at.
+    pub name: String,
+    /// The port ("VODKA", "LarpCity") or the other mod that also uses the key.
+    pub with: String,
+    /// What the port does with it ("" for a mod).
+    pub what: String,
+    pub port: bool,
+}
+
+fn port_title(kind: &str) -> &'static str {
+    if kind == "vodka" { "VODKA" } else { "LarpCity" }
+}
+
+/// The data folders of a port's profiles that exist (historia first).
+fn data_dirs(paths: &Paths) -> Vec<PathBuf> {
+    [Profile::Main, Profile::Sandbox, Profile::Coop].into_iter().map(|p| paths.data_dir(p)).filter(|d| d.is_dir()).collect()
+}
+
+/// The `key = ...` value of an ini text, normalised.
+pub fn ini_key(text: &str, name: &str) -> Option<String> {
+    text.lines().find_map(|l| {
+        let l = l.split([';', '#']).next().unwrap_or("").trim();
+        let (k, v) = l.split_once('=')?;
+        (k.trim().eq_ignore_ascii_case(name)).then(|| normalize_hotkey(v.trim())).flatten()
+    })
+}
+
+/// The list key SumoNoir Achievements reads in historia, when its config.ini says one.
+fn achievements_key(paths: &Paths) -> Option<String> {
+    let f = paths.data_dir(Profile::Main).join("achievements").join("config.ini");
+    ini_key(&crate::ini::read_text(&f).ok()?, "key")
+}
+
+/// The keys an installed mod takes now: what its config says when Ocaso knows where (SumoNoir
+/// Achievements), else what the catalogue said when it was installed, else the catalogue's now.
+pub fn mod_keys(paths: &Paths, i: &Installed, entry: Option<&Entry>) -> ModKeys {
+    let mut keys = i.hotkeys.clone();
+    if keys.is_empty() {
+        if let Some(e) = entry {
+            if let Some(b) = e.builds.iter().find(|b| b.version == i.version).cloned().or_else(|| pick_build(e, port_kind(paths), None)) {
+                keys = effective_hotkeys(e, &b);
+            }
+        }
+    }
+    if i.id == ACHIEVEMENTS_ID {
+        if let Some(k) = achievements_key(paths) {
+            keys = vec![k];
+        }
+    }
+    ModKeys { id: i.id.clone(), name: i.name.clone(), keys, requires: i.requires.clone() }
+}
+
+fn related(a_id: &str, a_req: &[String], b_id: &str, b_req: &[String]) -> bool {
+    a_req.iter().any(|r| r.split('|').any(|x| x == b_id)) || b_req.iter().any(|r| r.split('|').any(|x| x == a_id))
+}
+
+/// The keys of mod `id` that the port or another of `others` also take. A mod and one it needs are
+/// made to work together (a Kerosene addon in Kerosene's menu): they never count.
+pub fn clashes_for(kind: &str, id: &str, keys: &[String], requires: &[String], others: &[ModKeys]) -> Vec<HotkeyClash> {
+    let name = others.iter().find(|o| o.id == id).map(|o| o.name.clone()).unwrap_or_else(|| id.to_string());
+    let mut v = vec![];
+    for k in keys {
+        for (_, pk, what) in PORT_KEYS.iter().filter(|(kd, pk, _)| *kd == kind && pk == k) {
+            v.push(HotkeyClash { key: pk.to_string(), name: name.clone(), with: port_title(kind).into(), what: what.to_string(), port: true });
+        }
+        for o in others.iter().filter(|o| o.id != id && !related(id, requires, &o.id, &o.requires)) {
+            if o.keys.iter().any(|ok| ok == k) {
+                v.push(HotkeyClash { key: k.clone(), name: name.clone(), with: o.name.clone(), what: String::new(), port: false });
+            }
+        }
+    }
+    v
+}
+
+/// One sentence for the player after an install: "Ojo, teclas repetidas: F11 (VODKA), F4 (Kerosene)."
+/// Only keys and names inside, so the English page can translate it with one pattern.
+pub fn clash_sentence(cl: &[HotkeyClash], changeable: bool) -> String {
+    let parts: Vec<String> = cl.iter().map(|c| format!("{} ({})", c.key, c.with)).collect();
+    let mut s = format!("Ojo, teclas repetidas: {}.", parts.join(", "));
+    if changeable {
+        s.push_str(" Puedes cambiar la suya en «teclas de los mods».");
+    }
+    s
+}
+
+/// A key Ocaso can change for the player, in a file the mod documents.
+#[derive(Serialize, Clone, Debug)]
+pub struct KeyChange {
+    pub id: String,
+    pub name: String,
+    pub current: String,
+    /// A key nothing else here uses, to offer.
+    pub suggested: String,
+    /// The config.ini files it is changed in (historia first).
+    pub files: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct HotkeyReport {
+    pub port_kind: String,
+    pub port_name: String,
+    /// (key, what the port does with it).
+    pub port_keys: Vec<(String, String)>,
+    pub mods: Vec<ModKeys>,
+    pub clashes: Vec<HotkeyClash>,
+    pub achievements: Option<KeyChange>,
+}
+
+/// A single key the list cannot take, as SumoNoir Achievements itself refuses it (config.rs
+/// `key_taken`: the list's own keys, the modifiers alone and F6 to F10, which larp takes).
+fn achievements_refuses(key: &str) -> bool {
+    matches!(key, "Backspace" | "Tab" | "Enter" | "Ctrl" | "Shift" | "Alt" | "Esc" | "PgUp" | "PgDn" | "Left" | "Up" | "Right" | "Down" | "F6" | "F7" | "F8" | "F9" | "F10")
+}
+
+fn files_for_achievements(paths: &Paths) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = data_dirs(paths).into_iter().map(|d| d.join("achievements")).filter(|d| d.is_dir()).map(|d| d.join("config.ini")).collect();
+    if v.is_empty() {
+        v.push(paths.data_dir(Profile::Main).join("achievements").join("config.ini"));
+    }
+    v
+}
+
+/// Every key in this port: the port's own, each installed mod's, and where two meet.
+pub fn hotkey_report(paths: &Paths, port_name: &str, catalog: Option<&Catalog>) -> HotkeyReport {
+    let kind = port_kind(paths);
+    let mine = installed(paths);
+    let entries = catalog.map(|c| c.mods.as_slice()).unwrap_or(&[]);
+    let mods: Vec<ModKeys> = mine.iter().map(|i| mod_keys(paths, i, entries.iter().find(|e| e.id == i.id))).collect();
+    let mut clashes = vec![];
+    for (n, m) in mods.iter().enumerate() {
+        // Each mod against the port, and against the mods after it (each pair once).
+        let mut pool: Vec<ModKeys> = mods[n + 1..].to_vec();
+        pool.push(m.clone());
+        let found = clashes_for(kind, &m.id, &m.keys, &m.requires, &pool);
+        let (port, other): (Vec<_>, Vec<_>) = found.into_iter().partition(|c| c.port);
+        clashes.extend(port);
+        clashes.extend(other);
+    }
+    let achievements = mods.iter().find(|m| m.id == ACHIEVEMENTS_ID).map(|m| {
+        let current = m.keys.first().cloned().unwrap_or_else(|| "F11".into());
+        let taken = |k: &str| PORT_KEYS.iter().any(|(kd, pk, _)| *kd == kind && *pk == k) || mods.iter().any(|o| o.id != m.id && o.keys.iter().any(|x| x == k));
+        let suggested = ["F12", "Ctrl+F11", "Ctrl+Shift+F11", "Ctrl+Shift+L"].into_iter().find(|k| !taken(k) && *k != current).unwrap_or("Ctrl+Shift+L").to_string();
+        KeyChange { id: m.id.clone(), name: m.name.clone(), current, suggested, files: files_for_achievements(paths).iter().map(|p| p.to_string_lossy().into_owned()).collect() }
+    });
+    HotkeyReport {
+        port_kind: kind.into(),
+        port_name: port_name.into(),
+        port_keys: PORT_KEYS.iter().filter(|(kd, _, _)| *kd == kind).map(|(_, k, w)| (k.to_string(), w.to_string())).collect(),
+        mods,
+        clashes,
+        achievements,
+    }
+}
+
+/// `name = value` in an ini text: the first such line is replaced (its comment and line ending
+/// kept out), or the line is added at the end. Nothing else changes.
+pub fn set_ini_value(text: &str, name: &str, value: &str) -> String {
+    let crlf = text.contains("\r\n");
+    let nl = if crlf { "\r\n" } else { "\n" };
+    let mut done = false;
+    let mut out: Vec<String> = vec![];
+    for line in text.split('\n') {
+        let (body, cr) = match line.strip_suffix('\r') { Some(b) => (b, "\r"), None => (line, "") };
+        let code = body.split([';', '#']).next().unwrap_or("");
+        let is_it = code.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(name));
+        if is_it && !done {
+            out.push(format!("{name} = {value}{cr}"));
+            done = true;
+        } else {
+            out.push(format!("{body}{cr}"));
+        }
+    }
+    let mut s = out.join("\n");
+    if !done {
+        if !s.is_empty() && !s.ends_with('\n') {
+            s.push_str(nl);
+        }
+        s.push_str(&format!("{name} = {value}{nl}"));
+    }
+    s
+}
+
+/// Changes SumoNoir Achievements' list key in every profile's config.ini (a copy of each first, in
+/// enhanced\backups\config). Refused for a key the mod itself refuses or the port uses.
+pub fn set_achievements_key(paths: &Paths, key: &str) -> Res<String> {
+    crate::util::ensure_no_port_running("cambiar la tecla de un mod")?;
+    if !installed(paths).iter().any(|i| i.id == ACHIEVEMENTS_ID) {
+        return Err("SumoNoir Achievements no está instalado en este port".into());
+    }
+    let key = normalize_hotkey(key).ok_or("esa tecla no la conozco: usa una como F12 o Ctrl+Mayús+L")?;
+    if achievements_refuses(&key) {
+        return Err(format!("{key} sola no vale: el mod la reserva para su lista o para el port (F6 a F10). Usa otra, o combínala con Ctrl, Mayús o Alt"));
+    }
+    let kind = port_kind(paths);
+    if let Some((_, _, what)) = PORT_KEYS.iter().find(|(kd, pk, _)| *kd == kind && *pk == key) {
+        return Err(format!("{key} ya la usa {} ({what}): elige otra", port_title(kind)));
+    }
+    let files = files_for_achievements(paths);
+    for f in &files {
+        let text = crate::ini::read_text(f).unwrap_or_default();
+        if f.is_file() {
+            crate::util::backup_file(paths, f, "logros")?;
+        } else if let Some(dir) = f.parent() {
+            fs::create_dir_all(dir).map_err(err("crear la carpeta del mod"))?;
+        }
+        crate::util::write_atomic(f, set_ini_value(&text, "key", &key).as_bytes())?;
+    }
+    Ok(format!("La lista de SumoNoir Achievements se abre ahora con {key}."))
+}
+
+#[tauri::command]
+pub async fn shop_hotkeys(state: tauri::State<'_, crate::AppState>) -> Res<HotkeyReport> {
+    let p = crate::paths(&state)?;
+    let name = crate::active_port_name(&state);
+    crate::blocking(move || Ok(hotkey_report(&p, &name, fetch_catalog().ok().as_ref()))).await
+}
+
+/// Changes a mod's key where Ocaso knows its file (only SumoNoir Achievements for now).
+#[tauri::command]
+pub async fn shop_set_mod_key(state: tauri::State<'_, crate::AppState>, id: String, key: String) -> Res<String> {
+    let p = crate::paths(&state)?;
+    crate::blocking(move || {
+        if id != ACHIEVEMENTS_ID {
+            return Err("Ocaso no sabe cambiar la tecla de ese mod: mira su página".into());
+        }
+        set_achievements_key(&p, &key)
+    })
+    .await
 }
 
 // ---------- the versions kept downloaded, and the history ----------
@@ -872,7 +1240,7 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
     // 2. Beside the exe. A file that is ours from the old version is replaced; anything else is
     //    backed up first; settings files in `keep` stay as they are.
     let dir = exe_dir(paths);
-    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone(), conflicts: e.conflicts.clone(), when: now(), shipped };
+    let mut inst = Installed { id: e.id.clone(), name: e.name.clone(), version: b.version.clone(), trainer: e.trainer, loader: e.loader.clone(), library_id: library_id.clone(), placed: vec![], backups: old.as_ref().map(|o| o.backups.clone()).unwrap_or_default(), requires: e.requires.clone(), conflicts: e.conflicts.clone(), when: now(), shipped, hotkeys: effective_hotkeys(e, b) };
     let backup_root = paths.backups().join(format!("tienda-{}-{}", e.id, crate::util::stamp()));
     let prior = inst.backups.len();
     // For the undo: the files this run wrote, and the old version's files it replaced (copied first).
@@ -937,6 +1305,14 @@ fn install_staged(paths: &Paths, e: &Entry, b: &Build, old: Option<Installed>, m
     if !e.how.is_empty() {
         line.push(' ');
         line.push_str(&e.how);
+    }
+    // Keys the port or another mod already use: told now, never a reason to refuse.
+    let others: Vec<ModKeys> = installed(paths).iter().filter(|i| i.id != e.id).map(|i| mod_keys(paths, i, None)).collect();
+    let mine = installed(paths).into_iter().find(|i| i.id == e.id).map(|i| mod_keys(paths, &i, Some(e)).keys).unwrap_or_default();
+    let cl = clashes_for(port_kind(paths), &e.id, &mine, &e.requires, &others);
+    if !cl.is_empty() {
+        line.push(' ');
+        line.push_str(&clash_sentence(&cl, e.id == ACHIEVEMENTS_ID));
     }
     Ok(line)
 }
@@ -1481,6 +1857,83 @@ mod tests {
         println!("{}", remove(&paths, "ocaso-musica").unwrap());
         assert_eq!(foto(&root), antes, "al quitarlo, la carpeta queda como estaba");
         assert_eq!(fs::read(root.join("data").join("partida-de-prueba.sav")).unwrap(), b"partida");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn keys_are_written_one_way() {
+        assert_eq!(normalize_hotkey("f11").as_deref(), Some("F11"));
+        assert_eq!(normalize_hotkey(" shift + ctrl + o ").as_deref(), Some("Ctrl+Shift+O"));
+        assert_eq!(normalize_hotkey("Ctrl+Mayús+F8").as_deref(), Some("Ctrl+Shift+F8"));
+        assert_eq!(normalize_hotkey("AvPág").as_deref(), Some("PgDn"));
+        assert_eq!(normalize_hotkey("Insert").as_deref(), Some("Insert"));
+        for bad in ["", "Ctrl", "Ctrl+Shift", "F25", "Ctrl+Ctrl+A", "A+B", "Ctrl+Shift+Alt+A", "Hyper"] {
+            assert!(normalize_hotkey(bad).is_none(), "{bad}");
+        }
+        let e = Entry { id: "x".into(), hotkeys: vec!["f4".into()], ..Default::default() };
+        assert_eq!(effective_hotkeys(&e, &Build::default()), ["F4"]);
+        assert_eq!(effective_hotkeys(&e, &Build { hotkeys: vec!["F5".into()], ..Default::default() }), ["F5"]);
+    }
+
+    #[test]
+    fn the_catalogue_keys_are_valid_and_achievements_says_f11() {
+        let c = catalog_file();
+        for e in &c.mods {
+            for k in e.hotkeys.iter().chain(e.builds.iter().flat_map(|b| b.hotkeys.iter())) {
+                assert!(normalize_hotkey(k).as_deref() == Some(k.as_str()), "{}: {k} se escribe como {:?}", e.id, normalize_hotkey(k));
+            }
+        }
+        let a = c.mods.iter().find(|e| e.id == ACHIEVEMENTS_ID).unwrap();
+        assert_eq!(effective_hotkeys(a, &a.builds[0]), ["F11"]);
+    }
+
+    #[test]
+    fn clashes_with_the_port_and_other_mods() {
+        let k = |id: &str, name: &str, keys: &[&str], req: &[&str]| ModKeys { id: id.into(), name: name.into(), keys: keys.iter().map(|s| s.to_string()).collect(), requires: req.iter().map(|s| s.to_string()).collect() };
+        let others = vec![k("larp-achievements", "SumoNoir Achievements", &["F11"], &[]), k("riptide", "Riptide", &["F4", "PgUp", "F11"], &[]), k("kerosene", "Kerosene", &["F4"], &[])];
+        // VODKA dismisses its warnings with F11; LarpCity does not use it
+        let c = clashes_for("vodka", "larp-achievements", &["F11".into()], &[], &others);
+        assert_eq!(c.len(), 2);
+        assert!(c[0].port && c[0].with == "VODKA" && c[0].what.contains("avisos"));
+        assert!(!c[1].port && c[1].with == "Riptide");
+        assert_eq!(clashes_for("larpcity", "larp-achievements", &["F11".into()], &[], &others).len(), 1);
+        // a Kerosene addon on Kerosene's own key is how it is meant to work
+        assert!(clashes_for("vodka", "spooner", &["F4".into()], &["kerosene".into()], &[others[2].clone()]).is_empty());
+        let s = clash_sentence(&c, true);
+        assert_eq!(s, "Ojo, teclas repetidas: F11 (VODKA), F11 (Riptide). Puedes cambiar la suya en «teclas de los mods».");
+    }
+
+    #[test]
+    fn an_ini_value_is_changed_and_nothing_else() {
+        let t = "; key: opens the list\r\n;      (larp takes F6, F7, F8, F9, F10)\r\nkey = F11\r\npad = LB+RB+Down\r\n";
+        assert_eq!(set_ini_value(t, "key", "F12"), "; key: opens the list\r\n;      (larp takes F6, F7, F8, F9, F10)\r\nkey = F12\r\npad = LB+RB+Down\r\n");
+        assert_eq!(ini_key(t, "key").as_deref(), Some("F11"));
+        assert_eq!(set_ini_value("theme = own", "key", "F12"), "theme = own\nkey = F12\n");
+        assert_eq!(set_ini_value("", "key", "F12"), "key = F12\n");
+    }
+
+    #[test]
+    fn the_achievements_key_moves_in_every_profile_with_a_copy_first() {
+        crate::util::TEST_IGNORE_RUNNING_GAME.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (root, paths) = fake_larp("teclas");
+        assert!(set_achievements_key(&paths, "F12").is_err(), "not installed");
+        save_installed(&paths, &Installed { id: ACHIEVEMENTS_ID.into(), name: "SumoNoir Achievements".into(), version: "3.1.1".into(), hotkeys: vec!["F11".into()], ..Default::default() }).unwrap();
+        let main = paths.data_dir(Profile::Main).join("achievements");
+        fs::create_dir_all(&main).unwrap();
+        fs::write(main.join("config.ini"), "theme = xbox\nkey = F11\n").unwrap();
+        fs::create_dir_all(paths.data_dir(Profile::Sandbox).join("achievements")).unwrap();
+        let r = hotkey_report(&paths, "LarpCity", None);
+        let a = r.achievements.unwrap();
+        assert_eq!((a.current.as_str(), a.suggested.as_str(), a.files.len()), ("F11", "F12", 2));
+        assert!(r.clashes.is_empty(), "LarpCity does not use F11");
+        for refused in ["F8", "F10", "Esc", "nada"] {
+            assert!(set_achievements_key(&paths, refused).is_err(), "{refused}");
+        }
+        println!("{}", set_achievements_key(&paths, "f12").unwrap());
+        assert_eq!(fs::read_to_string(main.join("config.ini")).unwrap(), "theme = xbox\nkey = F12\n");
+        assert_eq!(fs::read_to_string(paths.data_dir(Profile::Sandbox).join("achievements").join("config.ini")).unwrap(), "key = F12\n");
+        assert_eq!(crate::util::count_files(&paths.backups().join("config")), 1, "a copy of the file that existed");
+        assert_eq!(hotkey_report(&paths, "LarpCity", None).mods[0].keys, ["F12"], "the key is read back from its file");
         let _ = fs::remove_dir_all(&root);
     }
 }

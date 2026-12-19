@@ -62,6 +62,26 @@ function imageAllowed(page, url) {
   return url.startsWith(`https://raw.githubusercontent.com/${repo}/`) || url.startsWith(`https://github.com/${repo}/raw/`) || url.startsWith("https://github.com/user-attachments/assets/") || url.startsWith("https://user-images.githubusercontent.com/");
 }
 
+// Keys as tienda.rs normalize_hotkey writes them: up to three, Ctrl/Shift/Alt first and one other key
+// last ("F11", "Ctrl+Shift+O"). The catalogue must already use that spelling.
+const KEY_NAMES = ["Insert", "Delete", "Home", "End", "PgUp", "PgDn", "Up", "Down", "Left", "Right", "Space", "Tab", "Enter", "Esc", "Backspace", "Pause", "ScrollLock", "PrintScreen", "CapsLock", "NumLock", "Menu"];
+const MAX_HOTKEYS = 8;
+function hotkeyOk(k) {
+  if (typeof k !== "string") return false;
+  const parts = k.split("+");
+  if (parts.length < 1 || parts.length > 3) return false;
+  const key = parts.pop();
+  const mods = ["Ctrl", "Shift", "Alt"].filter((m) => parts.includes(m));
+  if (mods.length !== parts.length || mods.join("+") !== parts.join("+")) return false; // known, once each, in order
+  return /^F([1-9]|1[0-9]|2[0-4])$/.test(key) || /^[A-Z0-9]$/.test(key) || /^Num[0-9]$/.test(key) || KEY_NAMES.includes(key) || (key.length === 1 && ";=,-./`[\\]'".includes(key));
+}
+function checkHotkeys(where, list) {
+  if (list === undefined) return;
+  if (!Array.isArray(list) || list.length > MAX_HOTKEYS) { problem(where, `hotkeys debe ser una lista de hasta ${MAX_HOTKEYS} teclas`); return; }
+  for (const k of list) if (!hotkeyOk(k)) problem(where, `tecla no válida: ${JSON.stringify(k)} (escríbela como F11 o Ctrl+Shift+O)`);
+  if (new Set(list).size !== list.length) problem(where, "una tecla repetida en hotkeys");
+}
+
 // ---------- the rules Ocaso applies (tienda.rs check_entry) and the catalogue's own consistency ----------
 
 function checkOffline(c) {
@@ -80,6 +100,7 @@ function checkOffline(c) {
     if (!e.about_en) problem(id, "falta about_en");
     if (e.loader && (/[\\/]/.test(e.loader) || e.loader.includes(".."))) problem(id, "cargador no válido");
     for (const u of e.images ?? []) if (!imageAllowed(e.page, u)) problem(id, `imagen fuera del GitHub del mod: ${u}`);
+    checkHotkeys(id, e.hotkeys);
     if (!e.builds?.length) problem(id, "sin builds");
     for (const b of e.builds ?? []) {
       const v = `${id} ${b.version}`;
@@ -90,6 +111,7 @@ function checkOffline(c) {
       if (!(b.size > 0) || b.size > MAX_DOWNLOAD) problem(v, "tamaño no válido");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date ?? "")) problem(v, "falta la fecha (AAAA-MM-DD)");
       if (!b.library && !(b.beside_exe ?? []).length) problem(v, "no dice dónde van sus archivos");
+      checkHotkeys(v, b.hotkeys);
       for (const p of [...(b.beside_exe ?? []), ...(b.library_only ?? []), ...(b.keep ?? []), b.beside_dir ?? "", b.beside_base ?? ""]) if (p && !safeRel(p)) problem(v, `ruta no válida: ${p}`);
     }
   }
