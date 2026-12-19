@@ -701,6 +701,10 @@ impl Cloud {
             }
             if body.is_some() {
                 rq = rq.header("Content-Type", "application/json").body(bytes.clone());
+            } else if !read {
+                // Xbox answers 411 (Length Required) to a PUT/DELETE that has no Content-Length,
+                // the lock request among them: say the empty body out loud.
+                rq = rq.header("Content-Length", "0").body(Vec::new());
             }
             for (k, v) in extra {
                 rq = rq.header(*k, *v);
@@ -1861,8 +1865,15 @@ mod tests {
                     let (k, v) = p.split_once('=').unwrap_or((p, ""));
                     (unpct(k), unpct(v))
                 }).collect();
+                // Like Xbox: a write without Content-Length is refused before anything else.
+                let unsized_write = matches!(method.as_str(), "PUT" | "POST" | "DELETE") && !headers.contains_key("content-length") && !headers.contains_key("transfer-encoding");
                 let req = Req { method, path: unpct(path), query, headers, body };
-                let ans = handle(&mut w2.lock().unwrap(), &req);
+                let ans = if unsized_write {
+                    w2.lock().unwrap().calls.push(format!("411 {} {}", req.method, req.path));
+                    reply(411, json!({}))
+                } else {
+                    handle(&mut w2.lock().unwrap(), &req)
+                };
                 if let Some((status, hs, body)) = ans {
                     let mut out = format!("HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
                     for (k, v) in hs {
