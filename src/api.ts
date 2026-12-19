@@ -64,7 +64,13 @@ export interface PortKind { kind: string; name: string; repo: string; about: str
 export interface PortOffer extends PortKind { latest: string; published: string; size: number; page: string; error: string; source?: string; note?: string }
 export interface FoundPort { kind: string; path: string }
 export interface XboxStatus { signed_in: boolean; gamertag: string }
-export interface CloudSlot { name: string; display: string }
+/** A story slot in the Xbox cloud (xbox.rs CloudSlot): title and date read from its "Save Game Header". */
+export interface CloudSlot { name: string; label: string; display: string; client_file_time: string; size: number; title: string; saved: number }
+/** The last upload that can be undone: `title` went up, `back_title` comes back. */
+export interface XboxUndo { date: string; slot: string; label: string; title: string; back_title: string; back_saved: number }
+export interface XboxCloud { gamertag: string; slots: CloudSlot[]; lock_pending: boolean; undo: XboxUndo | null; beta: boolean }
+/** What Ocaso reads from a save before it goes up; `problems` empty means it can. */
+export interface XboxSaveCheck { slot: string; label: string; title: string; saved: number; problems: string[] }
 export interface XboxCode { user_code: string; verification_uri: string; expires_in: number }
 export interface SavePlace { id: string; label: string; title_dir: string; exists: boolean; stories: number; writable: boolean }
 export interface FoundSave { id: string; name: string; label: string; story: boolean; kind: string; location: string; title: string; saved: number; ok: boolean; problems: string[] }
@@ -250,8 +256,13 @@ export const api = {
   xboxLogin: () => invoke<XboxCode>("xbox_login"),
   xboxLogout: () => invoke<void>("xbox_logout"),
   xboxDownload: () => invoke<string>("xbox_download"),
-  xboxCloudSlots: () => invoke<{ gamertag: string; slots: CloudSlot[] }>("xbox_cloud_slots"),
-  xboxUpload: (place: string, id: string, slot: string) => invoke<string>("xbox_upload", { place, id, slot }),
+  xboxCloudSlots: () => invoke<XboxCloud>("xbox_cloud_slots"),
+  /** `source`: "place:<id>" or a folder or zip, as transferScan takes it. */
+  xboxUploadCheck: (source: string, id: string) => invoke<XboxSaveCheck>("xbox_upload_check", { source, id }),
+  xboxUpload: (source: string, id: string, slot: string) => invoke<string>("xbox_upload", { source, id, slot }),
+  xboxUndo: () => invoke<string>("xbox_undo"),
+  xboxCancel: () => invoke<void>("xbox_cancel"),
+  xboxReleaseLock: () => invoke<string>("xbox_release_lock"),
   portsLatest: () => invoke<UpdateInfo>("ports_latest"),
   portsInstall: (kind: string, parent: string) => invoke<PortsState>("ports_install", { kind, parent }),
   gameFind: () => invoke<string[]>("game_find"),

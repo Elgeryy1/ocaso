@@ -126,8 +126,16 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
   transfer_place_saves: () => [{ id: "z", name: "SARC0015", label: "Autoguardado", story: true, kind: "", location: "", title: "(Autoguardado) Moses", saved: 1781100000, ok: true, problems: [] }],
   // in the preview the beta channel also shows a signed-in Xbox account, to see the upload
   xbox_status: () => ((overview.config as { channel?: string }).channel === "beta" ? { signed_in: true, gamertag: "PerfilPrueba" } : { signed_in: false, gamertag: "" }),
-  xbox_cloud_slots: () => ({ gamertag: "PerfilPrueba", slots: [{ name: "SARC0001", display: "Partida 1" }, { name: "SARC0015", display: "Autoguardado" }] }),
-  xbox_upload: () => "Subida a la nube de PerfilPrueba en la ranura Autoguardado. Abre el juego en la Xbox con esa cuenta para verla. La copia de cómo estaba tu nube está en C:\\Users\\jugador\\AppData\\Local\\Ocaso\\nube-xbox\\antes-de-subir-20261211.",
+  xbox_cloud_slots: () => ({ gamertag: "PerfilPrueba", beta: (overview.config as { channel?: string }).channel === "beta", lock_pending: false, slots: [
+    { name: "SARC0001", label: "Ranura 2", display: "SARC0001", client_file_time: "2026-12-10T21:00:00.000Z", size: 812000, title: "La huida", saved: 1781000000 },
+    { name: "SARC0015", label: "Autoguardado", display: "SARC0015", client_file_time: "2026-12-11T20:00:00.000Z", size: 830000, title: "(Autoguardado) Capítulo 2", saved: 1781050000 },
+  ], undo: { date: "2026-12-11T20:10:00.000000Z", slot: "SARC0015", label: "Autoguardado", title: "(Autoguardado) Moses", back_title: "(Autoguardado) Capítulo 2", back_saved: 1781050000 } }),
+  xbox_upload_check: () => ({ slot: "SARC0015", label: "Autoguardado", title: "(Autoguardado) Moses", saved: 1781100000, problems: [] }),
+  xbox_upload: () => "«(Autoguardado) Moses» ya está en la nube de PerfilPrueba, en el autoguardado. Espera un minuto antes de abrir el juego en la Xbox; si sale un conflicto de partidas, elige la de la nube. La copia de cómo estaba la ranura está en C:\\Users\\jugador\\AppData\\Local\\Ocaso\\nube-xbox\\antes-de-subir-20261211\\SARC0015.",
+  xbox_undo: () => "Deshecho: el autoguardado vuelve a tener «(Autoguardado) Capítulo 2» en la nube de PerfilPrueba. Espera un minuto antes de abrir el juego en la Xbox; si sale un conflicto de partidas, elige la de la nube.",
+  xbox_cancel: () => null,
+  xbox_release_lock: () => "Bloqueo soltado: la Xbox ya puede usar la nube.",
+  xbox_logout: () => null,
   xbox_login: () => ({ user_code: "ABCD-1234", verification_uri: "https://www.microsoft.com/link", expires_in: 900 }),
   inapp_site: () => null,
   power_status: () => ({ battery: true, on_battery: true, percent: 64, gpu_temp: 71, laptop_mode: true, saved: false }),

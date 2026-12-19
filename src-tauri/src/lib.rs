@@ -1532,37 +1532,97 @@ async fn xbox_download(app: tauri::AppHandle, state: State<'_, AppState>) -> Res
 struct CloudSlots {
     gamertag: String,
     slots: Vec<xbox::CloudSlot>,
+    /// A lock of an earlier upload that couldn't be given back.
+    lock_pending: bool,
+    undo: Option<xbox::UndoInfo>,
+    /// Uploading is only on the beta channel.
+    beta: bool,
 }
 
-/// Beta: the slots the signed-in account has in the cloud (only these can be replaced).
+/// Beta: the story slots the signed-in account has in the cloud (only these can be replaced),
+/// and the last upload that can be undone.
 #[tauri::command]
 async fn xbox_cloud_slots(state: State<'_, AppState>) -> Res<CloudSlots> {
     let dir = state.local_dir.clone();
-    blocking(move || xbox::cloud_slots(&dir).map(|(gamertag, slots)| CloudSlots { gamertag, slots })).await
-}
-
-/// Beta: uploads one save of a port to a cloud slot, after downloading every cloud save as a copy.
-#[tauri::command]
-async fn xbox_upload(app: tauri::AppHandle, state: State<'_, AppState>, place: String, id: String, slot: String) -> Res<String> {
-    if state.cfg.lock().unwrap().channel != "beta" {
-        return Err("subir a la nube de Xbox está en pruebas: elige el canal beta en «ajustes»".into());
-    }
-    let cfg = state.cfg.lock().unwrap().clone();
-    let dir = state.local_dir.clone();
+    let beta = state.cfg.lock().unwrap().channel == "beta";
     blocking(move || {
-        let p = transfer::place(&cfg, &id_place(&place))?;
-        let c = transfer::container_of(&p, &id)?;
-        let backup = dir.join("nube-xbox").join(format!("antes-de-subir-{}", util::stamp()));
-        let line = xbox::upload(&dir, &slot, &c.blobs, &backup, |d, t, s| {
-            let _ = app.emit("transfer-progress", (d, t, s.to_string()));
-        })?;
-        Ok(format!("{line} La copia de cómo estaba tu nube está en {}.", backup.display()))
+        let l = xbox::cloud_slots(&dir)?;
+        let undo = xbox::undo_info(&dir, &l.gamertag);
+        Ok(CloudSlots { gamertag: l.gamertag, slots: l.slots, lock_pending: l.lock_pending, undo, beta })
     })
     .await
 }
 
-fn id_place(p: &str) -> String {
-    p.strip_prefix("place:").unwrap_or(p).to_string()
+/// A save to upload: `source` is `place:<id>` (a place's saves) or a folder or zip; `id` is what
+/// transfer_scan gave it.
+fn save_in(cfg: &util::LauncherConfig, source: &str, id: &str) -> Res<transfer::Container> {
+    let source = source.trim().trim_matches('"');
+    let path = match source.strip_prefix("place:") {
+        Some(p) => std::path::Path::new(&transfer::place(cfg, p)?.title_dir).join("saves"),
+        None => match transfer::place(cfg, source) {
+            Ok(p) if !source.contains(['\\', '/']) => std::path::Path::new(&p.title_dir).join("saves"),
+            _ => PathBuf::from(source),
+        },
+    };
+    transfer::container_in(&path, id)
+}
+
+/// Beta: what Ocaso reads from a save before it goes up, and why it can't, if it can't.
+#[tauri::command]
+async fn xbox_upload_check(state: State<'_, AppState>, source: String, id: String) -> Res<xbox::SaveCheck> {
+    let cfg = state.cfg.lock().unwrap().clone();
+    blocking(move || Ok(xbox::check_save(&save_in(&cfg, &source, &id)?.blobs))).await
+}
+
+fn xbox_beta(state: &State<'_, AppState>) -> Res<()> {
+    if state.cfg.lock().unwrap().channel != "beta" {
+        return Err("subir a la nube de Xbox está en pruebas: elige el canal beta en «ajustes»".into());
+    }
+    Ok(())
+}
+
+/// Beta: uploads one save to its own cloud slot ("xbox-progress" says how it goes). The slot as it
+/// was is copied first into nube-xbox\antes-de-subir-<fecha>.
+#[tauri::command]
+async fn xbox_upload(app: tauri::AppHandle, state: State<'_, AppState>, source: String, id: String, slot: String) -> Res<String> {
+    xbox_beta(&state)?;
+    let cfg = state.cfg.lock().unwrap().clone();
+    let dir = state.local_dir.clone();
+    blocking(move || {
+        let c = save_in(&cfg, &source, &id)?;
+        let backup = dir.join("nube-xbox").join(format!("antes-de-subir-{}", util::stamp()));
+        xbox::upload(&dir, &slot, &c.blobs, &backup, &|d, t, s| {
+            let _ = app.emit("xbox-progress", (d, t, s.to_string()));
+        })
+    })
+    .await
+}
+
+/// Beta: puts back what the last upload replaced, while the slot still has what it left.
+#[tauri::command]
+async fn xbox_undo(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<String> {
+    xbox_beta(&state)?;
+    let dir = state.local_dir.clone();
+    blocking(move || {
+        let backup = dir.join("nube-xbox").join(format!("antes-de-deshacer-{}", util::stamp()));
+        xbox::undo(&dir, &backup, &|d, t, s| {
+            let _ = app.emit("xbox-progress", (d, t, s.to_string()));
+        })
+    })
+    .await
+}
+
+/// Stops an upload that waits for the lock, or one that hasn't switched the slot yet.
+#[tauri::command]
+fn xbox_cancel() {
+    xbox::cancel();
+}
+
+/// Gives back a lock an earlier upload couldn't.
+#[tauri::command]
+async fn xbox_release_lock(state: State<'_, AppState>) -> Res<String> {
+    let dir = state.local_dir.clone();
+    blocking(move || xbox::release_leftover_now(&dir)).await
 }
 
 /// Websites a step needs, only these, shown in a window of Ocaso.
@@ -1672,7 +1732,7 @@ pub fn run() {
             init_sandbox, online_state, online_install, online_open, online_set_name, console_setup_status, console_setup, ghelper_status, bench_start, bench_status, bench_list, bench_delete, power, quit_console, cache_export, cache_inspect, cache_import, mods_state, mods_add, mods_remove, mods_toggle, shop, shop_install, shop_remove, shop_plan, shop_history, shop_image, ocaso_versions, ocaso_check, ocaso_set_channel, ocaso_install, hardware, heavy_processes, end_process,
             perf_report, diagnose, pipeline_count, zip_logs, nv_profile, create_shortcut, open_folder,
             update_check, update_install,
-            ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, xbox_cloud_slots, xbox_upload, inapp_site,
+            ports_list, ports_add, ports_activate, ports_remove, ports_rename, ports_detect, ports_latest, ports_install, ports_catalog, ports_update, ports_open, ports_game_dir, transfer_state, transfer_scan, transfer_place_saves, transfer_import, transfer_move_all, transfer_restore, transfer_ps5, power_status, discord_state, discord_set, xbox_status, xbox_login, xbox_logout, xbox_download, xbox_cloud_slots, xbox_upload_check, xbox_upload, xbox_undo, xbox_cancel, xbox_release_lock, inapp_site,
             game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap, vodka_parts,
             vodka_settings::commands::vodka_graphics, vodka_settings::commands::vodka_check, vodka_settings::commands::vodka_set_launch, vodka_settings::commands::vodka_apply_profile, vodka_settings::commands::vodka_runtimes, vodka_settings::commands::vodka_runtime_action,
             shaders::vodka_shader_status, shaders::vodka_shader_prepare, shaders::vodka_shader_cancel, shaders::vodka_shader_repair, vodka_diag::vodka_diagnosis, vodka_diag::vodka_settings_compare, vodka_diag::vodka_settings_migrate,
