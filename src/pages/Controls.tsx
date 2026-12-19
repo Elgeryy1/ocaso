@@ -107,7 +107,7 @@ export function Controls({ running }: { running: boolean }) {
               <section key={g.name} className="group" aria-labelledby={`cg-${g.name}`}>
                 <h2 id={`cg-${g.name}`}>{t(g.name)}</h2>
                 <table className="table table--controls">
-                  <colgroup><col style={{ width: "40%" }} /><col style={{ width: "30%" }} /><col style={{ width: "30%" }} /></colgroup>
+                  <colgroup><col /><col /><col /></colgroup>
                   <thead>
                     <tr><th scope="col">{t("Acción")}</th><th scope="col">{t("Teclas")}</th><th scope="col"><span className="visually-hidden">{t("Cambiar")}</span></th></tr>
                   </thead>

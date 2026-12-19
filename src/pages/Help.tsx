@@ -1,7 +1,7 @@
 import { ReactNode, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, Check, errText, Overview } from "../api";
-import { Icon } from "../icons";
+import { Icon, IconName } from "../icons";
 import { PRESETS } from "../labels";
 import { recommend } from "../recommend";
 import { Button, Notice, PageHead } from "../ui";
@@ -12,7 +12,7 @@ import { t } from "../i18n";
 
 type Msg = { tone: "ok" | "error" | "info"; text: string } | null;
 
-function Problem({ icon, title, children, open: o }: { icon: string; title: string; children: ReactNode; open?: boolean }) {
+function Problem({ icon, title, children, open: o }: { icon: IconName; title: string; children: ReactNode; open?: boolean }) {
   return (
     <details className="problem" open={o}>
       <summary>

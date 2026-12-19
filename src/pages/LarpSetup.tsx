@@ -92,7 +92,7 @@ export function LarpSetup({ id, activate, onChange, playButton = false }: { id: 
             <p className="muted">{t("La carpeta del juego de Xbox, la que tiene game_scarlett_master.exe. Ocaso no la modifica: solo le dice a {who} dónde está.", { who })}</p>
             {s.game && !s.game.ok ? <Notice tone="warn">{t("Ahora apunta a {dir}, que no vale: {problems}.", { dir: s.game.dir, problems: s.game.problems.map((x) => t(x)).join(". ") })}</Notice> : null}
             {s.candidates.length ? (
-              <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }} disabled={busy !== null}>
+              <fieldset className="options" disabled={busy !== null}>
                 <legend className="visually-hidden">{t("Carpeta del juego")}</legend>
                 {s.candidates.map((g) => (
                   <label key={g.dir} className="option">

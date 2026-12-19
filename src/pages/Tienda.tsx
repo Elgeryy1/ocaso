@@ -3,7 +3,8 @@ import { ask } from "../confirm";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmtMB, ShopHistory, ShopOffer, ShopPack, ShopState } from "../api";
 import { lang, LOCALE, pick, t } from "../i18n";
-import { Button, Notice, PageHead, Segmented, Skeleton, useLoad } from "../ui";
+import { rememberShop } from "../shopCache";
+import { Button, Notice, PageHead, Skeleton, useLoad } from "../ui";
 
 // The mod store: a catalogue kept on GitHub (tienda/catalogo-3.json), filtered to what the port
 // being played can load. Every mod is downloaded from its own GitHub release and checked against
@@ -18,7 +19,7 @@ export const CATEGORY: Record<string, string> = {
 
 const FAVS = "ocaso-tienda-favoritos";
 const DAY = 86_400_000;
-type Tab = "explorar" | "instalados" | "packs" | "historial";
+export type ShopTab = "explorar" | "instalados" | "packs" | "historial";
 type Sort = "novedades" | "nombre" | "categoria";
 
 function readFavs(): string[] {
@@ -30,8 +31,9 @@ function isNew(o: ShopOffer) {
   return !Number.isNaN(d) && Date.now() - d < 14 * DAY;
 }
 
-/// A mod's picture, fetched by Ocaso from GitHub (the page never loads outside images).
-function Picture({ page, url, alt, className }: { page: string; url?: string; alt: string; className: string }) {
+/// A mod's picture, fetched by Ocaso from GitHub (the page never loads outside images). Without
+/// one, a piece of the sky of the hour (ocaso.css, .shop-pic--empty).
+export function Picture({ page, url, alt, className }: { page: string; url?: string; alt: string; className: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -42,19 +44,22 @@ function Picture({ page, url, alt, className }: { page: string; url?: string; al
   return src ? <img className={className} src={src} alt={alt} loading="lazy" /> : <div className={className + " shop-pic--empty"} aria-hidden="true" />;
 }
 
-export function Tienda({ running }: { running: boolean }) {
-  const { data, error, loading, reload } = useLoad<ShopState>(() => api.shop());
+// `tab` comes from the address (#tienda/instalados); #tienda?mod=<id> opens that mod's card.
+export function Tienda({ running, tab }: { running: boolean; tab: ShopTab }) {
+  const { data, error, loading, reload } = useLoad<ShopState>(() => api.shop().then((s) => rememberShop(s)));
   const [msg, setMsg] = useState<{ tone: "ok" | "error" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [stage, setStage] = useState("");
-  const [tab, setTab] = useState<Tab>("explorar");
   const [cat, setCat] = useState("destacados");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("novedades");
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [favs, setFavs] = useState<string[]>(readFavs);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("mod"));
   const [history, setHistory] = useState<ShopHistory[] | null>(null);
+  // Another tab closes the open card (but not on arrival, when #tienda?mod= opened it).
+  const firstTab = useRef(tab);
+  useEffect(() => { if (tab !== firstTab.current) { firstTab.current = tab; setOpen(null); } }, [tab]);
   const msgRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -162,13 +167,6 @@ export function Tienda({ running }: { running: boolean }) {
           onRemove={() => remove(shown.id, shown.name)} />
       ) : data ? (
         <>
-          <Segmented name={t("Qué ver")} value={tab} onChange={(v) => setTab(v as Tab)} options={[
-            { value: "explorar", label: t("explorar") },
-            { value: "instalados", label: `${t("instalados ({n})", { n: mine.length + data.orphans.length })}${updates.length ? ", " + t("{n} por actualizar", { n: updates.length }) : ""}` },
-            { value: "packs", label: t("packs") },
-            { value: "historial", label: t("historial") },
-          ]} />
-
           {tab === "explorar" ? (
             <section className="stack" aria-label={t("Explorar la tienda")}>
               <div className="shop-bar">
@@ -204,6 +202,7 @@ export function Tienda({ running }: { running: boolean }) {
 
           {tab === "instalados" ? (
             <section className="stack" aria-label={t("Mods instalados")}>
+              <p className="muted">{t("instalados ({n})", { n: mine.length + data.orphans.length })}{updates.length ? ", " + t("{n} por actualizar", { n: updates.length }) : ""}</p>
               {updates.length > 1 ? <div className="row"><Button kind="primary" onClick={() => installAll(updates.map((o) => o.id), t("actualizar todo"))} disabled={disabled}>{t("actualizar todo")} ({updates.length})</Button></div> : null}
               {mine.length + data.orphans.length === 0 ? <div className="empty empty--inline"><p>{t("No tienes mods de la tienda en {who}.", { who })}</p></div> : null}
               <div className="shop-grid">
@@ -253,7 +252,6 @@ export function Tienda({ running }: { running: boolean }) {
           ) : null}
         </>
       ) : null}
-      <p className="muted">{t("Los mods de la tienda también salen en «mods», donde eliges en qué perfil se cargan. Solo funcionan sin conexión, en tu partida.")}</p>
     </div>
   );
 }

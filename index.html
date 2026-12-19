@@ -1,10 +1,28 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-sky="ocaso" data-theme="oscuro">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Ocaso: launcher para LarpCity, fácil para quien empieza y completo para quien sabe." />
+    <meta name="color-scheme" content="dark light" />
     <title>Ocaso</title>
+    <script>
+      // The sky and theme before the first paint, so the window never flashes the wrong one.
+      // Same rules as phaseAt and themeFor in src/sky.ts: keep them in step.
+      (function () {
+        try {
+          var h = new Date().getHours(), r = document.documentElement;
+          var sky = h >= 6 && h < 10 ? "amanecer" : h >= 10 && h < 17 ? "tarde" : h >= 17 && h < 21 ? "ocaso" : "noche";
+          var pref = localStorage.getItem("ocaso-tema");
+          var theme = pref === "claro" || pref === "oscuro" ? pref
+            : pref === "sistema" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro")
+            : sky === "amanecer" || sky === "tarde" ? "claro" : "oscuro";
+          r.setAttribute("data-sky", sky);
+          r.setAttribute("data-theme", theme);
+          if (localStorage.getItem("ocaso-cielo-animado") === "0") r.setAttribute("data-motion", "off");
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

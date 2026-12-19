@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, errText, fmt1, Hardware, Overview, PortOffer, PortsState } from "../api";
 import { recommend } from "../recommend";
-import { Button, Notice, Segmented } from "../ui";
+import { Button, Notice, Segmented, Sky } from "../ui";
 import { lang, LANGS, setLang, t } from "../i18n";
 import { LarpSetup } from "./LarpSetup";
 
@@ -35,6 +35,7 @@ export function Wizard({ ov, refresh, onDone }: { ov: Overview; refresh: () => v
 
   return (
     <div className="wizard">
+      <div className="sky"><Sky /></div>
       <section className="wizard__panel" aria-labelledby="wiz-title">
         <div className="wizard__top">
           <div className="wizard__dots" aria-label={t("Paso {n} de {total}", { n: i + 1, total: STEPS.length })} role="img">
@@ -69,7 +70,7 @@ function Hello({ onNext }: { onNext: () => void }) {
       <h1 id="wiz-title" tabIndex={-1}>{t("Bienvenido a Ocaso")}</h1>
       <p className="lead">{t("En unos minutos te dejo el juego listo: busco tu port (o descargo el que mejor va con tu gráfica), encuentro el juego, miro tu PC y pongo los ajustes que mejor le van. No borro nada tuyo.")}</p>
       <Foot onNext={onNext} nextLabel={t("empezar")} />
-      <div className="row" style={{ justifyContent: "center" }}>
+      <div className="row row--center">
         <span id="wiz-lang" className="visually-hidden">Idioma / Language</span>
         <Segmented name="wiz-lang" labelledBy="wiz-lang" value={lang} options={LANGS.map((l) => ({ value: l.id, label: l.name }))} onChange={(v) => setLang(v as typeof lang)} />
       </div>
@@ -150,7 +151,7 @@ function PortStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () =
     <>
       <h1 id="wiz-title" tabIndex={-1}>{t("Tu port")}</h1>
       <p className="lead">{t("El port es el programa que hace funcionar el juego en tu PC, y Ocaso lo maneja por ti. Con una gráfica NVIDIA te recomiendo VODKA, el que más fps saca; con otra, LarpCity.")}</p>
-      <fieldset className="options" disabled={busy === "install" || busy === "add"} style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="options" disabled={busy === "install" || busy === "add"}>
         <legend className="visually-hidden">{t("Qué port usar")}</legend>
         {mine.map((p) => (
           <label key={p.id} className="option">
@@ -277,7 +278,7 @@ function InputStep({ ov, refresh, onNext, onBack }: { ov: Overview; refresh: () 
   return (
     <>
       <h1 id="wiz-title" tabIndex={-1}>{t("¿Con qué juegas?")}</h1>
-      <fieldset className="options" style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset className="options">
         <legend className="visually-hidden">{t("Cómo juegas")}</legend>
         {opts.map((o) => (
           <label key={o.v} className="option">

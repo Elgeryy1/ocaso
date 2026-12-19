@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, fmt1, FoundPort, Overview, PortOffer, PortsState, PortView } from "../api";
-import { Button, Notice, PageHead, Skeleton } from "../ui";
+import { Button, MoreMenu, Notice, PageHead, Skeleton } from "../ui";
 import { t } from "../i18n";
 import { LarpSetup } from "./LarpSetup";
 import { ask } from "../confirm";
@@ -140,9 +140,11 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
               const behind = own && o?.latest && p.installed !== o.latest;
               // A port that will get no new versions (ReVIctory): no update to look for once it has the last one.
               const frozen = !!st.kinds.find((k) => k.kind === p.kind)?.frozen;
+              // The update is the main action of the port you play with, when it is behind and all is well.
+              const updateFirst = !!behind && p.ok && p.managed && p.active && !p.needs_setup && !p.missing_drive;
               return (
-                <article key={p.id} className={"card" + (p.active ? " card--active" : "")} aria-label={p.name}>
-                  <div className="row">
+                <article key={p.id} className={"card port-card" + (p.active ? " card--active" : "")} aria-label={p.name}>
+                  <div className="row port-card__pills">
                     {p.active ? <span className="pill pill--sun">{t("con este juegas")}</span> : null}
                     {!p.managed ? <span className="pill">{t("menú propio")}</span> : null}
                     {p.missing_drive ? <span className="pill pill--bad">{t("disco {drive} desconectado", { drive: p.missing_drive })}</span> : p.needs_setup ? <span className="pill pill--bad">{t("falta configurar")}</span> : !p.ok ? <span className="pill pill--bad">{t("no se encuentra")}</span> : p.game_ok ? <span className="pill pill--ok">{t("juego encontrado")}</span> : <span className="pill pill--bad">{t("falta el juego")}</span>}
@@ -165,15 +167,22 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                   </span>
                   <span className="card__meta">{p.ok ? p.root : t(p.error ?? "")}</span>
                   {busy === `up-${p.id}` ? bar(t("Actualizando {name}", { name: p.name })) : null}
-                  <div className="card__actions">
-                    {p.missing_drive ? <Button kind="primary" onClick={() => act(`look-${p.id}`, load)} busy={busy === `look-${p.id}`}>{t("ya está conectado")}</Button> : null}
-                    {p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>{t("usar este")}</Button> : null}
-                    {p.managed && (p.ok || p.needs_setup) ? <Button kind={p.needs_setup ? "primary" : "quiet"} onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>{t("configurar")}</Button> : null}
-                    {!p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>{t("abrir")}</Button> : null}
-                    {own && p.ok && !(frozen && !behind) ? <Button onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{behind ? t("actualizar a {v}", { v: o!.latest }) : t("buscar actualización")}</Button> : null}
-                    {!p.managed && p.ok ? <Button kind="quiet" onClick={() => gameDir(p)} busy={busy === `gd-${p.id}`} disabled={busy !== null}>{p.scripted ? t("elegir el juego") : t("carpeta del juego")}</Button> : null}
-                    {editing !== p.id ? <Button kind="quiet" onClick={() => { setEditing(p.id); setName(p.name); }}>{t("cambiar nombre")}</Button> : null}
-                    <Button kind="quiet" onClick={() => remove(p)} busy={busy === `rm-${p.id}`} disabled={running}>{t("quitar de la lista")}</Button>
+                  {/* One action at the bottom (the one that matters now), the rest in «⋯». */}
+                  <div className="card__foot port-card__foot">
+                    {p.missing_drive ? <Button kind="primary" onClick={() => act(`look-${p.id}`, load)} busy={busy === `look-${p.id}`}>{t("ya está conectado")}</Button>
+                      : p.managed && p.needs_setup ? <Button kind="primary" onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>{t("configurar")}</Button>
+                      : !p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>{t("abrir")}</Button>
+                      : p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>{t("usar este")}</Button>
+                      : updateFirst ? <Button kind="primary" onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{t("actualizar a {v}", { v: o!.latest })}</Button>
+                      : p.managed && p.ok ? <Button onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>{t("configurar")}</Button>
+                      : <span />}
+                    <MoreMenu label={t("Más opciones de {name}", { name: p.name })} items={[
+                      ...(p.managed && p.ok && !p.needs_setup && !p.missing_drive && (updateFirst || !p.active) ? [{ label: t("configurar"), onClick: () => setSetupId(p.id), disabled: setupId === p.id }] : []),
+                      ...(own && p.ok && !updateFirst && !(frozen && !behind) ? [{ label: behind ? t("actualizar a {v}", { v: o!.latest }) : t("buscar actualización"), onClick: () => act(`up-${p.id}`, () => api.portsUpdate(p.id)), disabled: running || busy !== null }] : []),
+                      ...(!p.managed && p.ok ? [{ label: p.scripted ? t("elegir el juego") : t("carpeta del juego"), onClick: () => gameDir(p), disabled: busy !== null }] : []),
+                      ...(editing !== p.id ? [{ label: t("cambiar nombre"), onClick: () => { setEditing(p.id); setName(p.name); } }] : []),
+                      { label: t("quitar de la lista"), onClick: () => remove(p), disabled: running || busy === `rm-${p.id}`, danger: true },
+                    ]} />
                   </div>
                 </article>
               );
