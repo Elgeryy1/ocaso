@@ -34,3 +34,5 @@ src-tauri/resources/coop/*.exe
 # Binario compilado del shell de consola (se genera con scripts/build.ps1)
 src-tauri/resources/console/*.exe
 *.key
+# Worktrees and local settings of the agents
+.claude/
