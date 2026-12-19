@@ -135,7 +135,7 @@ fn joaat_signed(data: &[u8], seed: u32) -> u32 {
 }
 
 /// The header checksum (at 0x160): Jenkins over the 0x170-byte header with the checksum zeroed.
-fn header_checksum(hdr: &[u8]) -> u32 {
+pub(crate) fn header_checksum(hdr: &[u8]) -> u32 {
     let mut h = hdr[..HDR].to_vec();
     h[OFF_CHECKSUM..OFF_CHECKSUM + 4].fill(0);
     joaat_signed(&h, JOAAT_SEED)

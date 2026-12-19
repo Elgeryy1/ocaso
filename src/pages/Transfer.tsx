@@ -202,7 +202,7 @@ export function Transfer({ ov, refresh }: { ov: Overview; refresh: () => void })
       ) : null}
 
       {from === "xbox" && xb?.signed_in && ov.config.channel === "beta" ? (
-        <XboxUpload places={places} gamertag={xb.gamertag} startPlace={`larp:${ov.config.active_port}:main`} running={running} stage={stage} />
+        <XboxUpload places={places} startPlace={`larp:${ov.config.active_port}:main`} />
       ) : null}
 
       {from === "ps5" ? (

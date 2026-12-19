@@ -530,9 +530,10 @@ fn scan_containers(source: &Path) -> Res<(Vec<(Candidate, Container)>, Vec<Strin
     Ok((out, warnings))
 }
 
-/// One save of a place, by the id `place_saves` gave it, with its parts.
-pub fn container_of(p: &Place, id: &str) -> Res<Container> {
-    let (list, _) = scan_containers(&Path::new(&p.title_dir).join("saves"))?;
+/// One save in a source (a folder or a zip, a place's saves folder too), by the id `scan` gave
+/// it, with its parts.
+pub fn container_in(source: &Path, id: &str) -> Res<Container> {
+    let (list, _) = scan_containers(source)?;
     list.into_iter().find(|(c, _)| c.id == id).map(|(_, c)| c).ok_or_else(|| "esa partida ya no está ahí".to_string())
 }
 
