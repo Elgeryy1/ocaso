@@ -16,6 +16,7 @@ export function Updates({ ov, refresh }: { ov: Overview; refresh: () => void }) 
 function cacheNotice(c: VodkaCache, target: string): { tone: "ok" | "warn" | "info"; text: string } {
   if (c.kind === "keeps") return { tone: "ok", text: t("La caché de shaders se conserva: según sus notas, {v} no obliga a reconstruirla.", { v: target }) };
   if (c.kind === "once") return { tone: "warn", text: t("La primera partida tras cambiar a {v} tardará más: según las notas de {tag}, los shaders se vuelven a traducir una vez. La caché no se borra.", { v: target, tag: c.tag }) };
+  if (c.kind === "partial") return { tone: "info", text: t("La primera partida tras cambiar a {v} tardará algo más: según las notas de {tag}, solo se preparan los shaders que cambiaron. El resto de la caché se aprovecha.", { v: target, tag: c.tag }) };
   return { tone: "info", text: t("Las notas de {v} no dicen si hay que reconstruir la caché de shaders.", { v: target || "?" }) };
 }
 

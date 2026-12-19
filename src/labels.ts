@@ -46,7 +46,7 @@ export const SETTING_LABELS: Record<string, string> = {
   object_detail_distance: t("Distancia de detalle"),
   pipeline_cache_dir: t("Carpeta de la caché de pipelines"),
   keep_graphics_pipelines: t("Mantener pipelines en RAM"),
-  // VODKA 0.7.5 (its settings.ini and launch options)
+  // VODKA 0.7.5 to 0.8.1 (its settings.ini and launch options)
   display_mode: t("Modo de ventana"),
   hdr: t("HDR"),
   upscaler_sharpener: t("Filtro de nitidez"),
@@ -65,7 +65,7 @@ export const SETTING_LABELS: Record<string, string> = {
   crowd_density: t("Densidad de gente"),
   traffic_density: t("Densidad de tráfico"),
   rain_fix: t("Arreglo de la lluvia (F10)"),
-  panel_scale: t("Tamaño del panel F10"),
+  panel_scale: t("Tamaño del panel de rendimiento (F9)"),
   rainFix: t("Arreglo de la lluvia"),
   weatherFix: t("Arreglo del tiempo"),
   allowTearing: t("Permitir tearing"),
@@ -77,6 +77,21 @@ export const SETTING_LABELS: Record<string, string> = {
   cardBudget: t("Presupuesto de memoria de la gráfica"),
   keptMipsMb: t("Caché de texturas retenidas"),
   dstorageCacheGb: t("Caché de DirectStorage"),
+  // VODKA 0.7.6 to 0.8.1
+  hdr_peak_brightness: t("Brillo máximo HDR"),
+  hdr_black_level: t("Nivel de negro HDR"),
+  hdr_brightness: t("Brillo HDR"),
+  hdr_paper_white: t("Blanco de la interfaz HDR"),
+  perf_alerts: t("Avisos de rendimiento"),
+  left_stick_sensitivity: t("Sensibilidad del stick izquierdo"),
+  left_stick_curve: t("Curva del stick izquierdo"),
+  right_stick_sensitivity: t("Sensibilidad del stick derecho"),
+  right_stick_curve: t("Curva del stick derecho"),
+  panel_position: t("Posición de los paneles F9/F10"),
+  menu_scale: t("Tamaño del menú F10"),
+  overlay_opacity: t("Opacidad de los paneles"),
+  ultrawide: t("Modo ultrapanorámico"),
+  overlayTheme: t("Colores de los paneles"),
 };
 
 // What each VODKA option does and what it costs, in Ocaso's words.
@@ -116,7 +131,7 @@ export const VODKA_ABOUT: Record<string, string> = {
   gamma: t("Brillo de los tonos medios. Sin coste."),
   sync_interval: t("Cada cuántos refrescos de la pantalla se muestra un frame. 1 es lo normal; más alto limita los fps."),
   rain_fix: t("Experimental. Arreglo de la lluvia desde el menú F10. «Por defecto» sigue la opción de arranque de abajo."),
-  panel_scale: t("Tamaño del menú F10 de VODKA. Sin coste."),
+  panel_scale: t("Tamaño del panel de rendimiento de VODKA (F9) y de su texto. Sin coste."),
   rainFix: t("Experimental. Activa el arreglo de la lluvia al arrancar (LARP_RAIN_FIX)."),
   weatherFix: t("Experimental. Activa el arreglo del tiempo al arrancar (LARP_WEATHER_FIX)."),
   allowTearing: t("Permite mostrar frames sin esperar al refresco: menos latencia, puede verse un corte horizontal."),
@@ -128,6 +143,20 @@ export const VODKA_ABOUT: Record<string, string> = {
   cardBudget: t("Cuánta VRAM deja usar VODKA (--card-budget). Por defecto lo calcula solo; bájalo si se te llena la memoria."),
   keptMipsMb: t("Cuánta VRAM guarda para texturas que ya cargó. Más ayuda en gráficas de 16 a 32 GB; en 8 GB, mejor por defecto."),
   dstorageCacheGb: t("Tamaño de la caché en disco de DirectStorage. Más ocupa más disco y acelera cargas repetidas."),
+  hdr_peak_brightness: t("El brillo máximo que el juego da por bueno en HDR. Ponlo cerca del de tu pantalla; «ajustar a mi pantalla» lo lee de Windows."),
+  hdr_black_level: t("Lo oscuras que salen las sombras en HDR. 50 es el neutro."),
+  hdr_brightness: t("Brillo general de la imagen HDR. 50 es el neutro."),
+  hdr_paper_white: t("Brillo del HUD y los menús en HDR. 203 nits es la referencia; súbelo si los ves apagados."),
+  perf_alerts: t("Los avisos de VODKA durante la partida (memoria llena, shaders compilándose). Automático solo avisa cuando importa."),
+  left_stick_sensitivity: t("Cuánto responde el stick izquierdo del mando. 100 % es lo normal."),
+  left_stick_curve: t("Lineal responde igual en todo el recorrido; cuadrática da más precisión en movimientos pequeños."),
+  right_stick_sensitivity: t("Velocidad de la cámara con el stick derecho. 100 % es lo normal."),
+  right_stick_curve: t("Lineal responde igual en todo el recorrido; cuadrática da más precisión al apuntar."),
+  panel_position: t("En qué esquina salen los paneles de VODKA (F9 y F10)."),
+  menu_scale: t("Tamaño del menú F10 de VODKA. Sin coste."),
+  overlay_opacity: t("Lo opaco que es el fondo de los paneles de VODKA. Sin coste."),
+  ultrawide: t("Imagen 21:9 o más ancha sin bandas negras. Ocaso lo activa solo si tu pantalla lo es; aquí puedes forzarlo."),
+  overlayTheme: t("Los colores de los paneles de VODKA. «Ocaso» usa los del launcher; los demás son los de VODKA."),
 };
 
 export const VODKA_CATEGORY: Record<string, string> = {
@@ -139,6 +168,8 @@ export const VODKA_CATEGORY: Record<string, string> = {
   ray_tracing: t("trazado de rayos"),
   cpu_streaming: t("CPU y streaming"),
   memoria: t("memoria"),
+  overlay: t("paneles de VODKA"),
+  mando: t("mando"),
   experimental: t("funciones experimentales"),
 };
 
@@ -173,6 +204,24 @@ export const VALUE_LABELS: Record<string, string> = {
   rcas: "RCAS",
   cas: "CAS",
   auto: t("automático"),
+  nis: "NIS",
+  always: t("siempre"),
+  linear: t("lineal"),
+  quadratic: t("cuadrática"),
+  "top-left": t("arriba a la izquierda"),
+  "top-right": t("arriba a la derecha"),
+  "bottom-left": t("abajo a la izquierda"),
+  "bottom-right": t("abajo a la derecha"),
+  ocaso: "Ocaso",
+  ember: "Ember",
+  obsidian: "Obsidian",
+  paper: "Paper",
+  vice: "Vice",
+  ocean: "Ocean",
+  leonida: "Leonida",
+  zinc: "Zinc",
+  chalk: "Chalk",
+  ink: "Ink",
 };
 
 export const label = (key: string, fallback?: string) => SETTING_LABELS[key] ?? fallback ?? key.replace(/_/g, " ");

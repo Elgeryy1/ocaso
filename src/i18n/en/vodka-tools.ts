@@ -10,7 +10,7 @@ const en: Record<string, string> = {
   "Hay shaders de otro paquete mezclados (por ejemplo de ReVIctory): pueden romper la imagen. Reparar los aparta sin borrarlos.": "There are shaders from another pack mixed in (ReVIctory, for example): they can break the picture. Repairing sets them aside without deleting them.",
   "Faltan archivos del paquete oficial.": "Files of the official pack are missing.",
   "Están todos los archivos, pero alguno no es el oficial: no coincide con la huella de VODKA {v}.": "All the files are there, but some are not the official ones: they don't match VODKA {v}'s fingerprint.",
-  "Ocaso solo conoce la huella de VODKA {v}; con tu versión no puede comprobar el contenido, solo que están los archivos.": "Ocaso only knows VODKA {v}'s fingerprint; with your version it can't check the contents, only that the files are there.",
+  "Ocaso conoce las huellas de VODKA {v}; con tu versión no puede comprobar el contenido, solo que están los archivos.": "Ocaso knows VODKA {v}'s fingerprints; with your version it can't check the contents, only that the files are there.",
   "Son los oficiales, pero quedan shaders que VODKA ya retiró: VODKA los salta, y reparar los aparta.": "They are the official ones, but shaders VODKA has retired are still there: VODKA skips them, and repairing sets them aside.",
   "{found} de {expected} archivos del paquete oficial.": "{found} of {expected} files of the official pack.",
   "Faltan: {list}": "Missing: {list}",
@@ -30,7 +30,7 @@ const en: Record<string, string> = {
   "{n} traducciones ({size})": "{n} translations ({size})",
   "{n} pipelines guardados ({size})": "{n} saved pipelines ({size})",
   "total {size}": "{size} in all",
-  "Las traducciones están en el formato VSH5 que lee tu VODKA: según sus notas, de 0.7.2 a 0.7.5 se reaprovechan sin recompilar.": "The translations are in the VSH5 format your VODKA reads: according to its notes, from 0.7.2 to 0.7.5 they are reused without recompiling.",
+  "Las traducciones están en el formato VSH5 que lee tu VODKA: se reaprovechan. Si una versión nueva cambia shaders, según sus notas solo rehace esos la primera vez.": "The translations are in the VSH5 format your VODKA reads: they are reused. If a new release changes shaders, according to its notes it only redoes those the first time.",
   "Las traducciones son de un formato anterior: VODKA las ignora y las vuelve a traducir una vez. No hace falta borrarlas.": "The translations are in an older format: VODKA ignores them and translates them again once. There's no need to delete them.",
   "{n} archivos dañados o a medias: VODKA los toma como ausentes y los rehace. No hace falta tocarlos.": "{n} damaged or half-written files: VODKA treats them as missing and rebuilds them. There's no need to touch them.",
   "{n} archivos temporales de una escritura cortada (el juego se cerró mientras guardaba).": "{n} temporary files from an interrupted write (the game closed while saving).",
@@ -171,7 +171,6 @@ const en: Record<string, string> = {
   "reparar shader-replace": "repairing shader-replace",
   "preparar los shaders": "preparing the shaders",
   "el paquete descomprime más de lo que puede ser shader-replace: no lo uso": "the package unpacks to more than shader-replace can be: I won't use it",
-  "los shaders del paquete no coinciden con la huella que publica VODKA 0.7.5: no los uso": "the package's shaders don't match the fingerprint VODKA 0.7.5 publishes: I won't use them",
   "tras reparar, shader-replace sigue sin coincidir con la huella de VODKA": "after repairing, shader-replace still doesn't match VODKA's fingerprint",
   "el paquete es demasiado grande para ser el de VODKA: no lo descargo": "the package is too big to be VODKA's: I won't download it",
   "el paquete es demasiado grande para ser el de VODKA: descarga descartada": "the package is too big to be VODKA's: download discarded",
@@ -263,6 +262,9 @@ const en: Record<string, string> = {
   "apartar los ajustes experimentales": "setting aside the experimental settings",
   "algunos ajustes de VODKA no se pudieron devolver tras el modo seguro: cierra el juego y vuelve a abrir Ocaso": "some VODKA settings couldn't be put back after safe mode: close the game and open Ocaso again",
   "desconocido": "unknown",
+  "0.7.5 a 0.8.1": "0.7.5 to 0.8.1",
+  "0.7.5 y 0.7.6": "0.7.5 and 0.7.6",
+  "0.7.7 a 0.8.1": "0.7.7 to 0.8.1",
 };
 
 export default en;
@@ -310,4 +312,5 @@ export const TEMPLATES: [string, string][] = [
   ["la caché es de {0} y aquí juegas con {1}: sus formatos son distintos y no se mezclan", "the cache is from {0} and here you play with {1}: their formats are different and don't mix"],
   ["la caché de VODKA está en otro formato ({0}; aquí {1}): VODKA no la leería", "the VODKA cache is in another format ({0}; here {1}): VODKA wouldn't read it"],
   ["{0}; {1} archivos dañados o de otro formato no se han copiado", "{0}; {1} damaged or other-format files weren't copied"],
+  ["los shaders del paquete no coinciden con la huella que publica VODKA {0}: no los uso", "the package's shaders don't match the fingerprint VODKA {0} publishes: I won't use them"],
 ];

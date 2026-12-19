@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errText, IniOption, LogReport, ProfileKey } from "../api";
+import { api, errText, IniOption, LogReport, ProfileKey, tuneApi } from "../api";
 import { t } from "../i18n";
 import { label, MAIN_GROUP, PICTURE_GROUP, PRESETS, RT_GROUP, valueLabel, VODKA_ABOUT, VODKA_CATEGORY } from "../labels";
 import { Button, Field, Notice, PageHead, Segmented, Select, Skeleton } from "../ui";
-import { CATEGORIES, GraphicsView, ProfileView, VodkaDef, VodkaIssue, vodkaApi } from "../api-vodka-graphics";
+import { CATEGORIES, GraphicsView, olderThan, ProfileView, VodkaDef, VodkaIssue, vodkaApi } from "../api-vodka-graphics";
 import { profileNote, recommendVodkaProfile } from "../recommend";
 
 function optionValues(o: IniOption): string[] {
@@ -207,15 +207,25 @@ export function Graphics({ running }: { running: boolean }) {
 }
 
 const PROFILE_NAMES: Record<string, string> = {
+  maxfps: t("fps máximos"),
   rendimiento: t("máximo rendimiento"),
   equilibrado: t("equilibrado"),
   calidad: t("máxima calidad"),
   latencia: t("baja latencia"),
   experimental: t("experimental"),
+  ps5pro: t("como PS5 Pro"),
 };
 
+/** The notes of the 0.8 profiles (the others are in recommend.ts). */
+const NEW_NOTES: Record<string, string> = {
+  ps5pro_vram: t("El perfil PS5 Pro presenta el juego como Series X y pide unos 12 GB de VRAM: con menos, se llenará la memoria y habrá tirones."),
+  ps5pro_untested: t("Incluye los ajustes de PS5 Pro que LarpCity marca como sin probar en PC; solo se escriben los que tu settings.ini ya tiene."),
+};
+const note = (n: string) => NEW_NOTES[n] ?? profileNote(n);
+
 /** What "por defecto" means for an option. */
-function defaultText(d: VodkaDef): string {
+function defaultText(d: VodkaDef, auto?: string): string {
+  if (d.key === "resolution" && auto) return t("automática: {r}", { r: auto.replace("x", "×") });
   if (d.default === "") return t("el del juego");
   if (d.default === "auto") return t("según tu equipo");
   if (d.default === "launcher") return t("sigue la opción de arranque");
@@ -228,6 +238,7 @@ function vodkaValue(key: string, v: string): string {
   if (key === "frame_warp_reach") return `${v.replace(".", ",")}°`;
   if (key === "first_person_fov") return `${v}°`;
   if (key === "frame_rate") return t("{n} fps", { n: v });
+  if (key === "hdr_peak_brightness" || key === "hdr_paper_white") return t("{n} nits", { n: v });
   if (key === "cardBudget" || key === "keptMipsMb") return `${v} MB`;
   if (key === "dstorageCacheGb") return `${v} GB`;
   if (key === "dlssPreset") return t("preset {p}", { p: v });
@@ -253,6 +264,8 @@ function VodkaGraphics({ running }: { running: boolean }) {
   const [applying, setApplying] = useState(false);
   const [stream, setStream] = useState<{ frame_rate: string; stream_budget: string } | null>(null);
   const [streamDraft, setStreamDraft] = useState<string | null>(null);
+  const [hdrBusy, setHdrBusy] = useState(false);
+  const [hdrMsg, setHdrMsg] = useState<{ tone: "ok" | "info" | "warn"; text: string } | null>(null);
 
   const load = () => {
     setError(null);
@@ -327,25 +340,65 @@ function VodkaGraphics({ running }: { running: boolean }) {
     }
   }
 
+  /** The HDR values for the screen Windows has HDR on, as unsaved changes. */
+  async function suggestHdr() {
+    if (!view) return;
+    setHdrBusy(true);
+    setHdrMsg(null);
+    try {
+      const h = await tuneApi.hdrSuggest();
+      const lit = h.displays.find((d) => d.hdr);
+      if (!lit) {
+        setHdrMsg({ tone: "info", text: t("Windows no tiene el HDR activado en ninguna pantalla. Actívalo en Configuración > Pantalla y vuelve a probar.") });
+      } else if (!h.suggestion.length) {
+        setHdrMsg({ tone: "warn", text: t("Tu pantalla dice que llega a {n} nits: es poco para HDR y se verá mejor sin él.", { n: Math.round(lit.max_nits) }) });
+      } else {
+        const next = { ...draft };
+        for (const [k, v] of h.suggestion) {
+          const d = defByKey(k);
+          if (d && !tooNew(d, v)) next[k] = v;
+        }
+        setDraft(next);
+        setMsg(null);
+        setHdrMsg({ tone: "ok", text: t("Propuesta para tu pantalla ({n} nits según Windows). Revisa los valores y guarda.", { n: Math.round(lit.max_nits) }) });
+      }
+    } catch (e) {
+      setHdrMsg({ tone: "warn", text: t(errText(e)) });
+    } finally {
+      setHdrBusy(false);
+    }
+  }
+
   const m = view?.machine;
   const suggested = m ? recommendVodkaProfile(m) : null;
   const defByKey = (k: string) => view?.defs.find((d) => d.key === k);
+  /** The release a value needs when the installed VODKA is older ("" when it has it). */
+  const needs = (d: VodkaDef, v: string) => {
+    const want = d.value_since?.find(([x]) => x === v)?.[1] ?? (v !== "default" ? d.since : "");
+    return want && olderThan(view?.version, want) ? want : "";
+  };
+  const tooNew = (d: VodkaDef, v: string) => needs(d, v) !== "";
 
   const control = (d: VodkaDef) => {
     const v = value(d);
+    const missing = d.since && olderThan(view?.version, d.since) ? d.since : "";
+    const later = new Set(d.values.filter((x) => tooNew(d, x)));
     const hint = (
       <>
+        {missing ? <>{t("Llega con VODKA {v}: actualízalo en «actualizar» para usarlo.", { v: missing.replace(/^v/, "") })}{" "}</> : null}
         {t(VODKA_ABOUT[d.key] ?? "")}{" "}
         <span className="muted">
-          {t("Por defecto: {v}.", { v: defaultText(d) })}
+          {t("Por defecto: {v}.", { v: defaultText(d, view?.auto_resolution) })}
           {d.store === "launch" || d.when === "start" ? " " + t("Se aplica al volver a arrancar.") : ""}
+          {later.size && !missing ? " " + t("{list}: con VODKA {v} o más nuevo.", { list: [...later].map((x) => vodkaValue(d.key, x)).join(", "), v: needs(d, [...later][0]).replace(/^v/, "") }) : ""}
         </span>
       </>
     );
     return (
       <div key={d.key}>
         <Field label={t(label(d.key)) + (d.experimental ? " · " + t("experimental") : "")} htmlFor={`v-${d.key}`} hint={hint}>
-          <Select id={`v-${d.key}`} value={v} options={["default", ...d.values]} labels={(x) => vodkaValue(d.key, x)} disabled={running && d.store === "ini"}
+          <Select id={`v-${d.key}`} value={v} options={["default", ...d.values]} labels={(x) => vodkaValue(d.key, x)} unavailable={later}
+            disabled={(running && d.store === "ini") || (!!missing && v === "default")}
             onChange={(x) => setValue(d.key, x)} />
         </Field>
         {v !== "default" ? <Button kind="quiet" onClick={() => setValue(d.key, "default")} disabled={running && d.store === "ini"}>{t("restaurar")}</Button> : null}
@@ -357,7 +410,7 @@ function VodkaGraphics({ running }: { running: boolean }) {
     <div className="page">
       <PageHead
         title={t("gráficos")}
-        line={t("Los ajustes de VODKA 0.7.5, con sus valores reales. Ocaso comprueba las combinaciones que VODKA no admite antes de guardar.")}
+        line={t("Los ajustes de VODKA {v}, con sus valores reales. Ocaso comprueba las combinaciones que VODKA no admite antes de guardar.", { v: (view?.known ?? "v0.8.1").replace(/^v/, "") })}
         actions={
           <Segmented name={t("perfil de ajustes")} value={profile} onChange={(v) => setProfile(v as ProfileKey)}
             options={[{ value: "main", label: t("historia") }, { value: "sandbox", label: t("sandbox") }]} />
@@ -377,7 +430,11 @@ function VodkaGraphics({ running }: { running: boolean }) {
             {" · "}{m.width}×{m.height}
             {m.ram_mb ? " · " + t("{gb} GB de RAM", { gb: Math.round(m.ram_mb / 1024) }) : ""}
             {m.threads ? " · " + t("{n} hilos", { n: m.threads }) : ""}
+            {view.version ? " · VODKA " + view.version.replace(/^v/, "") : ""}
           </p>
+          {view.version && view.known && olderThan(view.version, view.known)
+            ? <Notice tone="info">{t("Tienes VODKA {v}. Las opciones que llegaron después salen desactivadas: actualízalo en «actualizar» para usarlas.", { v: view.version.replace(/^v/, "") })}</Notice>
+            : null}
           {view.ini_error ? <Notice tone="warn">{t(view.ini_error)}</Notice> : null}
 
           {view.needs.some((n) => !n.ready) ? (
@@ -419,7 +476,7 @@ function VodkaGraphics({ running }: { running: boolean }) {
               <div className="card">
                 <h3 className="card__title">{t("Qué cambia con {name}", { name: PROFILE_NAMES[preview.plan.id] ?? preview.plan.id })}</h3>
                 {preview.error ? <Notice tone="error">{t(preview.error)}</Notice> : null}
-                {preview.plan.notes.map((n) => <p key={n} className="card__line">{profileNote(n)}</p>)}
+                {preview.plan.notes.map((n) => <p key={n} className="card__line">{note(n)}</p>)}
                 {preview.changes.length ? (
                   <div className="table-scroll">
                     <table className="table">
@@ -456,6 +513,12 @@ function VodkaGraphics({ running }: { running: boolean }) {
                 </div>
                 {cat === "experimental" ? <p className="group__line">{t("Todo lo de aquí viene apagado, como en VODKA. Actívalo de uno en uno y prueba.")}</p> : null}
                 {cat === "frame_gen" ? <p className="group__line">{t("Los fps generados no hacen que el juego responda antes: cuenta los renderizados.")}</p> : null}
+                {cat === "pantalla" && defs.some((d) => d.key === "hdr_peak_brightness") ? (
+                  <div className="row">
+                    <Button kind="secondary" onClick={suggestHdr} busy={hdrBusy} disabled={running || hdrBusy || !!(defByKey("hdr_peak_brightness")?.since && olderThan(view.version, defByKey("hdr_peak_brightness")?.since))}>{t("ajustar HDR a mi pantalla")}</Button>
+                  </div>
+                ) : null}
+                {cat === "pantalla" && hdrMsg ? <Notice tone={hdrMsg.tone}>{hdrMsg.text}</Notice> : null}
                 <div className="grid-fields">
                   {defs.map(control)}
                   {cat === "memoria" && stream ? (

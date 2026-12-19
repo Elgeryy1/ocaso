@@ -8,8 +8,9 @@ const invoke: typeof tauriInvoke = import.meta.env.DEV && !inTauri ? (previewInv
 
 /** What a release's own notes say about the shader cache. */
 export interface VodkaCache {
-  /** "keeps": no shader rebuild; "once": shaders are translated again once; "unknown": the notes do not say. */
-  kind: "keeps" | "once" | "unknown";
+  /** "keeps": no shader rebuild; "once": shaders are translated again once; "partial": only the
+   *  changed shaders are prepared on the first launch (VODKA 0.8.1); "unknown": the notes do not say. */
+  kind: "keeps" | "once" | "partial" | "unknown";
   /** The release that says it. */
   tag: string;
   /** Its words (English, as published). */

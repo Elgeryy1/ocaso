@@ -70,7 +70,8 @@ const en: Record<string, string> = {
   "Falta vodka.exe o está vacío: vuelve a instalar VODKA desde «ports».": "vodka.exe is missing or empty: install VODKA again from «ports».",
   "La carpeta shader-replace de VODKA falta o está vacía: vuelve a instalar VODKA desde «ports».": "VODKA's shader-replace folder is missing or empty: install VODKA again from «ports».",
   "En shader-replace hay shaders de otro port (.shader-pack-version de ReVIctory): con ellos el mundo puede verse negro.": "shader-replace has shaders from another port (ReVIctory's .shader-pack-version): with them the world can look black.",
-  "No sé qué versión de VODKA tienes: Ocaso está preparado para la 0.7.5.": "Could not tell which VODKA version you have: Ocaso is made for 0.7.5.",
+  "vodka.exe y vodka-launcher.exe son de compilaciones distintas (no llevan la misma marca de compilación): VODKA puede no arrancar o comportarse raro. Vuelve a instalar tu versión en «actualizar».": "vodka.exe and vodka-launcher.exe are from different builds (they don't carry the same build stamp): VODKA may not start or may behave oddly. Reinstall your version in «actualizar».",
+  "La primera partida tras cambiar a {v} tardará algo más: según las notas de {tag}, solo se preparan los shaders que cambiaron. El resto de la caché se aprovecha.": "The first game after switching to {v} will take a little longer: according to {tag}'s notes, only the shaders that changed are prepared. The rest of the cache is reused.",
 };
 export default en;
 
@@ -112,8 +113,8 @@ export const TEMPLATES: [string, string][] = [
   ["Faltan componentes que VODKA necesita para arrancar ({0}): en «ports», pulsa «configurar» en VODKA.", "Components VODKA needs to start are missing ({0}): in «ports», press «configurar» on VODKA."],
   ["{0}: {1} y no está instalado; sin él, eso no funcionará. Instálalo en «componentes».", "{0}: {1} and it is not installed; without it, that will not work. Install it in «componentes»."],
   ["No encuentro el juego en {0}: dile a Ocaso dónde está en «ports», «configurar».", "The game is not in {0}: tell Ocaso where it is in «ports», «configurar»."],
-  ["Tienes VODKA {0}; Ocaso está preparado para la 0.7.5. Algunos ajustes no existen en tu versión: actualízalo en «actualizar».", "You have VODKA {0}; Ocaso is made for 0.7.5. Some settings do not exist in your release: update it in «actualizar»."],
-  ["Tienes VODKA {0}, más nuevo que la 0.7.5 que conoce Ocaso: los ajustes nuevos aún no salen aquí.", "You have VODKA {0}, newer than the 0.7.5 Ocaso knows: new settings do not show here yet."],
+  ["Tienes VODKA {0}; Ocaso está preparado para la {1}. Algunos ajustes no existen en tu versión: actualízalo en «actualizar».", "You have VODKA {0}; Ocaso is made for {1}. Some settings do not exist in your release: update it in «actualizar»."],
+  ["Tienes VODKA {0}, más nuevo que la {1} que conoce Ocaso: los ajustes nuevos aún no salen aquí.", "You have VODKA {0}, newer than the {1} Ocaso knows: new settings do not show here yet."],
   // err() contexts: "<what>: <error>"
   ["leer la lista de versiones de GitHub: {0}", "reading the list of releases from GitHub: {0}"],
   ["descargar: {0}", "downloading: {0}"],
@@ -125,4 +126,5 @@ export const TEMPLATES: [string, string][] = [
   ["crear una carpeta: {0}", "creating a folder: {0}"],
   ["crear una carpeta temporal: {0}", "creating a temporary folder: {0}"],
   ["leer SHA256SUMS.txt: {0}", "reading SHA256SUMS.txt: {0}"],
+  ["No sé qué versión de VODKA tienes: Ocaso está preparado para la {0}.", "Could not tell which VODKA version you have: Ocaso is made for {0}."],
 ];

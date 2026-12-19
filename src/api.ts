@@ -93,6 +93,11 @@ export interface SessionRecord {
   profile: ProfileKey; console: string; started: string; minutes: number; exit_code: number | null;
   avg_fps: number; low_fps: number; peak_vram: number | null; warnings: number; errors: number; gpu_temp_max?: number | null;
   safe?: boolean; crash?: Crash | null; verdict?: string | null;
+  // The adjustment after each game (autotune.rs): absent in games before Ocaso 4.0.
+  port?: string; port_version?: string; median_ms?: number | null; p99_ms?: number | null;
+  hitches_50?: number; hitches_100?: number; median_fps?: number; gpu_busy?: number | null;
+  vram_budget?: number | null; vram_over_target?: number | null; vram_pressure?: number | null; vram_peak_observed?: number | null;
+  fps_cap?: number | null; settings_hash?: string; alerts?: string[]; diagnosis?: string; reason?: string;
 }
 
 export interface Overview {
@@ -269,3 +274,45 @@ export const fmt1 = (n: number) => new Intl.NumberFormat(LOCALE, { maximumFracti
 export const fmtMB = (bytes: number) =>
   bytes >= 1048576 ? `${fmt1(bytes / 1048576)} MB` : `${fmtInt(Math.max(1, bytes / 1024))} KB`;
 export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
+
+// ---------- adjustment after each game, limited power and HDR (autotune.rs, power.rs) ----------
+
+export interface TuneChange { key: string; from: string; to: string }
+/** A proposal after two games in a row with the same diagnosis. */
+export interface TuneProposal {
+  id: string; created: string; root: string; profile: string;
+  /** "vram", "shaders", "cpu", "gpu" or "margen". */
+  diagnosis: string; reason: string;
+  avg_fps: number; low_fps: number; hitches: number; vram_pct: number | null;
+  changes: TuneChange[];
+  /** "preparar_shaders" when the answer is not a setting. */
+  action: string;
+}
+export interface TuneApplied { id: string; when: string; root: string; profile: string; diagnosis: string; changes: TuneChange[]; auto: boolean; undone: boolean }
+export type TuneMode = "proponer" | "automatico" | "apagado";
+export interface TuneView { mode: TuneMode; pending: TuneProposal | null; history: TuneApplied[]; muted: string[]; last: string }
+export interface PlayDay { day: string; port: string; version: string; minutes: number; sessions: number }
+
+export interface PowerFinding { level: "warn" | "info"; code: string; text: string }
+export interface GpuPower { name: string; enforced_w: number; max_w: number; default_w: number | null; draw_w: number | null; reasons: string[] }
+export interface PowerLimits {
+  battery: boolean; on_battery: boolean; battery_saver: boolean;
+  overlay: "" | "max_eficiencia" | "max_rendimiento"; effective_mode: number | null;
+  cpu_max_pct: number | null; cpu_boost: number | null; gpu: GpuPower | null; hybrid: boolean;
+  findings: PowerFinding[]; limited: boolean;
+}
+export interface DisplayInfo { name: string; adapter: string; width: number; height: number; hdr: boolean; bits: number; min_nits: number; max_nits: number; full_frame_nits: number }
+export interface HdrView { displays: DisplayInfo[]; suggestion: [string, string][]; display: string }
+
+export const tuneApi = {
+  status: () => invoke<TuneView>("autotune_status"),
+  apply: (id: string) => invoke<TuneApplied>("autotune_apply", { id }),
+  undo: (id: string) => invoke<number>("autotune_undo", { id }),
+  dismiss: (id: string, never: boolean) => invoke<void>("autotune_dismiss", { id, never }),
+  setMode: (mode: TuneMode) => invoke<void>("autotune_set_mode", { mode }),
+  unmute: (diagnosis: string) => invoke<void>("autotune_unmute", { diagnosis }),
+  playtime: () => invoke<PlayDay[]>("playtime_days"),
+  powerLimits: () => invoke<PowerLimits>("power_limits"),
+  openPowerSettings: () => invoke<void>("open_power_settings"),
+  hdrSuggest: () => invoke<HdrView>("vodka_hdr_suggest"),
+};
