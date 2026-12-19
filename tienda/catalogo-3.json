@@ -23,6 +23,23 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.14.0-alpha",
+          "date": "2026-12-19",
+          "changelog": "Manual gearbox, launch and traction control (Vehicle > Drivetrain & Sound), No Restricted Areas, bodyguards that fight, Workshop for themes and addons (off until you turn it on; what it installs is outside Ocaso). Ships ViceHook 0.20.0. Addon API 1.3 keeps addons for 1.0-1.2 working.",
+          "url": "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.0-alpha/Kerosene-0.14.0-alpha-larp.zip",
+          "sha256": "96670568da388bc843266c3d0da31a5c756065734b75f6f12d9f8e829375ec5a",
+          "size": 10235929,
+          "library": "mods",
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.12.1-alpha",
           "date": "2026-12-15",
           "changelog": "",
@@ -73,6 +90,36 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.9.0",
+          "date": "2026-12-18",
+          "changelog": "ViceHook 0.17.0 compatibility, new vise-textures.asi plugin (installed), DLSS/FSR frame generation kept (frame_gen_compat in vise.ini), VODKA + NVIDIA startup fix. Plugin ABI only grows (1.10): plugins for older VISE keep loading.",
+          "url": "https://github.com/letilav0/VISE/releases/download/v0.9.0/VISE-Runner-Bundle-0.9.0-windows-x64.zip",
+          "sha256": "267dc614118ade7307a99246eaee01c975920d6eba5134f08eb2efddff7bce6d",
+          "size": 14640432,
+          "beside_exe": [
+            "VISE-Runner-Bundle-0.9.0-windows-x64/xinput1_4.dll",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/vise_core.dll",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/vise.ini",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/vise-bundle.json",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/plugins/vise-luau.asi",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/plugins/vise-menu.asi",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/plugins/vise-mnk.asi",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/plugins/vise-textures.asi",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/plugins/vise-vfs.asi",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/profiles/",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/scripts/lib/",
+            "VISE-Runner-Bundle-0.9.0-windows-x64/licenses/"
+          ],
+          "beside_base": "VISE-Runner-Bundle-0.9.0-windows-x64/",
+          "keep": [
+            "vise.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity",
@@ -129,34 +176,6 @@
           "keep": [
             "vise.ini"
           ]
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.4.0",
-          "date": "2026-12-11",
-          "changelog": "Runner bundle 0.4.0 for Windows: core, menu, Luau scripts and mouse-and-keyboard plugins.",
-          "url": "https://github.com/letilav0/VISE/releases/download/v0.4.0/VISE-Runner-Bundle-0.4.0-windows-x64.zip",
-          "sha256": "63ff34f61f2b126630fc43480197d867b86408a5a78d6c2753c1d1d8a7e20e6e",
-          "size": 4385860,
-          "beside_exe": [
-            "VISE-Runner-Bundle-0.4.0-windows-x64/xinput1_4.dll",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/vise_core.dll",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/vise.ini",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/vise-bundle.json",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-luau.asi",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-menu.asi",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-mnk.asi",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/plugins/vise-vfs.asi",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/profiles/",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/scripts/lib/",
-            "VISE-Runner-Bundle-0.4.0-windows-x64/licenses/"
-          ],
-          "beside_base": "VISE-Runner-Bundle-0.4.0-windows-x64/",
-          "keep": [
-            "vise.ini"
-          ]
         }
       ],
       "featured": true,
@@ -167,7 +186,7 @@
       "name": "Spotify Radio",
       "author": "Yannam-Builds",
       "page": "https://github.com/Yannam-Builds/spotify-radio-kerosene",
-      "license": "MIT",
+      "license": "GPL-3.0",
       "about": "Con la radio del coche apagada suena la música de tu PC (Spotify, YouTube, VLC…) y sale en pantalla con su carátula.",
       "how": "Actívalo en el menú de Kerosene: Addons, Spotify Radio.",
       "requires": [
@@ -260,6 +279,19 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.5.1",
+          "date": "2026-12-16",
+          "changelog": "Pad menu combo is now RB + D-pad Right; menu input no longer reaches the game.",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.5.1/SimpleCamera_0.5.1.zip",
+          "sha256": "7c4f72c40d23cc600d6afac9d3ad64f3074632f8847c2343d8d1d4bf45b63e91",
+          "size": 866412,
+          "library": "ViceHook"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.5.0",
           "date": "2026-12-12",
           "changelog": "",
@@ -279,19 +311,6 @@
           "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.4.0/SimpleCamera_0.4.0.zip",
           "sha256": "dfe284df536de568f01b6b06ab6134311c2bc8cd9ac297f7ccd8e955fa3f1d2f",
           "size": 807638,
-          "library": "ViceHook"
-        },
-        {
-          "ports": [
-            "larpcity",
-            "vodka"
-          ],
-          "version": "0.3.0",
-          "date": "2026-12-10",
-          "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
-          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
-          "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
-          "size": 732203,
           "library": "ViceHook"
         }
       ],
@@ -320,6 +339,23 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.5.1",
+          "date": "2026-12-16",
+          "changelog": "Pad menu combo is now RB + D-pad Right; menu input no longer reaches the game.",
+          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.5.1/SimpleCamera_0.5.1.zip",
+          "sha256": "7c4f72c40d23cc600d6afac9d3ad64f3074632f8847c2343d8d1d4bf45b63e91",
+          "size": 866412,
+          "beside_exe": [
+            "VISE/SimpleCamera.asi"
+          ],
+          "beside_base": "VISE/",
+          "beside_dir": "plugins/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.5.0",
           "date": "2026-12-12",
           "changelog": "",
@@ -347,22 +383,6 @@
           ],
           "beside_base": "VISE/",
           "beside_dir": "plugins/"
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.3.0",
-          "date": "2026-12-10",
-          "changelog": "Auto Drive: the AI drives your vehicle to the waypoint so the camera can film it.",
-          "url": "https://github.com/crxhvrd/simplecameraVI/releases/download/v0.3.0/SimpleCamera_0.3.0.zip",
-          "sha256": "6841bd5d74240ab10b008b23d2c2d3c50d24ac312354ba4478e2ede92d2562e3",
-          "size": 732203,
-          "beside_exe": [
-            "VISE/SimpleCamera.asi"
-          ],
-          "beside_base": "VISE/",
-          "beside_dir": "plugins/"
         }
       ],
       "featured": false
@@ -385,6 +405,22 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "1.3.0",
+          "date": "2026-12-18",
+          "changelog": "Lights off without the siren (double tap, O key) and the light bar stays on in a crash (keep_lightbar, needs VISE 0.9.0).",
+          "url": "https://github.com/keiranross/lightbar/releases/download/v1.3.0/lightbar.luau",
+          "sha256": "a97674f6e6c8e4509b675d6e3dd3a9f5a0a04e36a0a2151947052c0fece42531",
+          "size": 18302,
+          "beside_exe": [
+            "lightbar.luau"
+          ],
+          "beside_dir": "scripts/"
+        },
         {
           "ports": [
             "larpcity",
@@ -527,6 +563,31 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.40.1",
+          "date": "2026-12-18",
+          "changelog": "Saved characters keep their wardrobe when F5 closes, saved characters you can share, GTAFits search. Editor files only (as its manual install says); the VISE runtime in the zip, the installer and the Custom clothing converter (modmee_garment.exe) are not installed.",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.40.1/ModmeeCharacterEditor-0.40.1-Universal.zip",
+          "sha256": "4ec6359aa7961d32b3d1457d529710ac8bd12d683f9a25114810a501b45f13a2",
+          "size": 14634648,
+          "beside_exe": [
+            "payload/editor/plugins/modmee.asi",
+            "payload/editor/plugins/modmee_controls_default.txt",
+            "payload/editor/plugins/modmee_controls_default_072b3ff4.txt",
+            "payload/editor/plugins/modmee_core/additem-hosts.txt",
+            "payload/editor/plugins/modmee_core/character.bin",
+            "payload/editor/plugins/modmee_core/modmee_core.dll",
+            "payload/editor/plugins/modmee_language.example.tsv",
+            "payload/editor/plugins/modmee_language.zh-CN.tsv",
+            "payload/editor/plugins/modmee_people.txt",
+            "payload/editor/plugins/modmee_src_shape.txt"
+          ],
+          "beside_base": "payload/editor/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.35.2",
           "date": "2026-12-15",
           "changelog": "",
@@ -547,20 +608,6 @@
           "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.31.1/ModmeeCharacterEditor-0.31.1.zip",
           "sha256": "2d2c602bd7a1653df9f70f3cbf02b9352fece46ab9a8fa1a9f5bbce45cb10448",
           "size": 4123410,
-          "beside_exe": [
-            "plugins/"
-          ]
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.30.1",
-          "date": "2026-12-11",
-          "changelog": "Import and export characters, wardrobe pictures about 7x faster, colour wheel and body swap fixes.",
-          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.30.1/ModmeeCharacterEditor-0.30.1.zip",
-          "sha256": "4d764aed15611eea7c3d45ef7016d5f6bc79b3fff42d7340bca692fa81110a66",
-          "size": 3937202,
           "beside_exe": [
             "plugins/"
           ]
@@ -589,6 +636,23 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "0.19.0",
+          "date": "2026-12-19",
+          "changelog": "ViceJS, ViceLua, ViceLuau and ViceModSdk plugins alongside ViceMenu, plugins for VISE and ScriptHook VI load too, ViceMenu in 13 languages. Nothing exported since 0.1.0 removed: older plugins keep working.",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.19.0/ViceHook-0.19.0-windows-x64.zip",
+          "sha256": "37493d61d3ef9b5b9c15f8d40140da1c1e6bc9d5ed7d80e8d1bb5e2074a13db9",
+          "size": 12270824,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -622,23 +686,6 @@
           "beside_base": "",
           "beside_dir": "",
           "keep": []
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "0.6.0",
-          "date": "2026-12-10",
-          "changelog": "Latest ViceHook release for story mode under VIctory-family layers (see release page).",
-          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.6.0/ViceHook-0.6.0-windows-x64.zip",
-          "sha256": "717fa1bf4f202a6151f2bfa63db7b0345f272ff5436de17c91b3b4b40eaae1f8",
-          "size": 1070030,
-          "library": "bin",
-          "library_only": [],
-          "beside_exe": [],
-          "beside_base": "",
-          "beside_dir": "",
-          "keep": []
         }
       ]
     },
@@ -665,6 +712,23 @@
         "https://raw.githubusercontent.com/affifuddin-hazam/persistent-bodyguard/main/art/bodyguard-logo.png"
       ],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.1.2",
+          "date": "2026-12-17",
+          "changelog": "Friendly fire off really protects your guards; MARK only shows with bodyguards.",
+          "url": "https://github.com/affifuddin-hazam/persistent-bodyguard/releases/download/v1.1.2/PersistentBodyguard-v1.1.2.zip",
+          "sha256": "5c3564c31fcce1ede8fe2a41fcfe89c38ae354fb2860a30ea25628d1f23aec02",
+          "size": 1950212,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -801,6 +865,25 @@
           "ports": [
             "larpcity"
           ],
+          "version": "alpha-2.3",
+          "date": "2026-12-19",
+          "changelog": "A smaller menu in the top-left corner.",
+          "url": "https://github.com/Sweet-Victory/protagonist-swap-mod/releases/download/alpha-2.3/ProtagonistSwapMod-alpha2.3.zip",
+          "sha256": "30d2793140983f35aba4094f0b1ca1d4bb3aa4b3ac6851e17657659b05ea2eaa",
+          "size": 699175,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "for-CNF/winmm.dll"
+          ],
+          "beside_base": "for-CNF/",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "alpha-2.2",
           "date": "2026-12-11",
           "changelog": "",
@@ -858,6 +941,26 @@
         "https://raw.githubusercontent.com/Alexr03/x3GPS/main/docs/x3gps-cover.png"
       ],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.3.1",
+          "date": "2026-12-19",
+          "changelog": "Ticks from ViceHook or VISE when they are there (better side, minimap zoom and arrows work beside them); settings changed on the pause map apply at once. x3gps.ini is now made by the menu. Also for Vodka 0.7.0 and later.",
+          "url": "https://github.com/Alexr03/x3GPS/releases/download/v0.3.1/x3GPS-v0.3.1.zip",
+          "sha256": "81a004c90ef140ba0114c356b982e47fbc9b932c37178c330da8ddc55f280363",
+          "size": 146605,
+          "library": ".",
+          "library_only": [
+            "x3GPS.dll"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -952,44 +1055,6 @@
           "sha256": "5db4f952b9e970888e057a87959892e412b7e4f1ce8fb5f933deafdb2078e393",
           "size": 139381,
           "library": "mods",
-          "library_only": [],
-          "beside_exe": [],
-          "beside_base": "",
-          "beside_dir": "",
-          "keep": []
-        }
-      ]
-    },
-    {
-      "id": "simple-playtime-tracker",
-      "name": "Playtime Tracker",
-      "author": "AsTroNoMiK-YT",
-      "page": "https://github.com/AsTroNoMiK-YT/Simple-Playtime-Tracker",
-      "license": "GPL-3.0",
-      "category": "interface",
-      "featured": false,
-      "experimental": true,
-      "about": "Cuenta el tiempo de la sesión y el total jugado, con un panel en pantalla.",
-      "about_en": "Tracks session and total playtime with an in-game HUD and log files.",
-      "how": "F8 cambia el panel (tarjeta, píldora u oculto); F6 lo mueve de esquina.",
-      "how_en": "F8 cycles the HUD (card, pill, hidden); F6 moves it between the 4 corners.",
-      "trainer": false,
-      "loader": "",
-      "requires": [],
-      "conflicts": [],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "2.0",
-          "date": "2026-12-08",
-          "changelog": "v2.0 in-game Direct3D 12 HUD edition.",
-          "url": "https://github.com/AsTroNoMiK-YT/Simple-Playtime-Tracker/releases/download/v2.0/playtime.dll",
-          "sha256": "981e7c55b0239fe20bd3cf4f2148aa3a129bb54c850aef457e342f3b5878da6c",
-          "size": 319488,
-          "library": ".",
           "library_only": [],
           "beside_exe": [],
           "beside_base": "",
@@ -1112,6 +1177,26 @@
             "larpcity",
             "vodka"
           ],
+          "version": "1.2.0",
+          "date": "2026-12-17",
+          "changelog": "New heat_haze setting takes the heat shimmer off.",
+          "url": "https://github.com/keiranross/nofilter/releases/download/v1.2.0/nofilter.luau",
+          "sha256": "6e7ef3c4aba4f4e163f59cda0ee1a5ab49bef0a8e571a582aec1d8a4f8ce3494",
+          "size": 12949,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "nofilter.luau"
+          ],
+          "beside_base": "",
+          "beside_dir": "scripts/",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.0.0",
           "date": "2026-12-10",
           "changelog": "Initial release.",
@@ -1133,7 +1218,7 @@
       "id": "kickback",
       "name": "Kickback",
       "author": "zro-zro-zro-zro",
-      "page": "https://github.com/zro-zro-zro-zro/Kickback",
+      "page": "https://github.com/femurfracture/Kickback",
       "license": "MIT",
       "category": "controllers",
       "featured": false,
@@ -1154,10 +1239,31 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.8.2",
+          "date": "2026-12-15",
+          "changelog": "Maintenance rebuild of 1.8.1, from the author's new account.",
+          "url": "https://github.com/femurfracture/Kickback/releases/download/v1.8.2/Kickback-1.8.2.zip",
+          "sha256": "79b3e28b41ace5f69679c1459cb0a99ad6cde7acdfe93905eb13692493ff3fec",
+          "size": 182659,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "plugins/Kickback.ini"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.8.1",
           "date": "2026-12-12",
           "changelog": "",
-          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.8.1/Kickback-1.8.1.zip",
+          "url": "https://github.com/femurfracture/Kickback/releases/download/v1.8.1/Kickback-1.8.1.zip",
           "sha256": "a8cfb0751153845b14a70f1c0d785c411211a24371c3ac26d083b129628cf146",
           "size": 176698,
           "library": "",
@@ -1178,30 +1284,9 @@
           "version": "1.7.0",
           "date": "2026-12-11",
           "changelog": "",
-          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.7.0/Kickback-1.7.0.zip",
+          "url": "https://github.com/femurfracture/Kickback/releases/download/v1.7.0/Kickback-1.7.0.zip",
           "sha256": "1446dc01eab3d5b6b03da9a7964346c13718cc19590e7ade91b9fe7361494a38",
           "size": 175068,
-          "library": "",
-          "library_only": [],
-          "beside_exe": [
-            "plugins/"
-          ],
-          "beside_base": "",
-          "beside_dir": "",
-          "keep": [
-            "plugins/Kickback.ini"
-          ]
-        },
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "1.5.3",
-          "date": "2026-12-11",
-          "changelog": "v1.5.3 of Kickback.",
-          "url": "https://github.com/zro-zro-zro-zro/Kickback/releases/download/v1.5.3/Kickback-1.5.3.zip",
-          "sha256": "bc9d09d22046ffb2c670622440a1c9a2df19bf54f225201142f12d3dd43f99e1",
-          "size": 169997,
           "library": "",
           "library_only": [],
           "beside_exe": [
@@ -1219,7 +1304,7 @@
       "id": "nocompilebar",
       "name": "No Compile Bar",
       "author": "zro-zro-zro-zro",
-      "page": "https://github.com/zro-zro-zro-zro/NoCompileBar",
+      "page": "https://github.com/femurfracture/NoCompileBar",
       "license": "MIT",
       "category": "interface",
       "featured": false,
@@ -1240,10 +1325,29 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.0.1",
+          "date": "2026-12-15",
+          "changelog": "Maintenance rebuild of 1.0.0, from the author's new account.",
+          "url": "https://github.com/femurfracture/NoCompileBar/releases/download/v1.0.1/NoCompileBar-1.0.1.zip",
+          "sha256": "aa01206014044aec2bf0df8231d313d3f33ffdedc415f4950475885a155a0ec5",
+          "size": 98996,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "plugins/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.0.0",
           "date": "2026-12-11",
           "changelog": "First release.",
-          "url": "https://github.com/zro-zro-zro-zro/NoCompileBar/releases/download/v1.0.0/NoCompileBar-1.0.0.zip",
+          "url": "https://github.com/femurfracture/NoCompileBar/releases/download/v1.0.0/NoCompileBar-1.0.0.zip",
           "sha256": "acc5353ea0e70e4ec442a1c82a63a061601f90f3d95869e6b6d2eb49ef2e6176",
           "size": 96227,
           "library": "",
@@ -1261,7 +1365,7 @@
       "id": "window-title",
       "name": "Window Title",
       "author": "zro-zro-zro-zro",
-      "page": "https://github.com/zro-zro-zro-zro/Window-Title",
+      "page": "https://github.com/femurfracture/Window-Title",
       "license": "MIT",
       "category": "interface",
       "featured": false,
@@ -1283,10 +1387,30 @@
             "larpcity",
             "vodka"
           ],
+          "version": "1.2.2",
+          "date": "2026-12-16",
+          "changelog": "victory-bogdy's window is titled Grand Theft Auto VI too.",
+          "url": "https://github.com/femurfracture/Window-Title/releases/download/v1.2.2/window-title.asi",
+          "sha256": "8018211b3c81d7dfd55a3935de35a248f5ad1dcbb64e3a3bb715beeca527cc3f",
+          "size": 178688,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "window-title.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.2.0",
           "date": "2026-12-09",
           "changelog": "v1.2.0.",
-          "url": "https://github.com/zro-zro-zro-zro/Window-Title/releases/download/v1.2.0/window-title.asi",
+          "url": "https://github.com/femurfracture/Window-Title/releases/download/v1.2.0/window-title.asi",
           "sha256": "03623884fd3ee46651e79168bdb78d6c05ae46c431a4e1be62c3d6e482079cf3",
           "size": 178688,
           "library": "",
@@ -1363,6 +1487,24 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.15.0",
+          "date": "2026-12-19",
+          "changelog": "TBS Mojito GT wing, skids and recoveries, switchable tail lights.",
+          "url": "https://github.com/Printathan/LarpFPV/releases/download/v0.15.0/LarpFPV-v0.15.0.zip",
+          "sha256": "edd816e12518ea9bf32776ab934d88f41773ecf21dee3faf1d37633b501b5877",
+          "size": 13884607,
+          "library": "Larp/mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity",
@@ -1584,11 +1726,27 @@
       "trainer": false,
       "loader": "",
       "requires": [],
-      "conflicts": [
-        "meritline"
-      ],
+      "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "3.2.0",
+          "date": "2026-12-15",
+          "changelog": "New Xbox and PlayStation looks, recently unlocked, play time from the game, 12 languages.",
+          "url": "https://github.com/Sumo1433/SumoNoir-Achievements/releases/download/v3.2.0/SumoNoir-Achievements-3.2.0.zip",
+          "sha256": "fd5dd92176c3851f0377e449fc436edeac95972ef46010e626cba75312859bd3",
+          "size": 2211211,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity",
@@ -1618,46 +1776,6 @@
           "sha256": "8e39cd8daced51213393d952fc69f246a135942e4d5b831573d45bbd3c41bcb6",
           "size": 248601,
           "library": "mods",
-          "library_only": [],
-          "beside_exe": [],
-          "beside_base": "",
-          "beside_dir": "",
-          "keep": []
-        }
-      ]
-    },
-    {
-      "id": "meritline",
-      "name": "Meritline",
-      "author": "iamdopamine",
-      "page": "https://github.com/iamdopamine/Meritline",
-      "license": "MIT",
-      "category": "interface",
-      "featured": false,
-      "experimental": true,
-      "about": "Logros al estilo consola: 54 logros con su progreso y avisos con sonido; funciona también con el DualSense. Su autor lo marca como versión de prueba.",
-      "about_en": "Console-style achievement overlay: 54 achievements (1000 Gamerscore), progress tracking, sound notifications and native DualSense support.",
-      "how": "Ctrl+Mayús+F8 o el botón central del mando abre la lista; B la cierra.",
-      "how_en": "Ctrl+Shift+F8 or the Xbox button opens the list; Page Up/Down or the d-pad turn pages; B closes.",
-      "trainer": false,
-      "loader": "",
-      "requires": [],
-      "conflicts": [
-        "larp-achievements"
-      ],
-      "images": [],
-      "builds": [
-        {
-          "ports": [
-            "larpcity"
-          ],
-          "version": "1.2.0",
-          "date": "2026-12-11",
-          "changelog": "Native PlayStation controller support, a theme system and general UI improvements.",
-          "url": "https://github.com/iamdopamine/Meritline/releases/download/v1.2.0/Achievements.dll",
-          "sha256": "7fa89602a9791eb199d73d695c37e94c2b52741172a310eaa9491a5d0a9c8241",
-          "size": 2459648,
-          "library": ".",
           "library_only": [],
           "beside_exe": [],
           "beside_base": "",
@@ -1810,6 +1928,25 @@
           "ports": [
             "larpcity"
           ],
+          "version": "1.16.2",
+          "date": "2026-12-18",
+          "changelog": "Workshop under Settings and many menu updates since 1.5.6.",
+          "url": "https://github.com/Dev-gu/Riptide/releases/download/v1.16.2/Riptide-1.16.2-larp.zip",
+          "sha256": "1bf69fe3cd0f7d7687f00be966ff3c26ec22148be68f357881d849816c159eb7",
+          "size": 8493164,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/ViceHook.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "1.5.6",
           "date": "2026-12-10",
           "changelog": "- **Keep Professional Profile** replaces Keep Perfect Stats on the Player page: Jason's and Lucia's Criminal Profile stays at Professional whatever you do, checked twice a second. ",
@@ -1890,6 +2027,25 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.5.1-alpha",
+          "date": "2026-12-18",
+          "changelog": "Everything from Kerosene 0.13.1: characters stay themselves across restarts, Wear Their Look holds, spawning works at every point of the story.",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.5.1-alpha/CookieTrainer-1.5.1-alpha-larp.zip",
+          "sha256": "4ebd0f3d8863415bf9f6eb4fb80b19e44589af95bf5e4e015497c11a5247b0b7",
+          "size": 11049595,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -2014,6 +2170,24 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "1.5.1-alpha",
+          "date": "2026-12-18",
+          "changelog": "Addons for Cookie Trainer 1.5.1-alpha.",
+          "url": "https://github.com/sn7d/Cookie-Trainer/releases/download/v1.5.1-alpha/CookieAddons-1.5.1-alpha-addon.zip",
+          "sha256": "ea476f052841a026f404197937db5c81da3fdf178254dddec8e3b35a337cb181",
+          "size": 170789,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity",
@@ -2150,6 +2324,27 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.5.2",
+          "date": "2026-12-16",
+          "changelog": "Also for Vodka (beside vodka.exe), as its guide now says.",
+          "url": "https://github.com/Qubovskyy/VILoader/releases/download/0.5.2/VILoader-0.5.2.zip",
+          "sha256": "b927a6904908948007b50d8e908eaa4eb69490c851d45aa63988b940ecc8d406",
+          "size": 347849,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "winmm.dll",
+            "VILoader/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -2493,7 +2688,7 @@
       "mods": [
         "vise",
         "kickback",
-        "meritline"
+        "larp-achievements"
       ]
     },
     {
