@@ -12,7 +12,8 @@ import vodkaUpdate, { TEMPLATES as TEMPLATES_VU } from "./vodka-update";
 import vodkaTools, { TEMPLATES as TEMPLATES_VT } from "./vodka-tools";
 import online, { TEMPLATES as TEMPLATES_ON } from "./online";
 import xboxUpload, { TEMPLATES as TEMPLATES_XU } from "./xbox-upload";
+import fotosNube, { TEMPLATES as TEMPLATES_FN } from "./fotos-nube";
 
-export const EN: Record<string, string> = { ...backend, ...backend2, ...data, ...tools, ...setup, ...store, ...play, ...shell, ...vodkaGraphics, ...vodkaUpdate, ...vodkaTools, ...online, ...xboxUpload };
-export const EN_TEMPLATES: [string, string][] = [...TEMPLATES, ...TEMPLATES2, ...TEMPLATES_VG, ...TEMPLATES_VU, ...TEMPLATES_VT, ...TEMPLATES_ON, ...TEMPLATES_XU];
+export const EN: Record<string, string> = { ...backend, ...backend2, ...data, ...tools, ...setup, ...store, ...play, ...shell, ...vodkaGraphics, ...vodkaUpdate, ...vodkaTools, ...online, ...xboxUpload, ...fotosNube };
+export const EN_TEMPLATES: [string, string][] = [...TEMPLATES, ...TEMPLATES2, ...TEMPLATES_VG, ...TEMPLATES_VU, ...TEMPLATES_VT, ...TEMPLATES_ON, ...TEMPLATES_XU, ...TEMPLATES_FN];
 

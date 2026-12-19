@@ -18,7 +18,8 @@ import { Ports } from "./pages/Ports";
 import { Help } from "./pages/Help";
 import { Transfer } from "./pages/Transfer";
 import { XboxUpload } from "./pages/XboxUpload";
-// SLOT: Photos — import { Photos } from "./pages/Photos";
+import Photos from "./pages/Photos";
+import HotkeyClashes from "./pages/HotkeyClashes";
 import { Wizard } from "./pages/Wizard";
 import { Icon } from "./icons";
 import { useSelfUpdate } from "./selfupdate";
@@ -167,6 +168,7 @@ export default function App() {
         return (
           <>
             <Tienda running={running} tab={r.tab as ShopTab} />
+            {r.tab === "instalados" ? <HotkeyClashes /> : null}
             {r.tab === "instalados" && expert ? <Mods running={running} /> : null}
           </>
         );
@@ -174,7 +176,7 @@ export default function App() {
         if (r.tab === "traer") return <Transfer ov={ov} refresh={refresh} />;
         if (r.tab === "subir") return <XboxUploadTab />;
         if (r.tab === "copias") return <Saves ov={ov} refresh={refresh} part="copias" />;
-        // SLOT: Photos — if (r.tab === "fotos") return <Photos />;
+        if (r.tab === "fotos") return <Photos />;
         return <Saves ov={ov} refresh={refresh} part="mis" />;
       case "ajustes":
         if (r.tab === "graficos") return <Graphics running={running} />;

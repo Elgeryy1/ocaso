@@ -38,7 +38,7 @@ export const SECTIONS: SectionSpec[] = [
       { id: "traer", label: t("traer"), icon: "traer" },
       { id: "subir", label: t("subir a Xbox"), icon: "subir", badge: "beta" },
       { id: "copias", label: t("copias"), icon: "copias", expert: true },
-      // SLOT: Photos — { id: "fotos", label: t("fotos"), icon: "fotos" },
+      { id: "fotos", label: t("fotos"), icon: "fotos" },
     ],
   },
   { id: "online", label: "online", icon: "online" },

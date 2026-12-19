@@ -28,11 +28,13 @@ Ocaso rechaza lo que no lo cumpla, y `comprobar.mjs` también:
 - `loader`: el archivo por el que se carga (`xinput1_4.dll`, `winmm.dll`…). Dos mods con el mismo no se instalan a la vez.
 - `requires`: mods de la tienda que necesita; Ocaso los instala antes (el jugador ve la lista y dice que sí). `"a|b"` es «uno de los dos»: un plugin de ViceHook funciona con Kerosene (que ya trae ViceHook) o con ViceHook solo. Mientras un mod esté instalado, lo que necesita no se puede quitar.
 - `conflicts`: mods con los que no funciona. Además, Ocaso nunca deja que un mod pise un archivo de otro mod con contenido distinto.
+- `hotkeys` (opcional): las teclas que el mod usa en cualquier momento de la partida, como abrir su menú o encender algo, escritas como `F11` o `Ctrl+Shift+O` (hasta tres teclas: primero `Ctrl`, `Shift` y `Alt`, y una tecla al final; como mucho 8 por mod). No se ponen las teclas de dentro de su menú ni las del propio juego. Ocaso avisa, sin impedir nada, cuando un mod usa una tecla del port o de otro mod instalado. LarpCity usa de F5 a F10 (F9 rendimiento, F10 ajustes) y VODKA además F11 (descartar avisos, desde 0.7.6). Un mod y otro que necesita (`requires`) no cuentan como choque. Una build puede traer su propio `hotkeys` si esa versión cambió de teclas.
 - `builds`: una por versión, la más nueva primero. Cada una con `ports`, `version`, `date` (AAAA-MM-DD), `changelog`, `url`, `sha256`, `size` y dónde van sus archivos:
   - `library`: la carpeta del zip que va a la biblioteca de mods de Ocaso (la carpeta `mods` del port).
   - `library_only`: qué archivos de esa carpeta se usan.
   - `beside_exe`: lo que va junto al ejecutable (`bin\` en LarpCity, junto a `vodka.exe` en VODKA), con `beside_base` (la parte del camino del zip que se quita) y `beside_dir` (la subcarpeta de destino, por ejemplo `scripts/` o `plugins/` para VISE).
   - `keep`: ajustes del jugador que nunca se sobrescriben ni se borran.
+  - `hotkeys` (opcional): las teclas de esa versión, cuando no son las del mod.
 
 Lo que un mod sustituye se guarda y vuelve al quitarlo. Ocaso guarda las descargas de las últimas versiones, así que se puede volver a una anterior aunque ya no esté en el catálogo, y apunta cada instalación, actualización y desinstalación en un historial.
 

@@ -86,6 +86,8 @@ export interface ShopOffer {
   id: string; name: string; author: string; page: string; license: string; about: string; how: string; trainer: boolean; loader: string;
   category: string; featured: boolean; experimental: boolean; about_en: string; how_en: string; requires: string[]; conflicts: string[]; images: string[];
   build: ShopBuild; installed: string; update: boolean; versions: string[]; blocked: string;
+  /** Keys it takes in the game (catalogue `hotkeys`) and the ones the port or an installed mod also use. */
+  hotkeys?: string[]; clashes?: HotkeyClash[];
 }
 export interface ShopInstalled { id: string; name: string; version: string; trainer: boolean; when?: string }
 export interface ShopPack { id: string; name: string; name_en: string; about: string; about_en: string; mods: string[]; missing: string[]; installed: number }
@@ -283,3 +285,45 @@ export const fmt1 = (n: number) => new Intl.NumberFormat(LOCALE, { maximumFracti
 export const fmtMB = (bytes: number) =>
   bytes >= 1048576 ? `${fmt1(bytes / 1048576)} MB` : `${fmtInt(Math.max(1, bytes / 1024))} KB`;
 export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
+
+// ---------- Photo Mode gallery (photos.rs), saves in a cloud folder (saves.rs) and mod keys (tienda.rs) ----------
+
+/** A Photo Mode capture: `<data>\screenshots\photo-<ms>-<pid>-<id>.png` of a port and profile. */
+export interface Photo { path: string; name: string; size: number; taken: string; taken_ts: number; width: number; height: number; port_id: string; port_name: string; profile: ProfileKey }
+export interface PhotoPlace { port_id: string; port_name: string; profile: ProfileKey; dir: string; exists: boolean; count: number; bytes: number }
+export interface PhotoGallery { places: PhotoPlace[]; photos: Photo[] }
+
+export interface CloudSuggestion { name: string; path: string }
+export interface CloudView {
+  folder: string; keep: number; last_copy: string; last_copy_at: string; last_error: string; folder_ok: boolean; target: string;
+  suggestions: CloudSuggestion[]; copies: Backup[];
+}
+
+export interface ModKeys { id: string; name: string; keys: string[] }
+export interface HotkeyClash { key: string; name: string; with: string; what: string; port: boolean }
+export interface KeyChange { id: string; name: string; current: string; suggested: string; files: string[] }
+export interface HotkeyReport { port_kind: string; port_name: string; port_keys: [string, string][]; mods: ModKeys[]; clashes: HotkeyClash[]; achievements: KeyChange | null }
+
+export const photosApi = {
+  list: (port?: string, profile?: ProfileKey) => invoke<PhotoGallery>("photos_list", { port: port ?? null, profile: profile ?? null }),
+  /** data: URL of a small copy (or a bigger one with `big`). */
+  thumb: (path: string, big = false) => invoke<string>("photos_thumb", { path, big }),
+  openFolder: (opts: { path?: string; dir?: string }) => invoke<void>("photos_open_folder", { path: opts.path ?? null, dir: opts.dir ?? null }),
+  open: (path: string) => invoke<void>("photos_open", { path }),
+  copy: (path: string) => invoke<void>("photos_copy", { path }),
+  /** To the Recycle Bin, never deleted for good. */
+  trash: (path: string) => invoke<void>("photos_trash", { path }),
+};
+
+export const savesCloudApi = {
+  state: (profile: ProfileKey) => invoke<CloudView>("saves_cloud_state", { profile }),
+  /** folder "" turns the copy off. */
+  set: (profile: ProfileKey, folder: string, keep: number) => invoke<CloudView>("saves_cloud_set", { profile, folder, keep }),
+  copyNow: (profile: ProfileKey) => invoke<string>("saves_cloud_copy_now", { profile }),
+  restore: (profile: ProfileKey, file: string) => invoke<string>("saves_cloud_restore", { profile, file }),
+};
+
+export const hotkeysApi = {
+  report: () => invoke<HotkeyReport>("shop_hotkeys"),
+  setModKey: (id: string, key: string) => invoke<string>("shop_set_mod_key", { id, key }),
+};

@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { Button, Field, Notice, PageHead, Segmented, Skeleton, useLoad } from "../ui";
 import { SettingsCarry } from "./SettingsCarry";
 import { TransferBackups } from "./Transfer";
+import SavesCloud from "./SavesCloud";
 
 const KIND: Record<string, string> = { partida: t("partida"), perfil: t("perfil del jugador"), ajustes: t("ajustes del juego"), otro: t("otro") };
 
@@ -176,7 +177,7 @@ export function Saves({ ov, refresh, part = "mis" }: { ov: Overview; refresh: ()
       </section> : null}
 
       {part === "copias" ? <>
-        {/* SLOT: SavesCloud */}
+        <SavesCloud />
         <TransferBackups running={running} />
         <SettingsCarry running={running} />
       </> : null}

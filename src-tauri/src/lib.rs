@@ -9,6 +9,7 @@ mod launch;
 mod mods;
 mod online;
 mod perf;
+mod photos;
 mod power;
 mod ports;
 mod ps5;
@@ -1736,7 +1737,10 @@ pub fn run() {
             game_find, game_set_dir, larp_setup, larp_setup_game, larp_setup_heap, vodka_parts,
             vodka_settings::commands::vodka_graphics, vodka_settings::commands::vodka_check, vodka_settings::commands::vodka_set_launch, vodka_settings::commands::vodka_apply_profile, vodka_settings::commands::vodka_runtimes, vodka_settings::commands::vodka_runtime_action,
             shaders::vodka_shader_status, shaders::vodka_shader_prepare, shaders::vodka_shader_cancel, shaders::vodka_shader_repair, vodka_diag::vodka_diagnosis, vodka_diag::vodka_settings_compare, vodka_diag::vodka_settings_migrate,
-            vodka_update::vodka_versions, vodka_update::vodka_install_version, vodka_update::vodka_undo, vodka_update::vodka_preflight
+            vodka_update::vodka_versions, vodka_update::vodka_install_version, vodka_update::vodka_undo, vodka_update::vodka_preflight,
+            photos::photos_list, photos::photos_thumb, photos::photos_open_folder, photos::photos_open, photos::photos_copy, photos::photos_trash,
+            saves::saves_cloud_state, saves::saves_cloud_set, saves::saves_cloud_copy_now, saves::saves_cloud_restore,
+            tienda::shop_hotkeys, tienda::shop_set_mod_key
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar Ocaso");

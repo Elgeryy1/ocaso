@@ -71,7 +71,10 @@
         }
       ],
       "featured": true,
-      "requires": []
+      "requires": [],
+      "hotkeys": [
+        "F4"
+      ]
     },
     {
       "id": "vise",
@@ -179,7 +182,11 @@
         }
       ],
       "featured": true,
-      "requires": []
+      "requires": [],
+      "hotkeys": [
+        "F4",
+        "Insert"
+      ]
     },
     {
       "id": "spotify-radio",
@@ -254,7 +261,10 @@
           ]
         }
       ],
-      "featured": false
+      "featured": false,
+      "hotkeys": [
+        "F1"
+      ]
     },
     {
       "id": "simplecamera-kerosene",
@@ -314,7 +324,10 @@
           "library": "ViceHook"
         }
       ],
-      "featured": false
+      "featured": false,
+      "hotkeys": [
+        "F1"
+      ]
     },
     {
       "id": "simplecamera-vise",
@@ -385,7 +398,10 @@
           "beside_dir": "plugins/"
         }
       ],
-      "featured": false
+      "featured": false,
+      "hotkeys": [
+        "F1"
+      ]
     },
     {
       "id": "lightbar",
@@ -613,7 +629,10 @@
           ]
         }
       ],
-      "featured": true
+      "featured": true,
+      "hotkeys": [
+        "F5"
+      ]
     },
     {
       "id": "vicehook",
@@ -687,6 +706,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F4"
       ]
     },
     {
@@ -746,6 +768,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F3"
       ]
     },
     {
@@ -836,6 +861,11 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "Ctrl+Shift+O",
+        "Ctrl+Shift+N",
+        "Ctrl+Shift+B"
       ]
     },
     {
@@ -918,6 +948,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F5"
       ]
     },
     {
@@ -981,6 +1014,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "Home"
       ]
     },
     {
@@ -1106,6 +1142,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F2"
       ]
     },
     {
@@ -1541,6 +1580,12 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F1",
+        "F2",
+        "F3",
+        "F4"
       ]
     },
     {
@@ -1584,6 +1629,10 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "Ctrl+F6",
+        "Ctrl+F8"
       ]
     },
     {
@@ -1646,6 +1695,12 @@
           "beside_dir": "plugins/",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "Ctrl+F1",
+        "Ctrl+F2",
+        "Ctrl+F3",
+        "Ctrl+F4"
       ]
     },
     {
@@ -1708,6 +1763,11 @@
           "beside_dir": "plugins/",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F2",
+        "F3",
+        "Insert"
       ]
     },
     {
@@ -1782,6 +1842,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F11"
       ]
     },
     {
@@ -1837,6 +1900,10 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "PgDn",
+        "PgUp"
       ]
     },
     {
@@ -1896,6 +1963,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F8"
       ]
     },
     {
@@ -1962,6 +2032,11 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F4",
+        "PgUp",
+        "F11"
       ]
     },
     {
@@ -2004,6 +2079,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F5"
       ]
     },
     {
@@ -2084,6 +2162,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F5"
       ]
     },
     {
@@ -2365,6 +2446,9 @@
           "beside_dir": "",
           "keep": []
         }
+      ],
+      "hotkeys": [
+        "F7"
       ]
     },
     {
