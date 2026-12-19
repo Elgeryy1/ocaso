@@ -72,6 +72,7 @@ const en: Record<string, string> = {
   "mod no válido": "invalid mod",
   "es un menú de trucos: se carga en historia y sandbox, nunca en co-op": "it's a cheat menu: it loads in story and sandbox, never in co-op",
   "mods que ya estaban en Larp\\mods": "mods that were already in Larp\\mods",
+  "mods que ya estaban en VODKA\\mods": "mods that were already in VODKA\\mods",
   "cambiar los mods": "changing the mods",
   "LarpCity carga esta carpeta en los dos perfiles": "LarpCity loads this folder in both profiles",
   "MFG Unlocker: LarpCity lo busca aquí": "MFG Unlocker: LarpCity looks for it here",

@@ -293,6 +293,54 @@ pub fn set_enabled(paths: &Paths, id: &str, profile: Profile, on: bool) -> Res<(
     write_json(&profiles_path(paths), &pf)
 }
 
+/// The library entry for files found in the port's mods folder that the launcher did not place.
+const ADOPTED: &str = "mods-existentes";
+
+fn adopted_name(paths: &Paths) -> &'static str {
+    if paths.vodka { "mods que ya estaban en VODKA\\mods" } else { "mods que ya estaban en Larp\\mods" }
+}
+
+/// Older versions made a new «mods que ya estaban» entry every time something turned up in mods\
+/// (some of them empty): they become one, which keeps the newest copy of each file and is enabled
+/// wherever any of them was. Returns that entry, or None when there is none (or it held nothing).
+fn merge_adopted(paths: &Paths) -> Res<Option<(String, PathBuf)>> {
+    let prefix = format!("{ADOPTED}-");
+    let mut ids: Vec<String> = fs::read_dir(lib_dir(paths))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(&prefix))
+        .collect();
+    // the ids carry the date and time they were made: oldest first, so newer copies win
+    ids.sort();
+    let Some(keep) = ids.first().cloned() else { return Ok(None) };
+    let dir = lib_dir(paths).join(&keep);
+    let old: Option<ModInfo> = fs::read_to_string(dir.join("mod.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+    for other in &ids[1..] {
+        copy_dir(&lib_dir(paths).join(other), &dir)?;
+        for prof in [Profile::Main, Profile::Sandbox, Profile::Coop] {
+            if enabled_in(paths, other, prof) {
+                set_enabled(paths, &keep, prof, true)?;
+            }
+        }
+        remove(paths, other)?;
+    }
+    let _ = fs::remove_file(dir.join("mod.json"));
+    let source = old.as_ref().map(|o| o.source.clone()).unwrap_or_else(|| mods_folder(paths).to_string_lossy().into_owned());
+    let mut info = describe(&dir, &keep, adopted_name(paths), &source)?;
+    if info.files.is_empty() {
+        remove(paths, &keep)?;
+        return Ok(None);
+    }
+    if let Some(o) = old {
+        info.added = o.added;
+    }
+    write_json(&dir.join("mod.json"), &info)?;
+    Ok(Some((keep, dir)))
+}
+
 /// Copies anything in <Larp>\mods the launcher did not place into the library, enabled for
 /// the main profile (that is where it was running), so the sync never loses a user's file.
 /// `written` are files a placed mod wrote while the game ran (already kept in its library copy).
@@ -300,6 +348,7 @@ fn adopt_foreign(paths: &Paths, written: &[String]) -> Res<Vec<String>> {
     let folder = mods_folder(paths);
     let active: ActiveFile = read_json(&active_path(paths));
     let mut adopted = vec![];
+    let existing = merge_adopted(paths)?;
     let Ok(rd) = fs::read_dir(&folder) else { return Ok(adopted) };
     let foreign: Vec<PathBuf> = rd
         .flatten()
@@ -313,12 +362,22 @@ fn adopt_foreign(paths: &Paths, written: &[String]) -> Res<Vec<String>> {
     if foreign.is_empty() {
         return Ok(adopted);
     }
-    let (id, dir) = claim_dir(paths, "mods-existentes")?;
+    // Into the one entry for them, not a new one each time something turns up in mods\.
+    let (id, dir) = match existing {
+        Some(x) => x,
+        None => claim_dir(paths, ADOPTED)?,
+    };
     for p in &foreign {
         let to = dir.join(p.file_name().unwrap());
         if p.is_dir() { copy_dir(p, &to)?; } else { fs::copy(p, &to).map_err(err("copiar un mod existente"))?; }
     }
-    let info = describe(&dir, &id, "mods que ya estaban en Larp\\mods", &folder.to_string_lossy())?;
+    let _ = fs::remove_file(dir.join("mod.json"));
+    let info = describe(&dir, &id, adopted_name(paths), &folder.to_string_lossy())?;
+    if info.files.is_empty() {
+        // only empty folders: nothing to keep, and no empty entry in the list
+        remove(paths, &id)?;
+        return Ok(adopted);
+    }
     write_json(&dir.join("mod.json"), &info)?;
     set_enabled(paths, &id, Profile::Main, true)?;
     // The originals are now both in the library and in mods\: mark them as placed by us.
@@ -537,7 +596,9 @@ fn place(paths: &Paths, profile: Option<Profile>) -> Res<Vec<String>> {
             }
             plan.push((from, f.path.clone(), Origin { id: info.id.clone(), sha256: f.sha256.clone() }));
         }
-        loaded.push(info.name.clone());
+        if !loaded.contains(&info.name) {
+            loaded.push(info.name.clone());
+        }
     }
     let mut result = Ok(());
     for (from, rel, origin) in plan {
@@ -743,6 +804,38 @@ mod tests {
         sync(&paths, Profile::Main).unwrap();
         assert_eq!(load_library(&paths).len(), 3);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The «mods que ya estaban» entries older versions made again and again become one (empty ones
+    /// go), and what turns up later in mods\\ joins it instead of making another.
+    #[test]
+    fn found_mods_go_into_one_entry() {
+        let (root, paths) = fake_larp("adopted");
+        let a = lib_mod(&paths, "mods-existentes-20261211-215656", &[("Old.asi", b"old"), ("Old.log", b"1")]);
+        lib_mod(&paths, "mods-existentes-20261212-210029", &[]);
+        lib_mod(&paths, "mods-existentes-20261212-224527", &[("Old.log", b"2"), ("Cam.ini", b"x")]);
+        set_enabled(&paths, "mods-existentes-20261212-224527", Profile::Sandbox, true).unwrap();
+        let loaded = sync(&paths, Profile::Main).unwrap();
+        let lib = load_library(&paths);
+        assert_eq!(lib.len(), 1, "{:?}", lib.iter().map(|m| &m.id).collect::<Vec<_>>());
+        assert_eq!(lib[0].id, "mods-existentes-20261211-215656");
+        assert_eq!(lib[0].name, "mods que ya estaban en Larp\\mods");
+        assert_eq!(fs::read(a.join("Old.log")).unwrap(), b"2", "the newest copy wins");
+        assert!(a.join("Cam.ini").is_file());
+        assert!(enabled_in(&paths, &lib[0].id, Profile::Sandbox));
+        assert_eq!(loaded, vec!["mods que ya estaban en Larp\\mods".to_string()]);
+        fs::write(mods_folder(&paths).join("Mine.asi"), b"mine").unwrap();
+        sync(&paths, Profile::Main).unwrap();
+        let lib = load_library(&paths);
+        assert_eq!(lib.len(), 1);
+        assert!(lib[0].files.iter().any(|f| f.path == "Mine.asi"));
+        // only empty entries: none left
+        let (root2, paths2) = fake_larp("adopted-empty");
+        lib_mod(&paths2, "mods-existentes-20261212-230702", &[]);
+        sync(&paths2, Profile::Main).unwrap();
+        assert!(load_library(&paths2).is_empty());
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
     }
 
     /// Two mods that share a folder: neither takes the other's files, and a new file goes to one only.
