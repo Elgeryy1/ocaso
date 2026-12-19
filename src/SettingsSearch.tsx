@@ -105,9 +105,13 @@ export function CommandPalette({ open, onClose, port }: { open: boolean; onClose
   const hits = useMemo(() => {
     if (!words.length) return PLACES.filter((e) => !e.label.includes("·"));
     const found = all.filter((e) => { const h = fold(`${e.label} ${e.about} ${where(e.to)}`); return words.every((w) => h.includes(w)); });
-    // Grouped in a fixed order, at most 14.
+    // What has the words in its name goes first (the group of the best one leads), then the rest
+    // grouped in a fixed order; at most 14.
+    const named = (e: Entry) => { const l = fold(e.label); return words.every((w) => l.includes(w)) ? (l.startsWith(words[0]) ? 2 : 1) : 0; };
     const order: Kind[] = ["seccion", "ajuste", "mod", "partida"];
-    return order.flatMap((k) => found.filter((e) => e.kind === k)).slice(0, 14);
+    const best = [...found].sort((x, y) => named(y) - named(x))[0];
+    const kinds = best ? [best.kind, ...order.filter((k) => k !== best.kind)] : order;
+    return kinds.flatMap((k) => found.filter((e) => e.kind === k).sort((x, y) => named(y) - named(x))).slice(0, 14);
   }, [all, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = Math.min(sel, Math.max(0, hits.length - 1));
 

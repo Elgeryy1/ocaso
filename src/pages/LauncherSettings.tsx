@@ -86,7 +86,7 @@ export function LauncherSettings({ ov, refresh, su, onWizard }: { ov: Overview; 
             <span id="ls-mode">{t("modo")}</span>
             <Segmented name="modo" labelledBy="ls-mode" value={cfg.mode} onChange={(v) => set({ mode: v as "facil" | "experto" })}
               options={[{ value: "facil", label: t("fácil") }, { value: "experto", label: t("experto") }]} />
-            <p className="field__hint">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto añade pestañas en cada sección: gráficos uno a uno, controles, rendimiento, diagnóstico, copias y componentes.") : t("Todas las pestañas a la vista. El modo fácil deja en cada sección solo lo necesario.")}</p>
+            <p className="field__hint">{cfg.mode === "facil" ? t("Solo lo necesario para jugar. El modo experto añade pestañas en cada sección: controles, rendimiento, diagnóstico, copias y componentes.") : t("Todas las pestañas a la vista. El modo fácil deja en cada sección solo lo necesario.")}</p>
           </div>
           <div className="prefs__row">
             <span id="ls-theme">{t("tema")}</span>

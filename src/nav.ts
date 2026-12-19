@@ -47,7 +47,7 @@ export const SECTIONS: SectionSpec[] = [
     line: t("Cómo se ve Ocaso, cómo va el juego y qué hacer cuando algo falla."),
     tabs: [
       { id: "ocaso", label: "Ocaso", icon: "ocaso" },
-      { id: "graficos", label: t("gráficos"), icon: "graficos", expert: true },
+      { id: "graficos", label: t("gráficos"), icon: "graficos" },
       { id: "controles", label: t("controles"), icon: "controles", expert: true },
       { id: "rendimiento", label: t("rendimiento"), icon: "rendimiento", expert: true },
       { id: "diagnostico", label: t("diagnóstico"), icon: "diagnostico", expert: true },

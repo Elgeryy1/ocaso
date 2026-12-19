@@ -321,7 +321,7 @@ const en: Record<string, string> = {
   "oscuro": "dark",
   "según Windows": "like Windows",
   "Ocaso a tu gusto": "Ocaso your way",
-  "Solo lo necesario para jugar. El modo experto añade pestañas en cada sección: gráficos uno a uno, controles, rendimiento, diagnóstico, copias y componentes.": "Only what you need to play. Expert mode adds tabs to each section: graphics one by one, controls, performance, diagnostics, backups and components.",
+  "Solo lo necesario para jugar. El modo experto añade pestañas en cada sección: gráficos uno a uno, controles, rendimiento, diagnóstico, copias y componentes.": "Only what you need to play. Expert mode adds tabs to each section: controls, performance, diagnostics, backups and components.",
   "Todas las pestañas a la vista. El modo fácil deja en cada sección solo lo necesario.": "Every tab in view. Easy mode leaves only what you need in each section.",
   "tema": "theme",
   "Según la hora: claro por la mañana y por la tarde, oscuro al caer el sol y de noche. El cielo de fondo sigue siempre la hora.": "By time of day: light in the morning and afternoon, dark at sunset and at night. The sky in the background always follows the time.",

@@ -170,9 +170,10 @@ export function Ports({ ov, refresh }: { ov: Overview; refresh: () => void }) {
                       : !p.managed && p.ok ? <Button kind="primary" onClick={() => act(`op-${p.id}`, () => api.portsOpen(p.id))} busy={busy === `op-${p.id}`} disabled={running || busy !== null}>{t("abrir")}</Button>
                       : p.managed && !p.active && p.ok ? <Button kind={p.has_cache ? "primary" : "secondary"} onClick={() => pickPort(p)} busy={busy === `on-${p.id}`} disabled={running}>{t("usar este")}</Button>
                       : updateFirst ? <Button kind="primary" onClick={() => act(`up-${p.id}`, () => api.portsUpdate(p.id))} busy={busy === `up-${p.id}`} disabled={running || busy !== null}>{t("actualizar a {v}", { v: o!.latest })}</Button>
+                      : p.managed && p.ok ? <Button onClick={() => setSetupId(p.id)} disabled={setupId === p.id}>{t("configurar")}</Button>
                       : <span />}
                     <MoreMenu label={t("Más opciones de {name}", { name: p.name })} items={[
-                      ...(p.managed && p.ok && !p.needs_setup && !p.missing_drive ? [{ label: t("configurar"), onClick: () => setSetupId(p.id), disabled: setupId === p.id }] : []),
+                      ...(p.managed && p.ok && !p.needs_setup && !p.missing_drive && (updateFirst || !p.active) ? [{ label: t("configurar"), onClick: () => setSetupId(p.id), disabled: setupId === p.id }] : []),
                       ...(own && p.ok && !updateFirst ? [{ label: behind ? t("actualizar a {v}", { v: o!.latest }) : t("buscar actualización"), onClick: () => act(`up-${p.id}`, () => api.portsUpdate(p.id)), disabled: running || busy !== null }] : []),
                       ...(!p.managed && p.ok ? [{ label: p.scripted ? t("elegir el juego") : t("carpeta del juego"), onClick: () => gameDir(p), disabled: busy !== null }] : []),
                       ...(editing !== p.id ? [{ label: t("cambiar nombre"), onClick: () => { setEditing(p.id); setName(p.name); } }] : []),
