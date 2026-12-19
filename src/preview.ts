@@ -130,6 +130,13 @@ const handlers: Record<string, (a: Record<string, unknown>) => unknown> = {
     { name: "SARC0001", label: "Ranura 2", display: "SARC0001", client_file_time: "2026-12-10T21:00:00.000Z", size: 812000, title: "La huida", saved: 1781000000 },
     { name: "SARC0015", label: "Autoguardado", display: "SARC0015", client_file_time: "2026-12-11T20:00:00.000Z", size: 830000, title: "(Autoguardado) Capítulo 2", saved: 1781050000 },
   ], undo: { date: "2026-12-11T20:10:00.000000Z", slot: "SARC0015", label: "Autoguardado", title: "(Autoguardado) Moses", back_title: "(Autoguardado) Capítulo 2", back_saved: 1781050000 } }),
+  // a laptop in «max efficiency» with its GPU capped, as measured on a real RTX 5070 Laptop
+  power_limits: () => ({ battery: true, on_battery: false, battery_saver: false, overlay: "max_eficiencia", effective_mode: 1, cpu_max_pct: 100, cpu_boost: 5,
+    gpu: { name: "NVIDIA GeForce RTX 5070 Laptop GPU", enforced_w: 65, max_w: 100, default_w: 55, draw_w: 12, reasons: ["sw_power_cap"] }, hybrid: true,
+    findings: [{ level: "warn", code: "power_mode", text: "Tu portátil está en ahorro: la gráfica tiene 65 W de 100 (el modo de energía de Windows está en «máxima eficiencia»)." }], limited: true }),
+  open_power_settings: () => undefined,
+  autotune_status: () => ({ mode: "proponer", muted: [], last: "", history: [], pending: { id: "p1", created: "2026-12-18 22:40", root: "C:\\vodka\\VODKA", profile: "main", diagnosis: "vram", reason: "La memoria de vídeo se llenó en las dos últimas partidas (97 %), y eso da tirones.", avg_fps: 52, low_fps: 38, hitches: 14, vram_pct: 97, changes: [{ key: "texture_detail", from: "full", to: "1 level down" }], action: "" } }),
+  playtime_days: () => [{ day: "2026-12-18", port: "VODKA", version: "0.8.1", minutes: 95, sessions: 2 }],
   photos_list: () => {
     const place = { port_id: "vodka-1", port_name: "VODKA 0.8.1", profile: "main", dir: "C:\\vodka\\VODKA\\data\\screenshots", exists: true, count: 3, bytes: 9_600_000 };
     const photo = (i: number, day: number) => ({ path: `${place.dir}\\photo-${i}.png`, name: `photo-${i}.png`, size: 3_200_000, taken: `2026-12-${day} 21:${10 + i}`, taken_ts: 1781100000 + i * 3600, width: 1920, height: 1200, port_id: place.port_id, port_name: place.port_name, profile: "main" });

@@ -22,12 +22,65 @@ use std::sync::Mutex;
 // ---------------------------------------------------------------------------------------------
 
 /// One digest over the sorted release manifest of `shader-replace\` (each name, a NUL byte, then
-/// the binary SHA-256 of the file). launcher/src-tauri/src/pcsetup.rs:31-35.
-pub const SHADER_PACK_SHA256: &str = "0fa6e8f72eff21e413135767c7817a0e5c7a4218c5299b8c17e45dd4eca0fbd5";
-/// The Blackwell variant that is part of the fingerprint. pcsetup.rs:29, scripts/build-release.ps1:338-352.
+/// the binary SHA-256 of the file), of the current pack: VODKA 0.8.1 launcher/src-tauri/src/
+/// pcsetup.rs:32-37 ("the published v0.7.7 pack", the same in 0.8.0 and 0.8.1).
+pub const SHADER_PACK_SHA256: &str = "07c01fdb1554eda6d3cd1116d094bc9f6fa619722bcd6c1bfff40d2850d57ebf";
+/// The Blackwell variant that is part of the fingerprint. pcsetup.rs:31, scripts/build-release.ps1:338-352.
 pub const SHADOW_OD: &str = "nvidia-od/191ecaed66eea3b1.compute.dxil";
-/// The release whose launcher pins that fingerprint (VODKA 0.7.5, commit 926b76c).
-pub const PACK_VERSION: &str = "v0.7.5";
+/// The release whose launcher pins that fingerprint (VODKA 0.8.0, kept in 0.8.1). The checks go
+/// by PACKS; the tests and the real-package check use this one.
+#[cfg(test)]
+pub const PACK_VERSION: &str = "v0.8.0";
+/// The replacement VODKA 0.7.7 added (a water shader, only its .dxil): not in the 0.7.5/0.7.6 pack.
+pub const ADDED_IN_077: &[&str] = &["6f225b641c5b0708.compute.dxil"];
+
+/// One published `shader-replace\` pack and the VODKA releases that ship it.
+#[derive(Debug, PartialEq)]
+pub struct Pack {
+    pub first: [u64; 3],
+    pub last: [u64; 3],
+    /// Its fingerprint, as that release's launcher pins it.
+    pub sha256: &'static str,
+    /// It carries ADDED_IN_077.
+    pub with_077: bool,
+    /// The releases, for the interface ("0.7.5 y 0.7.6").
+    pub label: &'static str,
+}
+
+/// The packs Ocaso can check: 0.7.5 and 0.7.6 (pcsetup.rs:35 at v0.7.5 and v0.7.6), and 0.7.7 to
+/// 0.8.1 (pcsetup.rs:32-37 at v0.8.1; 0.7.7's own launcher still pinned the old digest).
+pub const PACKS: &[Pack] = &[
+    Pack { first: [0, 7, 5], last: [0, 7, 6], sha256: "0fa6e8f72eff21e413135767c7817a0e5c7a4218c5299b8c17e45dd4eca0fbd5", with_077: false, label: "0.7.5 y 0.7.6" },
+    Pack { first: [0, 7, 7], last: [0, 8, 1], sha256: SHADER_PACK_SHA256, with_077: true, label: "0.7.7 a 0.8.1" },
+];
+
+/// The pack of an installed release ("v0.8.1"), if Ocaso knows it.
+pub fn pack_for(version: &str) -> Option<&'static Pack> {
+    let v = crate::vodka_settings::version(version)?;
+    PACKS.iter().find(|p| p.first <= v && v <= p.last)
+}
+
+/// The newest pack Ocaso knows.
+pub fn current_pack() -> &'static Pack {
+    PACKS.last().unwrap()
+}
+
+/// What the versions Ocaso can check come to, for the interface ("0.7.5 a 0.8.1").
+pub const PACKS_LABEL: &str = "0.7.5 a 0.8.1";
+
+impl Pack {
+    /// Its files besides nvidia-od\.
+    pub fn release(&self) -> Vec<&'static str> {
+        RELEASE_SHADERS.iter().copied().filter(|n| self.with_077 || !ADDED_IN_077.contains(n)).collect()
+    }
+    /// Every file its fingerprint covers, sorted the way VODKA sorts them (byte order).
+    pub fn names(&self) -> Vec<&'static str> {
+        let mut v = self.release();
+        v.push(SHADOW_OD);
+        v.sort_unstable();
+        v
+    }
+}
 /// The official package and where VODKA publishes it (scripts/build-release.ps1:360, ports.rs).
 const RELEASE_ZIP: &str = "vodka-win64.zip";
 const RELEASE_BASE: &str = "https://github.com/skuza-oss/vodka/releases/download";
@@ -49,9 +102,10 @@ pub const PROMOTED: &[&str] = &["2dc364df5d3278b8.compute", "34fb51b8a0312e82.co
 /// The sidecar kinds of a promoted shader (updater/install.rs, pcsetup/shaders.rs:44).
 pub const SIDECARS: &[&str] = &["cbvs", "srvs", "tsrvs", "tuavs"];
 
-/// What VODKA 0.7.5 ships in `shader-replace\` besides `nvidia-od\`: every `shaders/replace/*.hlsl`
-/// as `.dxil` plus its `.views`/`.interface`/binding sidecars, minus RETIRED (launcher/src-tauri/
-/// build.rs:5-48 and scripts/build-release.ps1:296-320). Generated from the repository at 926b76c.
+/// What VODKA 0.8.0 and 0.8.1 ship in `shader-replace\` besides `nvidia-od\`: every
+/// `shaders/replace/*.hlsl` as `.dxil` plus its `.views`/`.interface`/binding sidecars, minus
+/// RETIRED (launcher/src-tauri/build.rs:5-48 and scripts/build-release.ps1:296-320). Generated from
+/// the repository at the v0.8.1 tag; 0.7.5 and 0.7.6 had the same minus ADDED_IN_077.
 pub const RELEASE_SHADERS: &[&str] = &[
     "002e93a6cc2aa355.compute.dxil",
     "002e93a6cc2aa355.compute.interface",
@@ -135,6 +189,7 @@ pub const RELEASE_SHADERS: &[&str] = &[
     "693d1d787d4a22eb.compute.views",
     "6d7fe7745ab9c6d8.compute.dxil",
     "6d7fe7745ab9c6d8.compute.views",
+    "6f225b641c5b0708.compute.dxil",
     "7c1419b5888b6d38.compute.dxil",
     "7c649c422f6208e4.pixel.dxil",
     "7ec122fc9eedf367.compute.dxil",
@@ -256,12 +311,10 @@ fn shader_kind(ext: &str) -> bool {
     matches!(ext, "dxil" | "views" | "interface" | "cbvs" | "srvs" | "tsrvs" | "tuavs")
 }
 
-/// Every file the fingerprint covers, sorted the way VODKA sorts them (byte order).
+/// Every file the current pack's fingerprint covers, sorted the way VODKA sorts them (byte order).
+#[cfg(test)]
 pub fn pack_names() -> Vec<&'static str> {
-    let mut v: Vec<&str> = RELEASE_SHADERS.to_vec();
-    v.push(SHADOW_OD);
-    v.sort_unstable();
-    v
+    current_pack().names()
 }
 
 fn sha256_bytes(r: &mut impl Read) -> std::io::Result<([u8; 32], u64)> {
@@ -327,10 +380,14 @@ pub struct PackAudit {
 }
 
 pub fn audit_pack(dir: &Path, installed_version: &str) -> PackAudit {
+    // The pack of the installed release; for one Ocaso does not know, the newest (only a match
+    // with a known fingerprint says "ok" then).
+    let known = pack_for(installed_version);
+    let pack = known.unwrap_or(current_pack());
     let mut a = PackAudit {
         dir: dir.to_string_lossy().into_owned(),
         exists: dir.is_dir(),
-        expected: RELEASE_SHADERS.len() + 1,
+        expected: pack.release().len() + 1,
         installed_version: installed_version.to_string(),
         ..Default::default()
     };
@@ -338,6 +395,7 @@ pub fn audit_pack(dir: &Path, installed_version: &str) -> PackAudit {
         a.verdict = "sin_carpeta".into();
         return a;
     }
+    // Any known pack's file is VODKA's, not foreign (0.7.7's new shader beside a 0.7.6 pack).
     let release: BTreeSet<&str> = RELEASE_SHADERS.iter().copied().collect();
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_ascii_lowercase();
@@ -364,14 +422,15 @@ pub fn audit_pack(dir: &Path, installed_version: &str) -> PackAudit {
     }
     a.foreign.sort();
     a.retired.sort();
-    for name in pack_names() {
+    let names = pack.names();
+    for &name in &names {
         if dir.join(name).is_file() {
             a.found += 1;
         } else {
             a.missing.push(name.to_string());
         }
     }
-    for name in RELEASE_SHADERS {
+    for name in pack.release() {
         if let Some((stem, ext)) = grammar(name) {
             if SIDECARS.contains(&ext) && dir.join(name).is_file() && !dir.join(format!("{stem}.dxil")).is_file() {
                 a.orphan_sidecars.push(name.to_string());
@@ -383,15 +442,15 @@ pub fn audit_pack(dir: &Path, installed_version: &str) -> PackAudit {
     } else if !a.missing.is_empty() {
         "incompleto".into()
     } else {
-        match fingerprint(dir, &pack_names()) {
+        match fingerprint(dir, &names) {
             Ok(f) => {
-                let ok = f == SHADER_PACK_SHA256;
+                let ok = f == pack.sha256;
                 a.fingerprint = Some(f);
                 if ok && !a.retired.is_empty() {
                     "retirados".into()
                 } else if ok {
                     "ok".into()
-                } else if installed_version == PACK_VERSION {
+                } else if known.is_some() {
                     "distinto".into()
                 } else {
                     "sin_verificar".into()
@@ -571,7 +630,15 @@ pub fn cache_report(cache: &Path, deep: bool, progress: &dyn Fn(u64, u64)) -> Ca
     for sub in fs::read_dir(cache.join("shaders")).into_iter().flatten().flatten() {
         let sname = sub.file_name().to_string_lossy().into_owned();
         match kind(&sub) {
-            Some((_, true)) => {}
+            // Only shaders\<2 hex>\ holds translations. VODKA 0.8's preparation journal
+            // (shaders\prep-inflight\v1\..., its PSOSLOT/PSO-SET records and owner file) and
+            // anything else beside them are its own bookkeeping, never damage.
+            Some((_, true)) if sname.len() == 2 && is_hex(&sname) => {}
+            Some((_, true)) => {
+                shaders_other += dir_size(&sub.path()).1;
+                continue;
+            }
+            // prep-crashes.log and the like.
             Some((len, false)) => {
                 shaders_other += len;
                 continue;
@@ -592,7 +659,7 @@ pub fn cache_report(cache: &Path, deep: bool, progress: &dyn Fn(u64, u64)) -> Ca
             r.shaders.bytes += len;
             if name.starts_with(".tmp-") {
                 r.shaders.leftovers += 1;
-            } else if sname.len() == 2 && is_hex(&sname) && name.len() == 62 && is_hex(&name) {
+            } else if name.len() == 62 && is_hex(&name) {
                 entries.push((e.path(), len));
             } else {
                 r.shaders.damaged.push(format!("shaders/{sname}/{name}"));
@@ -735,11 +802,11 @@ pub struct RepairResult {
 
 /// Takes the package's `shader-replace\` files out of `zip` into `stage` by their own release
 /// names only (a path in the archive never decides where a file is written), and checks the
-/// result against VODKA's pinned fingerprint.
-pub fn stage_from_zip(zip: &Path, stage: &Path) -> Res<()> {
+/// result against the fingerprint VODKA pins for `pack`.
+pub fn stage_from_zip(zip: &Path, stage: &Path, pack: &Pack) -> Res<()> {
     let f = File::open(zip).map_err(err("abrir el paquete de VODKA"))?;
     let mut z = zip::ZipArchive::new(f).map_err(err("leer el paquete de VODKA"))?;
-    let wanted: BTreeSet<&str> = pack_names().into_iter().collect();
+    let wanted: BTreeSet<&str> = pack.names().into_iter().collect();
     let mut got = BTreeSet::new();
     // What the package may unpack in all: VODKA's own updater caps the whole zip at 256 MiB
     // (launcher updater.rs:77-78); shader-replace is a small part of it.
@@ -771,9 +838,9 @@ pub fn stage_from_zip(zip: &Path, stage: &Path) -> Res<()> {
     if got.len() != wanted.len() {
         return Err(format!("al paquete le faltan {} archivos de shader-replace: no es el oficial completo", wanted.len() - got.len()));
     }
-    let f = fingerprint(stage, &pack_names())?;
-    if f != SHADER_PACK_SHA256 {
-        return Err("los shaders del paquete no coinciden con la huella que publica VODKA 0.7.5: no los uso".into());
+    let f = fingerprint(stage, &pack.names())?;
+    if f != pack.sha256 {
+        return Err(format!("los shaders del paquete no coinciden con la huella que publica VODKA {}: no los uso", pack.label));
     }
     Ok(())
 }
@@ -789,10 +856,11 @@ fn same_file(a: &Path, b: &Path) -> bool {
 /// Puts the verified copies from `stage` in place of what is missing or different in `dir`, and
 /// moves foreign and retired files out. All or nothing: the old files are kept in `kept` and put
 /// back if any step fails, and the result must match the fingerprint.
-pub fn apply_stage(dir: &Path, stage: &Path, kept: &Path) -> Res<RepairResult> {
-    let audit = audit_pack(dir, PACK_VERSION);
+pub fn apply_stage(dir: &Path, stage: &Path, kept: &Path, pack: &Pack) -> Res<RepairResult> {
+    let tag = format!("v{}.{}.{}", pack.last[0], pack.last[1], pack.last[2]);
+    let audit = audit_pack(dir, &tag);
     let mut todo: Vec<&str> = vec![];
-    for name in pack_names() {
+    for name in pack.names() {
         let cur = dir.join(name);
         if !cur.is_file() || !same_file(&cur, &stage.join(name)) {
             todo.push(name);
@@ -827,8 +895,8 @@ pub fn apply_stage(dir: &Path, stage: &Path, kept: &Path) -> Res<RepairResult> {
             fs::rename(&part, &to).map_err(err("colocar un shader"))?;
             placed.push(name.to_string());
         }
-        let f = fingerprint(dir, &pack_names())?;
-        if f != SHADER_PACK_SHA256 {
+        let f = fingerprint(dir, &pack.names())?;
+        if f != pack.sha256 {
             return Err("tras reparar, shader-replace sigue sin coincidir con la huella de VODKA".into());
         }
         Ok(())
@@ -888,19 +956,21 @@ fn download_zip(tag: &str, dest: &Path) -> Res<()> {
 }
 
 /// Repairs `shader-replace\` from the official package: a zip the player picked, or the one of
-/// the installed version downloaded from VODKA's releases. Only VODKA 0.7.5's pinned pack is
-/// accepted, so a different version cannot be repaired this way (Ocaso says so).
+/// the installed version downloaded from VODKA's releases. Only a pack whose fingerprint Ocaso
+/// knows (PACKS) is accepted, so another version cannot be repaired this way (Ocaso says so).
 pub fn repair(paths: &Paths, installed_version: &str, zip: Option<&Path>) -> Res<RepairResult> {
     if !paths.vodka {
         return Err("esto es para VODKA".into());
     }
     crate::util::ensure_no_port_running("reparar shader-replace")?;
-    if zip.is_none() && installed_version != PACK_VERSION {
+    let known = pack_for(installed_version);
+    if zip.is_none() && known.is_none() {
         return Err(format!(
-            "Ocaso solo conoce la huella del paquete de VODKA {PACK_VERSION} y tienes {}: no puede comprobar otro paquete. Actualiza VODKA o vuelve a instalarlo",
+            "Ocaso solo conoce la huella del paquete de VODKA {PACKS_LABEL} y tienes {}: no puede comprobar otro paquete. Actualiza VODKA o vuelve a instalarlo",
             if installed_version.is_empty() { "una versión desconocida" } else { installed_version }
         ));
     }
+    let pack = known.unwrap_or(current_pack());
     let work = std::env::temp_dir().join(format!("ocaso-shader-replace-{}", stamp()));
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).map_err(err("crear una carpeta temporal"))?;
@@ -915,9 +985,9 @@ pub fn repair(paths: &Paths, installed_version: &str, zip: Option<&Path>) -> Res
         };
         let stage = work.join("stage");
         fs::create_dir_all(&stage).map_err(err("crear una carpeta temporal"))?;
-        stage_from_zip(&zip_path, &stage)?;
+        stage_from_zip(&zip_path, &stage, pack)?;
         let kept = paths.enhanced().join("shader-replace-apartados").join(stamp());
-        apply_stage(&paths.root.join("shader-replace"), &stage, &kept)
+        apply_stage(&paths.root.join("shader-replace"), &stage, &kept, pack)
     })();
     let _ = fs::remove_dir_all(&work);
     result
@@ -975,6 +1045,8 @@ pub struct PrepState {
     pub malformed: bool,
     /// The vodka.exe in use does not know prepare-shaders or the mode (process/plan.rs:31-38).
     pub old_runtime: bool,
+    /// It does not take `--console` (VODKA older than 0.8.0).
+    pub no_console: bool,
     pub elapsed_ms: u64,
     /// The last line VODKA printed, for the screen.
     pub last_line: String,
@@ -992,6 +1064,11 @@ impl PrepState {
             return;
         }
         let lower = text.to_ascii_lowercase();
+        if lower.contains("unexpected argument") && lower.contains("'--console'") {
+            // A vodka.exe older than 0.8.0: prepare() runs it again without --console.
+            self.no_console = true;
+            return;
+        }
         if (lower.contains("--prepare-mode") && lower.contains("unexpected argument"))
             || (lower.contains("prepare-shaders") && (lower.contains("unrecognized subcommand") || lower.contains("unexpected argument") || lower.contains("unknown subcommand")))
         {
@@ -1201,7 +1278,10 @@ pub fn prep_env(paths: &Paths, game_dir: &Path, mode: &str, play_env: Option<Vec
 
 /// Runs `vodka.exe prepare-shaders <game> [mode]` in VODKA's folder and reports each change of
 /// its progress. Returns when it ends (or is cancelled with [`cancel_prep`]).
-pub fn prepare(paths: &Paths, mode: &str, env: Vec<(String, String)>, game_dir: &Path, report: impl Fn(&PrepState)) -> Res<PrepResult> {
+/// `console`: "series-s" or "series-x", passed as `--console` like VODKA 0.8's launcher does
+/// (CHANGELOG.md:20 at v0.8.1); a vodka.exe that does not take it (older than 0.8.0) is run
+/// again without it.
+pub fn prepare(paths: &Paths, mode: &str, env: Vec<(String, String)>, game_dir: &Path, console: Option<&str>, report: impl Fn(&PrepState)) -> Res<PrepResult> {
     if !paths.vodka {
         return Err("la preparación de shaders es de VODKA".into());
     }
@@ -1223,77 +1303,93 @@ pub fn prepare(paths: &Paths, mode: &str, env: Vec<(String, String)>, game_dir: 
     fs::create_dir_all(paths.logs()).map_err(err("crear logs"))?;
     let log_path = paths.logs().join("prepare-shaders.log");
     let mut log = File::create(&log_path).map_err(err("crear logs\\prepare-shaders.log"))?;
-    let mut cmd = hidden_command(paths.larp_exe());
-    for (k, _) in std::env::vars_os() {
-        let ks = k.to_string_lossy().to_ascii_uppercase();
-        if ks.starts_with("LARP_") || ks.starts_with("VODKA_") {
-            cmd.env_remove(&k);
+    let console = console.filter(|c| matches!(*c, "series-s" | "series-x"));
+    let mut with_console = console.is_some();
+    let started = std::time::Instant::now();
+    let (st, exit, cancelled) = loop {
+        let mut cmd = hidden_command(paths.larp_exe());
+        for (k, _) in std::env::vars_os() {
+            let ks = k.to_string_lossy().to_ascii_uppercase();
+            if ks.starts_with("LARP_") || ks.starts_with("VODKA_") {
+                cmd.env_remove(&k);
+            }
         }
-    }
-    for (k, v) in &env {
-        cmd.env(k, v);
-    }
-    cmd.arg("prepare-shaders").arg(game_dir).args(args).current_dir(&paths.root);
-    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-    let mut child = cmd.spawn().map_err(err("arrancar vodka.exe prepare-shaders"))?;
-    *PREP_PID.lock().unwrap() = Some(child.id());
-    let (tx, rx) = std::sync::mpsc::channel::<(&'static str, String)>();
-    for (source, stream) in [("stdout", child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>)), ("stderr", child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>))] {
-        let Some(stream) = stream else { continue };
-        let tx = tx.clone();
-        std::thread::spawn(move || {
-            let mut r = BufReader::new(stream);
-            let mut buf = vec![];
-            loop {
-                buf.clear();
-                match (&mut r).take(16 * 1024).read_until(b'\n', &mut buf) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {
-                        let text = String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']).to_string();
-                        if tx.send((source, text)).is_err() {
-                            break;
+        for (k, v) in &env {
+            cmd.env(k, v);
+        }
+        cmd.arg("prepare-shaders").arg(game_dir).args(args);
+        let console_args: Vec<&str> = match console {
+            Some(c) if with_console => vec!["--console", c],
+            _ => vec![],
+        };
+        cmd.args(&console_args).current_dir(&paths.root);
+        cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+        let mut child = cmd.spawn().map_err(err("arrancar vodka.exe prepare-shaders"))?;
+        *PREP_PID.lock().unwrap() = Some(child.id());
+        let (tx, rx) = std::sync::mpsc::channel::<(&'static str, String)>();
+        for (source, stream) in [("stdout", child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>)), ("stderr", child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>))] {
+            let Some(stream) = stream else { continue };
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(stream);
+                let mut buf = vec![];
+                loop {
+                    buf.clear();
+                    match (&mut r).take(16 * 1024).read_until(b'\n', &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let text = String::from_utf8_lossy(&buf).trim_end_matches(['\r', '\n']).to_string();
+                            if tx.send((source, text)).is_err() {
+                                break;
+                            }
                         }
                     }
                 }
-            }
-        });
-    }
-    drop(tx);
-    let started = std::time::Instant::now();
-    let mut st = PrepState { mode: mode.to_string(), ..Default::default() };
-    let _ = writeln!(log, "[ocaso] vodka.exe prepare-shaders {} {}", game_dir.display(), args.join(" "));
-    let mut last_report = std::time::Instant::now() - std::time::Duration::from_secs(1);
-    let mut cancelled = false;
-    let mut exit: Option<std::process::ExitStatus> = None;
-    loop {
-        match rx.recv_timeout(std::time::Duration::from_millis(200)) {
-            Ok((source, text)) => {
-                let _ = writeln!(log, "[{source}] {text}");
-                st.observe(source, &text);
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                if exit.is_none() {
-                    exit = child.wait().ok();
+            });
+        }
+        drop(tx);
+        let mut st = PrepState { mode: mode.to_string(), ..Default::default() };
+        let _ = writeln!(log, "[ocaso] vodka.exe prepare-shaders {} {} {}", game_dir.display(), args.join(" "), console_args.join(" "));
+        let mut last_report = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        let mut cancelled = false;
+        let mut exit: Option<std::process::ExitStatus> = None;
+        loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(200)) {
+                Ok((source, text)) => {
+                    let _ = writeln!(log, "[{source}] {text}");
+                    st.observe(source, &text);
                 }
-                break;
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    if exit.is_none() {
+                        exit = child.wait().ok();
+                    }
+                    break;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-        }
-        if PREP_CANCEL.load(Ordering::SeqCst) && !cancelled {
-            cancelled = true;
-            let _ = child.kill();
-        }
-        if exit.is_none() {
-            if let Ok(Some(s)) = child.try_wait() {
-                exit = Some(s);
+            if PREP_CANCEL.load(Ordering::SeqCst) && !cancelled {
+                cancelled = true;
+                let _ = child.kill();
+            }
+            if exit.is_none() {
+                if let Ok(Some(s)) = child.try_wait() {
+                    exit = Some(s);
+                }
+            }
+            st.elapsed_ms = started.elapsed().as_millis() as u64;
+            if last_report.elapsed() >= std::time::Duration::from_millis(250) {
+                report(&st);
+                last_report = std::time::Instant::now();
             }
         }
-        st.elapsed_ms = started.elapsed().as_millis() as u64;
-        if last_report.elapsed() >= std::time::Duration::from_millis(250) {
-            report(&st);
-            last_report = std::time::Instant::now();
+        if st.no_console && with_console && !cancelled {
+            let _ = writeln!(log, "[ocaso] this vodka.exe does not take --console: running it again without it");
+            with_console = false;
+            continue;
         }
-    }
+        break (st, exit, cancelled);
+    };
+    let mut st = st;
     let code = exit.and_then(|s| s.code());
     st.elapsed_ms = started.elapsed().as_millis() as u64;
     let (ok, outcome) = st.outcome(code, cancelled);
@@ -1339,8 +1435,9 @@ pub async fn vodka_shader_status(app: tauri::AppHandle, state: tauri::State<'_, 
         };
         Ok(ShaderStatus {
             vodka: p.vodka,
+            // The releases whose fingerprint applies here, for the page's texts.
+            pack_version: if pack_for(&version).is_some() { version.trim_start_matches('v').to_string() } else { PACKS_LABEL.into() },
             version,
-            pack_version: PACK_VERSION.into(),
             pack,
             cache,
             preparing: prep_running(),
@@ -1362,7 +1459,8 @@ pub async fn vodka_shader_prepare(app: tauri::AppHandle, state: tauri::State<'_,
     // Balanced warms what Play draws: it takes Play's own environment.
     let play_env = if mode == "balanced" { Some(crate::launch_plan(state.clone(), "main".into()).await?.env) } else { None };
     let env = prep_env(&p, &game_dir, &mode, play_env);
-    crate::blocking(move || prepare(&p, &mode, env, &game_dir, |s| { let _ = app.emit("shader-prep", s); })).await
+    let console = if state.cfg.lock().unwrap().console == "s" { "series-s" } else { "series-x" };
+    crate::blocking(move || prepare(&p, &mode, env, &game_dir, Some(console), |s| { let _ = app.emit("shader-prep", s); })).await
 }
 
 #[tauri::command]
@@ -1402,7 +1500,7 @@ mod tests {
 
     #[test]
     fn release_list_is_well_formed() {
-        assert_eq!(RELEASE_SHADERS.len(), 181);
+        assert_eq!(RELEASE_SHADERS.len(), 182);
         let mut sorted = RELEASE_SHADERS.to_vec();
         sorted.sort_unstable();
         sorted.dedup();
@@ -1418,6 +1516,39 @@ mod tests {
         }
         assert_eq!(SHADER_PACK_SHA256.len(), 64);
         assert!(*pack_names().last().unwrap() == SHADOW_OD, "nvidia-od sorts after the hex names");
+    }
+
+    #[test]
+    fn each_vodka_has_its_own_pack() {
+        assert_eq!(pack_for("v0.7.5").unwrap().release().len(), 181);
+        assert_eq!(pack_for("v0.7.6"), pack_for("v0.7.5"));
+        assert_eq!(pack_for("v0.7.7").unwrap().release().len(), 182);
+        assert_eq!(pack_for("v0.8.1").unwrap().sha256, SHADER_PACK_SHA256);
+        assert_eq!(pack_for(PACK_VERSION), Some(current_pack()));
+        assert_eq!((pack_for("v0.7.4"), pack_for("v0.9.0"), pack_for("")), (None, None, None));
+        assert!(!pack_for("v0.7.5").unwrap().names().contains(&ADDED_IN_077[0]));
+        for p in PACKS {
+            assert_eq!(p.sha256.len(), 64);
+            assert!(p.first <= p.last);
+        }
+        // A 0.7.6 pack with 0.7.7's new shader beside it: not foreign, nothing missing.
+        let d = tmp("packs");
+        for name in pack_for("v0.7.6").unwrap().names() {
+            let f = d.join(name);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, name.as_bytes()).unwrap();
+        }
+        let a = audit_pack(&d, "v0.7.6");
+        assert_eq!((a.verdict.as_str(), a.expected), ("distinto", 182));
+        fs::write(d.join(ADDED_IN_077[0]), b"x").unwrap();
+        assert_eq!(audit_pack(&d, "v0.7.6").verdict, "distinto");
+        // The same folder for 0.8.1 is complete too; an unknown release cannot be verified.
+        assert_eq!(audit_pack(&d, "v0.8.1").verdict, "distinto");
+        assert_eq!(audit_pack(&d, "v0.9.0").verdict, "sin_verificar");
+        fs::remove_file(d.join(ADDED_IN_077[0])).unwrap();
+        let a = audit_pack(&d, "v0.8.1");
+        assert_eq!((a.verdict.as_str(), a.missing.as_slice()), ("incompleto", &[ADDED_IN_077[0].to_string()][..]));
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -1494,7 +1625,7 @@ mod tests {
         zip_of(&src, &zip, &[("vodka-win64/shader-replace/../../evil.dll", b"x"), ("../shader-replace/x.dll", b"x"), ("vodka-win64/vodka.exe", b"x")]);
         let stage = d.join("stage");
         fs::create_dir_all(&stage).unwrap();
-        let e = stage_from_zip(&zip, &stage).unwrap_err();
+        let e = stage_from_zip(&zip, &stage, current_pack()).unwrap_err();
         assert!(e.contains("huella"), "{e}");
         assert!(!d.join("evil.dll").exists() && !stage.join("evil.dll").exists() && !stage.join("vodka.exe").exists());
         // An incomplete package is refused before any hashing.
@@ -1509,7 +1640,7 @@ mod tests {
         z.finish().unwrap();
         let stage2 = d.join("stage2");
         fs::create_dir_all(&stage2).unwrap();
-        assert!(stage_from_zip(&partial, &stage2).unwrap_err().contains("faltan 1"));
+        assert!(stage_from_zip(&partial, &stage2, current_pack()).unwrap_err().contains("faltan 1"));
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -1525,7 +1656,7 @@ mod tests {
         fs::write(dir.join("0123456789abcdef.compute.dxil"), b"foreign").unwrap();
         let before: Vec<(String, Vec<u8>)> = fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().is_file()).map(|e| (e.file_name().to_string_lossy().into_owned(), fs::read(e.path()).unwrap())).collect();
         // The fake stage is not VODKA's pack, so the final check fails and everything goes back.
-        let e = apply_stage(&dir, &stage, &d.join("kept")).unwrap_err();
+        let e = apply_stage(&dir, &stage, &d.join("kept"), current_pack()).unwrap_err();
         assert!(e.contains("como estaba"), "{e}");
         for (name, bytes) in &before {
             assert_eq!(&fs::read(dir.join(name)).unwrap(), bytes, "{name}");
@@ -1595,6 +1726,13 @@ mod tests {
         fs::write(pipes.join("created-pipelines.bin"), b"VICPSOS1....").unwrap();
         fs::write(pipes.join("created-shaders.bin"), b"WRONGTAG....").unwrap();
         fs::write(pipes.join("drawn-pipelines.txt"), "a\nb\n\nc\n").unwrap();
+        // VODKA 0.8's preparation journal and crash log: its bookkeeping, not damaged entries.
+        let journal = cache.join("shaders").join("prep-inflight").join("v1");
+        fs::create_dir_all(&journal).unwrap();
+        fs::write(journal.join("owner"), b"1234").unwrap();
+        fs::write(journal.join("0001.rec"), b"PSOSLOT1....").unwrap();
+        fs::write(journal.join("0002.rec"), b"PSO-SET1....").unwrap();
+        fs::write(cache.join("shaders").join("prep-crashes.log"), b"crash at 12\n").unwrap();
         let files_before = crate::util::count_files(&cache);
 
         let quick = cache_report(&cache, false, &|_, _| {});
@@ -1637,7 +1775,7 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// Downloads VODKA 0.7.5's official package and checks that the release list and the
+    /// Downloads VODKA 0.8.0's official package and checks that the release list and the
     /// fingerprint Ocaso computes match the SHA-256 VODKA pins. Needs internet; nothing is installed.
     #[test]
     #[ignore]
@@ -1647,7 +1785,7 @@ mod tests {
         download_zip(PACK_VERSION, &zip).unwrap();
         let stage = work.join("stage");
         fs::create_dir_all(&stage).unwrap();
-        stage_from_zip(&zip, &stage).unwrap();
+        stage_from_zip(&zip, &stage, current_pack()).unwrap();
         assert_eq!(audit_pack(&stage, PACK_VERSION).verdict, "ok");
         let _ = fs::remove_dir_all(&work);
     }
@@ -1710,6 +1848,11 @@ mod tests {
         let mut old = PrepState::default();
         old.observe("stderr", "error: unrecognized subcommand 'prepare-shaders'");
         assert_eq!(old.outcome(Some(2), false), (false, "version_antigua"));
+        // A vodka.exe before 0.8.0 refusing --console: not "too old", prepare() runs it again.
+        let mut no_console = PrepState::default();
+        no_console.observe("stderr", "error: unexpected argument '--console' found");
+        no_console.observe("stderr", "Usage: vodka.exe prepare-shaders <GAME_DIR>");
+        assert!(no_console.no_console && !no_console.old_runtime);
         let mut fast = PrepState { mode: "fast".into(), ..Default::default() };
         fast.observe("stdout", "prepared     100/100 shaders (40 cached, 60 newly translated, 0 pipelines, 0 skipped)");
         assert_eq!(fast.outcome(Some(0), false), (true, "rapido_hecho"));

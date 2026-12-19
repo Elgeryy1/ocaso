@@ -532,6 +532,11 @@ const CLOUD_FILE: &str = "nube-partidas.json";
 /// one runs, the same folder Tauri uses on Windows (%APPDATA%\es.ocaso.launcher).
 static CLOUD_CFG: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
+/// Whether the player chose a cloud folder for their save copies.
+pub fn cloud_enabled() -> bool {
+    cloud_config_file().map(|f| !load_cloud(&f).folder.trim().is_empty()).unwrap_or(false)
+}
+
 pub fn set_cloud_config_dir(app_dir: &Path) {
     *CLOUD_CFG.lock().unwrap() = Some(app_dir.join(CLOUD_FILE));
 }

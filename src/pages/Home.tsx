@@ -8,6 +8,8 @@ import { getSky, subscribeSky } from "../sky";
 import { Button, Card, Field, Notice, Readout, Segmented, Select, Sky, Sparkline, Toggle, WayCard } from "../ui";
 import { Icon } from "../icons";
 import { CrashCard } from "./CrashCard";
+import { AutotuneCard } from "../AutotuneCard";
+import { PowerBanner } from "../PowerBanner";
 import { CATEGORY, Picture } from "./Tienda";
 import { VodkaPreflight, vodkaUpdateApi } from "../api-vodka-update";
 import { OPEN_EVENT } from "../SettingsSearch";
@@ -249,7 +251,8 @@ export function Home({ ov, refresh, expert, consoleMode }: { ov: Overview; refre
 
       <CrashCard last={ov.last_session} running={running} isVodka={isVodka} busy={busy === "safe"} disabled={anyBusy} onSafe={() => play(ov.last_session?.profile === "sandbox" ? "sandbox" : "main", true)} />
 
-      {/* SLOT: AutotuneCard, PowerBanner */}
+      {!running ? <PowerBanner /> : null}
+      {!running ? <AutotuneCard /> : null}
 
       {running ? (
         <section className="stack" aria-labelledby="live-h">

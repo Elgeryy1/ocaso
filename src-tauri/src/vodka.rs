@@ -60,7 +60,8 @@ pub fn env(root: &Path, game_dir: &Path, data_dir: &Path) -> Vec<(String, String
         ("LARP_DLSS_PATH".into(), s(&runtime("dlss", &["nvngx_dlss.dll"]))),
         ("LARP_FSR_PATH".into(), s(&runtime("fsr", &["amd_fidelityfx_loader_dx12.dll"]))),
         ("LARP_XESS_PATH".into(), s(&runtime("xess", &["libxess.dll", "libxess_fg.dll"]))),
-        // environment.rs:355-357: always hardware ray tracing; ultrawide off (Ocaso has no switch for it).
+        // environment.rs:422-424 (v0.8.1): always hardware ray tracing; ultrawide off unless the
+        // launch option asks for it (vodka_settings::additions_from replaces this one then).
         ("LARP_RT".into(), "hardware".into()),
         ("LARP_ULTRAWIDE".into(), "0".into()),
         // environment.rs:413-421 with LaunchOptions::default (config.rs:137,139). LARP_SUBRENDER_WORKERS
@@ -68,6 +69,10 @@ pub fn env(root: &Path, game_dir: &Path, data_dir: &Path) -> Vec<(String, String
         // environment.rs:408-412); Ocaso set 8, the 0.5.5 default, before.
         ("LARP_LAZY_PIPELINES".into(), "0".into()),
         ("LARP_PERF_OVERLAY".into(), "0".into()),
+        // Hitches reported from 50 ms instead of 65 (larp-gpu host.rs:2233-2243 at v0.8.1), for
+        // the figures after each game (perf.rs, autotune.rs). It changes no translated shader
+        // nor pipeline (pipeline/manifest.rs:158 lists it among the variables outside the cache key).
+        ("LARP_HITCH_MS".into(), "50".into()),
     ];
     let streamline = runtime("streamline", &["sl.interposer.dll"]);
     if streamline.join("sl.interposer.dll").is_file() {

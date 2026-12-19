@@ -1,7 +1,8 @@
-//! Graphics profiles for VODKA computed from the real machine: maximum performance, balanced,
-//! maximum quality, low latency and experimental.
+//! Graphics profiles for VODKA computed from the real machine: maximum FPS, maximum performance,
+//! balanced, maximum quality, low latency, experimental and PS5 Pro.
 //!
-//! Every value is one of VODKA 0.7.5's own (vodka_settings::DEFS). The starting points are VODKA's
+//! Every value is one of VODKA's own (vodka_settings::DEFS), but the PS5 Pro detail, which VODKA
+//! 0.8 keeps in the [untested] part of settings.ini (only written where the file has the key). The starting points are VODKA's
 //! presets (launcher/src/graphics-presets.ts:14-18: upscaling mode, textures, draw distance,
 //! crowds and traffic, blur), its advice for the card's memory (launcher/src-tauri/src/pcsetup.rs:
 //! 219-232: Series S up to 10 GB, textures two levels down below 7 GB) and the provider rules of
@@ -28,7 +29,62 @@ pub struct Machine {
     pub height: u32,
 }
 
-pub const PROFILES: &[&str] = &["rendimiento", "equilibrado", "calidad", "latencia", "experimental"];
+pub const PROFILES: &[&str] = &["maxfps", "rendimiento", "equilibrado", "calidad", "latencia", "experimental", "ps5pro"];
+
+/// VODKA 0.8's PS5 Pro console profile: Series X plus these detail values of the [untested]
+/// settings (key names and values from VODKA 0.8.1 launcher/src/graphics-presets.ts:26-75).
+pub const PS5_PRO_DETAIL: &[(&str, &str)] = &[
+    ("bvh_quality", "ultra"),
+    ("rt_directional_shadows", "low"),
+    ("rt_lod_light_shadows", "on"),
+    ("rt_dynamic_shadows", "on"),
+    ("global_illumination_quality", "high"),
+    ("reflection_quality", "high"),
+    ("mirror_quality", "high"),
+    ("directional_shadow_quality", "high"),
+    ("local_shadow_quality", "high"),
+    ("shadow_soft_shadows", "high"),
+    ("directional_screen_space_shadow_quality", "2"),
+    ("lighting_quality", "high"),
+    ("particle_quality", "high"),
+    ("subsurface_scatter_quality", "high"),
+    ("tessellation", "high"),
+    ("texture_quality", "high"),
+    ("volumetrics_quality", "medium"),
+    ("water_quality", "high"),
+    ("async_compute_enabled", "on"),
+    ("damage_models_enabled", "on"),
+    ("decal_quality", "high"),
+    ("decoration_resolution_shift", "0"),
+    ("deepsurface_quality", "high"),
+    ("fur_display_quality", "high"),
+    ("hair_gpu_memory_budget", "high"),
+    ("hair_simulation_quality", "high"),
+    ("texture_streaming_quality", "medium"),
+    ("ped_max_texture_quality", "high"),
+    ("ped_prop_max_texture_quality", "high"),
+    ("pom_quality", "high"),
+    ("shadow_alpha_shadow_quality", "high"),
+    ("shadow_alpha_tinted_shadows", "on"),
+    ("shadow_grass_shadows", "high"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "on"),
+    ("tree_tessellation_enabled", "off"),
+    ("vehicle_max_texture_quality", "ultra"),
+    ("vehicle_hd_count", "2"),
+    ("volumetrics_lighting_quality", "medium"),
+    ("volumetrics_raymarch_resolution_unclamped", "on"),
+    ("water_lighting_quality", "high"),
+    ("water_simulation_quality", "high"),
+    ("water_surface_wave_sim_quality", "high"),
+    ("weapon_max_texture_quality", "medium"),
+    ("map_msaa", "on"),
+    ("vrs_enabled", "on"),
+    ("timecycle_quality", "medium"),
+];
+
+/// Below this much VRAM VODKA marks PS5 Pro as needing more memory (graphics-presets.ts:145-148).
+pub const PS5_PRO_MIN_VRAM_MB: u32 = 11 * 1024 + 512;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Plan {
@@ -39,6 +95,9 @@ pub struct Plan {
     pub launch: Vec<(String, String)>,
     /// Ocaso's console setting: "s" (Series S) or "x" (Series X).
     pub console: &'static str,
+    /// [untested] values of settings.ini (PS5 Pro), written only where the file has the key.
+    #[serde(default)]
+    pub untested: Vec<(String, String)>,
     /// Why, in Spanish (English in src/i18n/en/vodka-graphics.ts).
     pub notes: Vec<String>,
 }
@@ -155,8 +214,9 @@ pub fn plan(id: &str, m: &Machine) -> Res<Plan> {
     let fg_provider = if rtx && rgen >= 40 { "dlss" } else { "fsr" };
     set("upscaler", upscaler);
 
-    // Upscaling mode: VODKA's per profile (graphics-presets.ts:15-17), one step lighter at 4K.
+    // Upscaling mode: VODKA's per profile (0.8.1 graphics-presets.ts:13-22), one step lighter at 4K.
     let mode = match id {
+        "maxfps" => if uhd { "ultra performance" } else { "performance" },
         "rendimiento" => if uhd { "ultra performance" } else { "performance" },
         "equilibrado" | "experimental" => if uhd { "balanced" } else { "quality" },
         "latencia" => if uhd { "performance" } else { "balanced" },
@@ -187,7 +247,7 @@ pub fn plan(id: &str, m: &Machine) -> Res<Plan> {
     // Textures: the card's memory first (pcsetup.rs:219-232), then the profile.
     let texture = if known_vram && vram < 7.0 {
         "2 levels down"
-    } else if id == "rendimiento" || (known_vram && vram < 9.0 && matches!(id, "latencia" | "experimental")) {
+    } else if matches!(id, "rendimiento" | "maxfps") || (known_vram && vram < 9.0 && matches!(id, "latencia" | "experimental")) {
         "1 level down"
     } else {
         "full"
@@ -202,23 +262,25 @@ pub fn plan(id: &str, m: &Machine) -> Res<Plan> {
     let few_threads = m.threads > 0 && m.threads < 12;
     let low_ram = m.ram_mb > 0 && m.ram_mb < 16 * 1024 - 512;
     let (mut draw, mut density) = match id {
+        // VODKA 0.8's Max FPS (graphics-presets.ts:14-15): 50 % draw distance, 40 % density.
+        "maxfps" => ("50%", "40%"),
         "rendimiento" => ("80%", "65%"),
         "calidad" => (if known_vram && vram < 11.0 { "100%" } else { "125%" }, "100%"),
         _ => ("100%", "100%"),
     };
-    if few_threads && id != "calidad" {
+    if few_threads && !matches!(id, "calidad" | "maxfps" | "ps5pro") {
         draw = "80%";
         density = "65%";
         notes.push("few_threads".into());
     }
-    if low_ram {
+    if low_ram && id != "maxfps" {
         density = "65%";
         notes.push("low_ram".into());
     }
     set("draw_scale", draw);
     set("crowd_density", density);
     set("traffic_density", density);
-    let blur = if id == "rendimiento" || id == "latencia" { "off" } else { "default" };
+    let blur = if matches!(id, "rendimiento" | "latencia" | "maxfps") { "off" } else { "default" };
     set("motion_blur", blur);
     set("depth_of_field", blur);
 
@@ -256,11 +318,30 @@ pub fn plan(id: &str, m: &Machine) -> Res<Plan> {
     }
 
     // Series S up to 10 GB (pcsetup.rs:225-231); Series X only for maximum quality with more.
-    let console = if id == "calidad" && (!known_vram || vram >= 11.0) { "x" } else { "s" };
+    // PS5 Pro is Series X plus its detail (graphics-presets.ts:85-102), Ray Reconstruction and
+    // Reflex Boost on NVIDIA (lines 91-95).
+    let mut untested = vec![];
+    let console = if id == "ps5pro" {
+        untested = PS5_PRO_DETAIL.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        if rtx {
+            s.retain(|(k, _)| k != "reflex");
+            s.push(("reflex".into(), "boost".into()));
+            s.push(("ray_reconstruction".into(), "on".into()));
+        }
+        if known_vram && c.vram_mb < PS5_PRO_MIN_VRAM_MB {
+            notes.push("ps5pro_vram".into());
+        }
+        notes.push("ps5pro_untested".into());
+        "x"
+    } else if id == "calidad" && (!known_vram || vram >= 11.0) {
+        "x"
+    } else {
+        "s"
+    };
     if m.laptop {
         notes.push("laptop".into());
     }
-    Ok(Plan { id, settings: s, launch: l, console, notes })
+    Ok(Plan { id, settings: s, launch: l, console, untested, notes })
 }
 
 pub fn plans(m: &Machine) -> Vec<Plan> {
@@ -292,10 +373,21 @@ pub fn diff(plan: &Plan, ini: &HashMap<String, String>, launch: &HashMap<String,
             out.push(Change { key: k.clone(), store: Store::Launch, from, to: v.clone() });
         }
     }
+    for (k, v) in &plan.untested {
+        // Only what this settings.ini has: the rest is not written.
+        if let Some(from) = ini.get(k).filter(|from| *from != v) {
+            out.push(Change { key: k.clone(), store: Store::Ini, from: from.clone(), to: v.clone() });
+        }
+    }
     if console != plan.console {
         out.push(Change { key: "console".into(), store: Store::Launch, from: console.into(), to: plan.console.into() });
     }
     out
+}
+
+/// The [untested] values of `plan` this settings.ini has (the others are left out).
+pub fn untested_present(plan: &Plan, ini: &HashMap<String, String>) -> Vec<(String, String)> {
+    plan.untested.iter().filter(|(k, _)| ini.contains_key(k)).cloned().collect()
 }
 
 /// The values of `plan` are all VODKA's and bring no error `check` knows.
@@ -349,7 +441,7 @@ mod tests {
                     assert_ne!(get(&p, "rainFix"), "on");
                 }
             }
-            assert_eq!(plans(&m).len(), 5);
+            assert_eq!(plans(&m).len(), PROFILES.len());
         }
     }
 
@@ -422,6 +514,11 @@ mod tests {
         m.card = nvidia("NVIDIA GeForce RTX 3050", 6144, "621.24");
         for p in plans(&m) {
             assert_eq!(get(&p, "texture_detail"), "2 levels down");
+            // PS5 Pro is Series X by definition, with its warning.
+            if p.id == "ps5pro" {
+                assert!(p.notes.contains(&"ps5pro_vram".to_string()));
+                continue;
+            }
             assert_eq!(p.console, "s");
         }
     }
@@ -437,6 +534,30 @@ mod tests {
         assert_eq!(d.len(), 2);
         assert!(d.contains(&Change { key: "upscaler_mode".into(), store: Store::Ini, from: "performance".into(), to: "quality".into() }));
         assert!(d.iter().any(|c| c.key == "console" && c.to == "s"));
+    }
+
+    #[test]
+    fn max_fps_and_ps5_pro_follow_vodka_0_8() {
+        let m = reference();
+        let f = plan("maxfps", &m).unwrap();
+        assert_eq!((get(&f, "upscaler_mode"), get(&f, "draw_scale"), get(&f, "crowd_density"), get(&f, "texture_detail")), ("performance", "50%", "40%", "1 level down"));
+        let pro = plan("ps5pro", &m).unwrap();
+        assert_eq!((pro.console, get(&pro, "ray_reconstruction"), get(&pro, "reflex")), ("x", "on", "boost"));
+        assert_eq!(pro.untested.len(), PS5_PRO_DETAIL.len());
+        // 8 GB: below what VODKA asks for PS5 Pro.
+        assert!(pro.notes.contains(&"ps5pro_vram".to_string()));
+        assert!(!plan("ps5pro", &rtx4090()).unwrap().notes.contains(&"ps5pro_vram".to_string()));
+        // On AMD neither Ray Reconstruction nor Reflex.
+        let amd = plan("ps5pro", &rx7800()).unwrap();
+        assert_eq!((get(&amd, "ray_reconstruction"), get(&amd, "reflex")), ("default", "default"));
+        // Only the keys settings.ini has are written or listed.
+        let mut ini: HashMap<String, String> = HashMap::new();
+        ini.insert("bvh_quality".into(), "high".into());
+        ini.insert("map_msaa".into(), "on".into());
+        assert_eq!(untested_present(&pro, &ini).len(), 2);
+        let d = diff(&pro, &ini, &HashMap::new(), "x");
+        assert!(d.iter().any(|c| c.key == "bvh_quality" && c.to == "ultra"));
+        assert!(!d.iter().any(|c| c.key == "map_msaa" || c.key == "vrs_enabled"));
     }
 
     #[test]

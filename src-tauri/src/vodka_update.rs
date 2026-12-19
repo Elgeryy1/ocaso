@@ -49,7 +49,7 @@ const MAX_SUMS: u64 = 65536;
 /// history.rs:6: the first release whose two programs share a build stamp.
 const FIRST_PAIRED: [u64; 3] = [0, 4, 15];
 /// The release Ocaso's VODKA support follows (settings, runtimes, launch).
-pub const KNOWN: &str = "v0.7.5";
+pub const KNOWN: &str = "v0.8.1";
 /// What Ocaso writes: the list of a move, in its backup folder, and the files of the version in
 /// place, beside vodka.exe.
 const UNDO_FILE: &str = "ocaso-deshacer.json";
@@ -191,7 +191,8 @@ struct GhRelease {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Cache {
     /// "keeps" (its notes say no shader rebuild), "once" (they say shaders are translated again
-    /// once), "unknown" (they say nothing Ocaso recognises).
+    /// once), "partial" (only the shaders that changed are prepared again, on the first start),
+    /// "unknown" (they say nothing Ocaso recognises).
     pub kind: &'static str,
     /// The release that says it, and its words.
     pub tag: String,
@@ -219,9 +220,11 @@ pub struct Release {
     source: Source,
 }
 
-/// Phrases of VODKA's release notes (CHANGELOG.md, 0.4.x to 0.7.5) that say a shader rebuild
-/// happens once after the update...
+/// Phrases of VODKA's release notes (CHANGELOG.md, 0.4.x to 0.8.1, and the GitHub release bodies)
+/// that say a shader rebuild happens once after the update...
 const REBUILD_ONCE: &[&str] = &[
+    "one-time shader translation and pipeline rebuild", // 0.7.7 (GitHub release body, cache notice)
+    "allow one shader translation pass",                // 0.7.7 (CHANGELOG.md:74 at v0.8.1)
     "rebuilds cpu shader translations once",          // 0.7.2 (CHANGELOG.md:89)
     "shader translations rebuild once",               // 0.7.1 (CHANGELOG.md:221)
     "translations will rebuild once",                 // 0.7.0 (CHANGELOG.md:256)
@@ -230,8 +233,13 @@ const REBUILD_ONCE: &[&str] = &[
     "re-translate once",                              // 0.4.0 (CHANGELOG.md:727)
     "shader cache will rebuild once",                 // 0.5.0 (CHANGELOG.md:540)
 ];
+/// ...that only the shaders that changed are prepared again on the first start (the cache stays)...
+const PARTIAL: &[&str] = &[
+    "first-launch pass to prepare the changed shaders", // 0.8.0 (CHANGELOG.md:13 at v0.8.1)
+];
 /// ...or that none does.
 const NO_REBUILD: &[&str] = &[
+    "zero shader or runtime changes", // 0.8.1 (CHANGELOG.md:5 at v0.8.1)
     "zero full shader rebuild", // 0.7.3-0.7.5 (CHANGELOG.md:5, :14, :46)
     "zero-rebuild",             // 0.7.3, 0.7.4 titles
     "no shader recompile",      // 0.5.1, 0.5.4 titles
@@ -252,6 +260,8 @@ fn cache_from_notes(tag: &str, notes: &str) -> Cache {
     };
     if let Some(l) = hit(REBUILD_ONCE) {
         Cache { kind: "once", tag: tag.into(), quote: quote(l) }
+    } else if let Some(l) = hit(PARTIAL) {
+        Cache { kind: "partial", tag: tag.into(), quote: quote(l) }
     } else if let Some(l) = hit(NO_REBUILD) {
         Cache { kind: "keeps", tag: tag.into(), quote: quote(l) }
     } else {
@@ -260,10 +270,14 @@ fn cache_from_notes(tag: &str, notes: &str) -> Cache {
 }
 
 /// What a move through `steps` (the releases after the installed one, up to the target) does to
-/// the shader cache: a rebuild if any of them says so; kept only if every one says so.
+/// the shader cache: every step in between counts (0.7.5 to 0.8.1 goes through 0.7.7, which
+/// translates once), the heaviest wins: a rebuild if any of them says so, then a partial pass,
+/// then a step whose notes say nothing; kept only if every one says so.
 fn cache_through(steps: &[Release]) -> Cache {
-    if let Some(r) = steps.iter().find(|r| r.cache.kind == "once") {
-        return r.cache.clone();
+    for kind in ["once", "partial"] {
+        if let Some(r) = steps.iter().find(|r| r.cache.kind == kind) {
+            return r.cache.clone();
+        }
     }
     match steps.iter().find(|r| r.cache.kind == "unknown") {
         Some(r) => r.cache.clone(),
@@ -556,7 +570,8 @@ fn allowed_entry(raw: &str) -> Option<String> {
         [f] => matches!(*f, "vodka.exe" | "larp.exe" | "vodka-launcher.exe" | "LICENSE" | "README.md" | "CHANGELOG.md"),
         ["linux", f] => matches!(*f, "setup.sh" | "run.sh" | "common.sh" | "README.md"),
         ["scripts", "get-runtimes.ps1"] => true,
-        ["licenses", f] => matches!(*f, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"),
+        // updater.rs (v0.8.1): the overlay's font licence and NVIDIA Image Scaling's.
+        ["licenses", f] => matches!(*f, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt" | "Archivo-OFL.txt" | "NIS-LICENSE.txt"),
         ["shader-replace", f] => shader_name(f),
         ["shader-replace", "nvidia-od", f] => *f == SHADOW_OD,
         _ => false,
@@ -1217,11 +1232,20 @@ pub fn preflight(paths: &Paths, profile: Profile, stored: &str, card: &crate::ru
         f.push(Finding { level, code: i.code, text: i.text });
     }
     f.extend(shader_findings(root));
+    // A laptop in a saving mode, a plan that holds the CPU back, a card with a low power limit
+    // (power.rs; read only).
+    for w in crate::power::limit_warnings() {
+        f.push(finding("warn", w.code, w.text));
+    }
+    if programs_differ(root) {
+        f.push(finding("warn", "build_mismatch", "vodka.exe y vodka-launcher.exe son de compilaciones distintas (no llevan la misma marca de compilación): VODKA puede no arrancar o comportarse raro. Vuelve a instalar tu versión en «actualizar»."));
+    }
     let (inst, _) = installed(root, stored);
+    let known = KNOWN.trim_start_matches('v');
     match stable(&inst) {
-        None => f.push(finding("info", "version_unknown", "No sé qué versión de VODKA tienes: Ocaso está preparado para la 0.7.5.")),
-        Some(v) if v < stable(KNOWN).unwrap() => f.push(finding("info", "version_old", format!("Tienes VODKA {inst}; Ocaso está preparado para la 0.7.5. Algunos ajustes no existen en tu versión: actualízalo en «actualizar»."))),
-        Some(v) if v > stable(KNOWN).unwrap() => f.push(finding("info", "version_new", format!("Tienes VODKA {inst}, más nuevo que la 0.7.5 que conoce Ocaso: los ajustes nuevos aún no salen aquí."))),
+        None => f.push(finding("info", "version_unknown", format!("No sé qué versión de VODKA tienes: Ocaso está preparado para la {known}."))),
+        Some(v) if v < stable(KNOWN).unwrap() => f.push(finding("info", "version_old", format!("Tienes VODKA {inst}; Ocaso está preparado para la {known}. Algunos ajustes no existen en tu versión: actualízalo en «actualizar»."))),
+        Some(v) if v > stable(KNOWN).unwrap() => f.push(finding("info", "version_new", format!("Tienes VODKA {inst}, más nuevo que la {known} que conoce Ocaso: los ajustes nuevos aún no salen aquí."))),
         _ => {}
     }
     let ok = !f.iter().any(|x| x.level == "block");
@@ -1232,6 +1256,30 @@ pub fn preflight(paths: &Paths, profile: Profile, stored: &str, card: &crate::ru
     };
     f.sort_by_key(|x| rank(x.level));
     Preflight { vodka: true, installed: inst, known: KNOWN, ok, findings: f }
+}
+
+/// vodka.exe and vodka-launcher.exe of `root` carry different build stamps (VODKA 0.8.0 warns
+/// about the same, CHANGELOG.md:20 at v0.8.1). False when either is missing or has no stamp (a
+/// build older than 0.4.15). Read once per change of either file.
+fn programs_differ(root: &Path) -> bool {
+    use std::sync::Mutex;
+    type Seen = (PathBuf, [(u64, Option<std::time::SystemTime>); 2], bool);
+    static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
+    let files = [root.join("vodka.exe"), root.join(LAUNCHER)];
+    let mut key = [(0u64, None); 2];
+    for (k, f) in key.iter_mut().zip(&files) {
+        let Ok(m) = fs::metadata(f) else { return false };
+        *k = (m.len(), m.modified().ok());
+    }
+    if let Some((r, k, v)) = SEEN.lock().unwrap().as_ref() {
+        if r == root && *k == key {
+            return *v;
+        }
+    }
+    let stamps: Vec<Option<Vec<u8>>> = files.iter().map(|f| fs::read(f).ok().and_then(|b| build_stamp(&b))).collect();
+    let differ = matches!((&stamps[0], &stamps[1]), (Some(a), Some(b)) if a != b);
+    *SEEN.lock().unwrap() = Some((root.to_path_buf(), key, differ));
+    differ
 }
 
 /// The graphics card as runtimes.rs wants it, from Ocaso's hardware reading.
@@ -1644,6 +1692,38 @@ mod tests {
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.4", n075)]).kind, "keeps");
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.2", n072)]).tag, "v0.7.2");
         assert_eq!(cache_through(&[rel("v0.7.5", n075), rel("v0.7.3", "nothing")]).kind, "unknown");
+        // 0.7.6 to 0.8.1, as their notes put it (GitHub bodies and CHANGELOG.md at v0.8.1).
+        let n081 = "**Upgrade from v0.8.0.** Keep your shader cache. Zero shader or runtime changes: all 25,904 verified programs and existing driver pipelines stay 100% warm.";
+        let n080 = "**Upgrade from v0.7.7.** Keep your shader cache. Compatible cached translations and driver pipelines stay reusable. Allow a brief first-launch pass to prepare the changed shaders.";
+        let n077 = "> **Shader & pipeline cache notice:** Upgrading from `v0.7.6` triggers a **one-time shader translation and pipeline rebuild** (`VSH5` per-profile output-digest keys).";
+        let n077b = "**Upgrade from v0.7.6.** Keep the cache and allow one shader translation pass, pipeline preparation and a startup manifest refresh.";
+        let n076 = "**Upgrading from v0.7.2, v0.7.3, v0.7.4, or v0.7.5?** Keep your existing shader cache. v0.7.6 preserves 100% with **zero full shader rebuild**.";
+        assert_eq!(cache_from_notes("v0.8.1", n081).kind, "keeps");
+        assert_eq!(cache_from_notes("v0.8.0", n080).kind, "partial");
+        assert_eq!(cache_from_notes("v0.7.7", n077).kind, "once");
+        assert_eq!(cache_from_notes("v0.7.7", n077b).kind, "once");
+        assert_eq!(cache_from_notes("v0.7.6", n076).kind, "keeps");
+        // From 0.7.5 to 0.8.1 the move goes through 0.7.7: translated once, whatever the last says.
+        let jump = [rel("v0.8.1", n081), rel("v0.8.0", n080), rel("v0.7.7", n077), rel("v0.7.6", n076)];
+        assert_eq!((cache_through(&jump).kind, cache_through(&jump).tag.as_str()), ("once", "v0.7.7"));
+        // From 0.7.7: the partial pass of 0.8.0.
+        assert_eq!(cache_through(&jump[..2]).kind, "partial");
+        assert_eq!(cache_through(&jump[..1]).kind, "keeps");
+        assert_eq!(KNOWN, "v0.8.1");
+    }
+
+    #[test]
+    fn programs_of_two_builds_are_told_apart() {
+        let dir = tmp("stamps");
+        fs::write(dir.join("vodka.exe"), core_bytes("abcdef123456-20261215065735")).unwrap();
+        fs::write(dir.join(LAUNCHER), core_bytes("abcdef123456-20261215065735")).unwrap();
+        assert!(!programs_differ(&dir));
+        fs::write(dir.join(LAUNCHER), core_bytes("0123456789ab-20261216000000")).unwrap();
+        assert!(programs_differ(&dir));
+        // No stamp (an old build) is not a mismatch.
+        fs::write(dir.join(LAUNCHER), b"MZ nothing here").unwrap();
+        assert!(!programs_differ(&dir));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// VODKA's mirror on git.gtahub.st (Gitea JSON, trimmed): its releases are accepted only with

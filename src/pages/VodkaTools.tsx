@@ -23,7 +23,7 @@ const PACK_TEXT: Record<string, { status: "ok" | "warn" | "fail" | "info"; text:
   ajenos: { status: "fail", text: t("Hay shaders de otro paquete mezclados (por ejemplo de ReVIctory): pueden romper la imagen. Reparar los aparta sin borrarlos.") },
   incompleto: { status: "fail", text: t("Faltan archivos del paquete oficial.") },
   distinto: { status: "fail", text: t("Están todos los archivos, pero alguno no es el oficial: no coincide con la huella de VODKA {v}.") },
-  sin_verificar: { status: "info", text: t("Ocaso solo conoce la huella de VODKA {v}; con tu versión no puede comprobar el contenido, solo que están los archivos.") },
+  sin_verificar: { status: "info", text: t("Ocaso conoce las huellas de VODKA {v}; con tu versión no puede comprobar el contenido, solo que están los archivos.") },
 };
 
 const OUTCOME: Record<string, string> = {
@@ -166,7 +166,7 @@ export function VodkaShaders({ running }: { running: boolean }) {
       if (!f || Array.isArray(f)) return;
       zip = f;
     } else {
-      const ok = await ask(t("Ocaso descargará vodka-win64.zip {v} de la página oficial de VODKA en GitHub, sacará solo la carpeta shader-replace y la comprobará con la huella SHA-256 de VODKA antes de usarla. Lo que cambie se guarda en una copia; no se borra nada. ¿Seguir?", { v: s.pack_version }), { title: t("Reparar shader-replace"), kind: "info", okLabel: t("descargar y reparar"), cancelLabel: t("cancelar") });
+      const ok = await ask(t("Ocaso descargará vodka-win64.zip {v} de la página oficial de VODKA en GitHub, sacará solo la carpeta shader-replace y la comprobará con la huella SHA-256 de VODKA antes de usarla. Lo que cambie se guarda en una copia; no se borra nada. ¿Seguir?", { v: t(s.pack_version) }), { title: t("Reparar shader-replace"), kind: "info", okLabel: t("descargar y reparar"), cancelLabel: t("cancelar") });
       if (!ok) return;
     }
     setBusy("repair");
@@ -189,7 +189,7 @@ export function VodkaShaders({ running }: { running: boolean }) {
           <span className="check__status">{pack.status === "ok" ? t("bien") : SEVERITY[pack.status]}</span>
           <div className="check__body">
             <h3 className="check__title">shader-replace</h3>
-            <p>{t("{found} de {expected} archivos del paquete oficial.", { found: p.found, expected: p.expected })} {t(pack.text, { v: s.pack_version })}</p>
+            <p>{t("{found} de {expected} archivos del paquete oficial.", { found: p.found, expected: p.expected })} {t(pack.text, { v: t(s.pack_version) })}</p>
             {p.missing.length ? <p className="muted">{t("Faltan: {list}", { list: p.missing.slice(0, 8).join(", ") + (p.missing.length > 8 ? "…" : "") })}</p> : null}
             {p.orphan_sidecars.length ? <p className="muted">{t("Archivos de enlaces sin su shader: {list}", { list: p.orphan_sidecars.join(", ") })}</p> : null}
             {p.foreign.length ? <p className="muted">{t("De otro paquete: {list}", { list: p.foreign.slice(0, 8).join(", ") + (p.foreign.length > 8 ? "…" : "") })}</p> : null}
@@ -215,7 +215,7 @@ export function VodkaShaders({ running }: { running: boolean }) {
                   {" · "}{t("total {size}", { size: gb(c.total_bytes) })}
                 </p>
                 <p>{c.reusable
-                  ? t("Las traducciones están en el formato VSH5 que lee tu VODKA: según sus notas, de 0.7.2 a 0.7.5 se reaprovechan sin recompilar.")
+                  ? t("Las traducciones están en el formato VSH5 que lee tu VODKA: se reaprovechan. Si una versión nueva cambia shaders, según sus notas solo rehace esos la primera vez.")
                   : c.shaders.files ? t("Las traducciones son de un formato anterior: VODKA las ignora y las vuelve a traducir una vez. No hace falta borrarlas.") : ""}</p>
                 {damaged ? <p>{t("{n} archivos dañados o a medias: VODKA los toma como ausentes y los rehace. No hace falta tocarlos.", { n: fmtInt(damaged) })}</p> : null}
                 {c.shaders.leftovers + c.blobs.leftovers ? <p className="muted">{t("{n} archivos temporales de una escritura cortada (el juego se cerró mientras guardaba).", { n: fmtInt(c.shaders.leftovers + c.blobs.leftovers) })}</p> : null}

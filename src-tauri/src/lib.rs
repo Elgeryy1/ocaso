@@ -1,3 +1,4 @@
+mod autotune;
 mod bench;
 mod cache_share;
 mod console;
@@ -85,6 +86,10 @@ struct SessionRecord {
     /// After a safe-mode game: what it says about the mods.
     #[serde(default)]
     verdict: Option<String>,
+    /// Port and version, frame times, hitches, memory, frame limit, settings and the diagnosis
+    /// of the adjustment after each game (autotune.rs).
+    #[serde(default, flatten)]
+    extra: autotune::SessionExtra,
 }
 
 fn paths(state: &State<AppState>) -> Res<Paths> {
@@ -415,6 +420,10 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
     }
     let app2 = app.clone();
     let root = cfg.larp_root.clone();
+    // For the time played and the adjustment after the game (autotune.rs).
+    let port_info = cfg.ports.iter().find(|q| q.id == cfg.active_port).map(|q| (q.name.clone(), q.version.clone())).unwrap_or_else(|| ("LarpCity".into(), String::new()));
+    let day = now.format("%Y-%m-%d").to_string();
+    let keep_after = cfg.keep_auto_backups;
     std::thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
         alive.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -431,6 +440,8 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
             let crashed = crash::explain(&crash::Ended { code, seconds, report: &rep, mods: &start.mods, safe: start.safe, closed_by_ocaso, vodka: p.vodka, gpu_temp_max });
             let before = read_sessions(&app2.state::<AppState>().app_dir).into_iter().last();
             let verdict = if start.safe { crash::verdict(crashed.is_none(), before.as_ref().and_then(|b| b.crash.as_ref())) } else { None };
+            let minutes = (seconds as f64 / 60.0 * 10.0).round() / 10.0;
+            let (extra, figures) = autotune::session_extra(&p, prof, &rep, (&port_info.0, &port_info.1), minutes, crashed.is_some(), start.safe, before.as_ref().map(|b| &b.extra));
             let rec = SessionRecord {
                 profile: start.profile.clone(),
                 console: start.console.clone(),
@@ -446,9 +457,21 @@ async fn play(app: tauri::AppHandle, state: State<'_, AppState>, profile: String
                 safe: start.safe,
                 crash: crashed,
                 verdict,
+                extra,
             };
             let st = app2.state::<AppState>();
             append_session(&st.app_dir, &rec);
+            autotune::add_playtime(&st.app_dir, &day, &port_info.0, &port_info.1, rec.minutes);
+            // With a cloud folder chosen, what was just played goes there too (the copy before
+            // playing only holds the saves from before the game).
+            if saves::cloud_enabled() {
+                if let Err(e) = saves::backup(&p, prof, "despues-de-jugar", true, keep_after) {
+                    eprintln!("copia de después de jugar: {e}");
+                }
+            }
+            if let Some(proposal) = autotune::after_game(&st.app_dir, &p, prof, &rec.extra, &figures) {
+                let _ = app2.emit("autotune-proposal", &proposal);
+            }
             *st.session.lock().unwrap() = None;
             let _ = app2.emit("game-exited", &rec);
             if console::is_console() {
@@ -1740,7 +1763,9 @@ pub fn run() {
             vodka_update::vodka_versions, vodka_update::vodka_install_version, vodka_update::vodka_undo, vodka_update::vodka_preflight,
             photos::photos_list, photos::photos_thumb, photos::photos_open_folder, photos::photos_open, photos::photos_copy, photos::photos_trash,
             saves::saves_cloud_state, saves::saves_cloud_set, saves::saves_cloud_copy_now, saves::saves_cloud_restore,
-            tienda::shop_hotkeys, tienda::shop_set_mod_key
+            tienda::shop_hotkeys, tienda::shop_set_mod_key,
+            autotune::commands::autotune_status, autotune::commands::autotune_apply, autotune::commands::autotune_undo, autotune::commands::autotune_dismiss, autotune::commands::autotune_set_mode, autotune::commands::autotune_unmute, autotune::commands::playtime_days,
+            power::commands::power_limits, power::commands::open_power_settings, power::commands::vodka_hdr_suggest
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar Ocaso");
