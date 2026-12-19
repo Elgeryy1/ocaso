@@ -69,6 +69,10 @@ pub fn env(root: &Path, game_dir: &Path, data_dir: &Path) -> Vec<(String, String
         // environment.rs:408-412); Ocaso set 8, the 0.5.5 default, before.
         ("LARP_LAZY_PIPELINES".into(), "0".into()),
         ("LARP_PERF_OVERLAY".into(), "0".into()),
+        // Hitches reported from 50 ms instead of 65 (larp-gpu host.rs:2233-2243 at v0.8.1), for
+        // the figures after each game (perf.rs, autotune.rs). It changes no translated shader
+        // nor pipeline (pipeline/manifest.rs:158 lists it among the variables outside the cache key).
+        ("LARP_HITCH_MS".into(), "50".into()),
     ];
     let streamline = runtime("streamline", &["sl.interposer.dll"]);
     if streamline.join("sl.interposer.dll").is_file() {
