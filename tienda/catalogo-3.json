@@ -23,6 +23,23 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.14.5-alpha",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/ACDevkit/Kerosene/releases/download/v0.14.5-alpha/Kerosene-0.14.5-alpha-larp.zip",
+          "sha256": "499cdbd3e5a0d3d32eba5689a3531c4bdc996dbf641d42320f0de3c4d23463ea",
+          "size": 11870655,
+          "library": "mods",
+          "beside_exe": [
+            "bin/xinput1_4.dll"
+          ],
+          "beside_base": "bin/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.14.0-alpha",
           "date": "2026-12-19",
           "changelog": "Manual gearbox, launch and traction control (Vehicle > Drivetrain & Sound), No Restricted Areas, bodyguards that fight, Workshop for themes and addons (off until you turn it on; what it installs is outside Ocaso). Ships ViceHook 0.20.0. Addon API 1.3 keeps addons for 1.0-1.2 working.",
@@ -93,6 +110,36 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.9.7",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/letilav0/VISE/releases/download/v0.9.7/VISE-Runner-Bundle-0.9.7-windows-x64.zip",
+          "sha256": "22a939caae53e8982e54e299b98d354dc501dd2632234c28a84c3f2228f204e8",
+          "size": 16076139,
+          "beside_exe": [
+            "VISE-Runner-Bundle-0.9.7-windows-x64/xinput1_4.dll",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/vise_core.dll",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/vise.ini",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/vise-bundle.json",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/plugins/vise-luau.asi",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/plugins/vise-menu.asi",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/plugins/vise-mnk.asi",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/plugins/vise-textures.asi",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/plugins/vise-vfs.asi",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/profiles/",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/scripts/lib/",
+            "VISE-Runner-Bundle-0.9.7-windows-x64/licenses/"
+          ],
+          "beside_base": "VISE-Runner-Bundle-0.9.7-windows-x64/",
+          "keep": [
+            "vise.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity",
@@ -426,6 +473,22 @@
             "larpcity",
             "vodka"
           ],
+          "version": "1.4.0",
+          "date": "2026-12-19",
+          "changelog": "",
+          "url": "https://github.com/keiranross/lightbar/releases/download/v1.4.0/lightbar.luau",
+          "sha256": "50b0e0f1689d2a7fdbde46bdb531f1655cd76009f1bbc2254790ea522fecd267",
+          "size": 34482,
+          "beside_exe": [
+            "lightbar.luau"
+          ],
+          "beside_dir": "scripts/"
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.3.0",
           "date": "2026-12-18",
           "changelog": "Lights off without the siren (double tap, O key) and the light bar stays on in a crash (keep_lightbar, needs VISE 0.9.0).",
@@ -521,6 +584,25 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.3.0",
+          "date": "2026-12-21",
+          "changelog": "",
+          "url": "https://github.com/ApolloVulpez/QuicksilverVI/releases/download/v0.3.0/QuicksilverVI-0.3.0.zip",
+          "sha256": "3d005b17dbd99ff473538201321df1b93c3a43dc355ecbde21d86889383e4ce6",
+          "size": 241944,
+          "beside_exe": [
+            "plugins/quicksilver.asi",
+            "quicksilver.ini"
+          ],
+          "keep": [
+            "quicksilver.ini"
+          ]
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.2.0",
           "date": "2026-12-13",
           "changelog": "",
@@ -574,6 +656,31 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "0.42.0",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/Modmee/modmee-character-editor/releases/download/v0.42.0/ModmeeCharacterEditor-0.42.0-Universal.zip",
+          "sha256": "539060348214b0d50101976461106e525e22d15ce60091eb7f08540b2ffe1db9",
+          "size": 19082675,
+          "beside_exe": [
+            "payload/editor/plugins/modmee.asi",
+            "payload/editor/plugins/modmee_controls_default.txt",
+            "payload/editor/plugins/modmee_controls_default_072b3ff4.txt",
+            "payload/editor/plugins/modmee_core/additem-hosts.txt",
+            "payload/editor/plugins/modmee_core/character.bin",
+            "payload/editor/plugins/modmee_core/modmee_core.dll",
+            "payload/editor/plugins/modmee_language.example.tsv",
+            "payload/editor/plugins/modmee_language.zh-CN.tsv",
+            "payload/editor/plugins/modmee_people.txt",
+            "payload/editor/plugins/modmee_src_shape.txt"
+          ],
+          "beside_base": "payload/editor/"
+        },
         {
           "ports": [
             "larpcity",
@@ -659,6 +766,23 @@
           "ports": [
             "larpcity"
           ],
+          "version": "0.29.2",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/0x000NULL/vicehook/releases/download/v0.29.2/ViceHook-0.29.2-windows-x64.zip",
+          "sha256": "b259d1b9e0b840665075d0ab5bfd0a53a9cb8e09b28ffa24d266009676b8dd56",
+          "size": 15512257,
+          "library": "bin",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity"
+          ],
           "version": "0.19.0",
           "date": "2026-12-19",
           "changelog": "ViceJS, ViceLua, ViceLuau and ViceModSdk plugins alongside ViceMenu, plugins for VISE and ScriptHook VI load too, ViceMenu in 13 languages. Nothing exported since 0.1.0 removed: older plugins keep working.",
@@ -734,6 +858,23 @@
         "https://raw.githubusercontent.com/affifuddin-hazam/persistent-bodyguard/main/art/bodyguard-logo.png"
       ],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.2.0",
+          "date": "2026-12-21",
+          "changelog": "",
+          "url": "https://github.com/affifuddin-hazam/persistent-bodyguard/releases/download/v1.2.0/PersistentBodyguard-v1.2.0.zip",
+          "sha256": "5bc82d281dffc8772fba1da3d1b36dd1a5ad90b206fb1610dec508113c25e200",
+          "size": 1997616,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -979,6 +1120,26 @@
             "larpcity",
             "vodka"
           ],
+          "version": "0.3.2",
+          "date": "2026-12-21",
+          "changelog": "",
+          "url": "https://github.com/Alexr03/x3GPS/releases/download/v0.3.2/x3GPS-v0.3.2.zip",
+          "sha256": "f2b1ca49905ea244f24c0a1882f06dde471fd8f7a827b37ad6ed7d8d778bf580",
+          "size": 155748,
+          "library": ".",
+          "library_only": [
+            "x3GPS.dll"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "0.3.1",
           "date": "2026-12-19",
           "changelog": "Ticks from ViceHook or VISE when they are there (better side, minimap zoom and arrows work beside them); settings changed on the pause map apply at once. x3gps.ini is now made by the menu. Also for Vodka 0.7.0 and later.",
@@ -1166,6 +1327,28 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.0.3",
+          "date": "2026-12-21",
+          "changelog": "",
+          "url": "https://github.com/emretascii/gta6-tr-yama/releases/download/v1.0.3/GTA6-TR-Yama.zip",
+          "sha256": "c7c25549b1b0dc5917d191f82fa35726c4a54064b695a2c9d41b0784c7615982",
+          "size": 12543895,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "winmm.dll",
+            "tr_yama/"
+          ],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": [
+            "tr_yama/tr_yama.ini"
+          ]
+        },
         {
           "ports": [
             "larpcity"
@@ -1661,6 +1844,26 @@
             "larpcity",
             "vodka"
           ],
+          "version": "1.2.1",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/PEVsufferer/ViceMon/releases/download/v1.2.1/ViceMon-v1.2.1-win64.zip",
+          "sha256": "597e016c42fbf5bef25f0921499863a1a0424141b89bdd879b88292e741189a5",
+          "size": 616680,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceMon.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.2.0",
           "date": "2026-12-13",
           "changelog": "",
@@ -1729,6 +1932,26 @@
             "larpcity",
             "vodka"
           ],
+          "version": "1.2.2",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/PEVsufferer/ViceCam/releases/download/v1.2.2/ViceCam-v1.2.2-win64.zip",
+          "sha256": "bfa25ac0118c9a4909f0b4aa55bf88b07ca5e9b40f53f12ddc0399254012cfb7",
+          "size": 673242,
+          "library": "",
+          "library_only": [],
+          "beside_exe": [
+            "ViceCam.asi"
+          ],
+          "beside_base": "",
+          "beside_dir": "plugins/",
+          "keep": []
+        },
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
           "version": "1.2.1",
           "date": "2026-12-13",
           "changelog": "",
@@ -1789,6 +2012,24 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity",
+            "vodka"
+          ],
+          "version": "3.2.1",
+          "date": "2026-12-21",
+          "changelog": "",
+          "url": "https://github.com/Sumo1433/SumoNoir-Achievements/releases/download/v3.2.1/SumoNoir-Achievements-3.2.1.zip",
+          "sha256": "9b4b2c937ef1bf7c9746c147a6390e70aee90b0f613344a60c8c79852fa7a361",
+          "size": 2223222,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity",
@@ -1994,6 +2235,25 @@
       ],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "larpcity"
+          ],
+          "version": "1.20.6",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/Dev-gu/Riptide/releases/download/v1.20.6/Riptide-1.20.6-larp.zip",
+          "sha256": "6f898f7e2a725e703624bc89dbd392d521530635f58d38f873aa6fb2be86213c",
+          "size": 12028658,
+          "library": "mods",
+          "library_only": [],
+          "beside_exe": [
+            "bin/ViceHook.dll"
+          ],
+          "beside_base": "bin/",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "larpcity"
@@ -2759,6 +3019,27 @@
       "conflicts": [],
       "images": [],
       "builds": [
+        {
+          "ports": [
+            "vodka"
+          ],
+          "version": "0.4.1",
+          "date": "2026-12-22",
+          "changelog": "",
+          "url": "https://github.com/sjackp/Home-Sweet-Home/releases/download/v0.4.1/HomeSweetHome-v0.4.1.zip",
+          "sha256": "3c35edb3590d472a9971bee641c8e9ce7bf3a65295b7775db76a31b41cb98177",
+          "size": 254624,
+          "library": ".",
+          "library_only": [
+            "HomeSweetHome.dll",
+            "HomeSweetHome.ini",
+            "HomeSweetHome.early.ini"
+          ],
+          "beside_exe": [],
+          "beside_base": "",
+          "beside_dir": "",
+          "keep": []
+        },
         {
           "ports": [
             "vodka"
